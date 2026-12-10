@@ -1,7 +1,16 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-/** Refreshes the Supabase session cookie on every request. Route protection is added in build step 3. */
+const PUBLIC_PATHS = ["/sign-in", "/auth/"];
+
+function isPublic(pathname: string) {
+  return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p.endsWith("/") ? p : `${p}/`));
+}
+
+/**
+ * Refreshes the Supabase session cookie on every request and keeps people on the right side of sign in:
+ * signed out -> /sign-in, signed in -> never sees /sign-in, "/" -> /projects.
+ */
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
 
@@ -23,7 +32,23 @@ export async function updateSession(request: NextRequest) {
   });
 
   // Do not put code between createServerClient and getClaims: it keeps the session in step.
-  await supabase.auth.getClaims();
+  const { data } = await supabase.auth.getClaims();
+  const signedIn = Boolean(data?.claims?.sub);
+  const { pathname } = request.nextUrl;
+
+  const redirectTo = (path: string) => {
+    const target = request.nextUrl.clone();
+    target.pathname = path;
+    target.search = "";
+    const redirect = NextResponse.redirect(target);
+    // Carry any refreshed session cookies across the redirect.
+    response.cookies.getAll().forEach((c) => redirect.cookies.set(c));
+    return redirect;
+  };
+
+  if (pathname === "/") return redirectTo(signedIn ? "/projects" : "/sign-in");
+  if (!signedIn && !isPublic(pathname)) return redirectTo("/sign-in");
+  if (signedIn && pathname === "/sign-in") return redirectTo("/projects");
 
   return response;
 }

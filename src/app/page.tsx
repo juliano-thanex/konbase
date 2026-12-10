@@ -1,6 +1,6 @@
 import { LoadingLogo } from "@/components/loading-logo";
 
-// Placeholder until sign in and projects are built (build step 3).
+// The proxy sends "/" to /projects or /sign-in; this only shows if that redirect has not happened yet.
 export default function Home() {
   return (
     <main className="flex flex-1 flex-col items-center justify-center px-6 pb-10">
