@@ -1,0 +1,69 @@
+@import "tailwindcss";
+
+/* Konbase brand tokens (docs/brand.md). Light only: the app has no dark theme. */
+@theme {
+  --color-indigo: #4b4fd6;
+  --color-indigo-dark: #3a3db0;
+  --color-indigo-tint: #e7e7fb;
+
+  --color-orange: #f08a3e;
+  --color-orange-dark: #8a3f08;
+  --color-orange-tint: #fde6d3;
+
+  --color-green: #2e9d5b;
+  --color-green-dark: #1f7a44;
+  --color-green-tint: #e3f3e9;
+
+  --color-cream: #fffdf8;
+  --color-paper: #f4f1ea;
+
+  --color-ink: #1a1917;
+  --color-muted: #5e5a52;
+  --color-line: #ddd7ca;
+  --color-line-soft: #e6e1d6;
+
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+
+  --radius-card: 18px;
+  --radius-card-lg: 24px;
+
+  /* Touch targets: h-tap, h-btn, h-btn-lg */
+  --spacing-tap: 44px;
+  --spacing-btn: 56px;
+  --spacing-btn-lg: 60px;
+}
+
+html,
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+a {
+  color: var(--color-indigo);
+}
+a:hover {
+  color: var(--color-indigo-dark);
+}
+
+/* Loading: the three logo dots rotate together around their centre. */
+@keyframes kb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.kb-dots {
+  transform-box: view-box;
+  transform-origin: 32px 35px;
+  animation: kb-spin 1.1s cubic-bezier(0.6, 0.1, 0.4, 0.9) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kb-dots {
+    animation-duration: 3s;
+  }
+}

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Loading</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+@keyframes robso-spin{to{transform:rotate(360deg)}}
+.robso-dots{transform-box:view-box;transform-origin:32px 35px;animation:robso-spin 1.1s cubic-bezier(.6,.1,.4,.9) infinite}
+@media (prefers-reduced-motion: reduce){.robso-dots{animation-duration:3s}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F4F1EA; font-family: Inter, system-ui, sans-serif; color: #1A1917; display: flex; flex-direction: column; align-items: center; padding: 0 24px 40px">
+  <div style="flex-grow: 1"></div>
+  <svg width="104" height="104" viewBox="0 0 64 64" role="img" aria-label="Loading">
+    <rect width="64" height="64" rx="18" fill="#4B4FD6"/>
+    <g class="robso-dots">
+      <circle cx="32" cy="23" r="8.5" fill="#F08A3E"/>
+      <circle cx="22" cy="41" r="8.5" fill="#FFFDF8"/>
+      <circle cx="42" cy="41" r="8.5" fill="#FFFDF8"/>
+    </g>
+  </svg>
+  <span style="margin-top: 20px; font-size: 28px; font-weight: 800; letter-spacing: -0.6px">Konbase</span>
+  <span style="margin-top: 6px; font-size: 16px; color: #5E5A52">Opening your drawings…</span>
+  <div style="flex-grow: 1"></div>
+
+  <span style="font-size: 13px; font-weight: 700; color: #5E5A52; letter-spacing: 1px">SMALL VERSION, INSIDE BUTTONS</span>
+  <div style="margin-top: 12px; width: 100%; height: 60px; border-radius: 999px; background: #4B4FD6; color: #FFFFFF; font-size: 18px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 12px">
+    <svg width="26" height="26" viewBox="0 0 64 64" aria-hidden="true">
+      <g class="robso-dots">
+        <circle cx="32" cy="23" r="9.5" fill="#F08A3E"/>
+        <circle cx="22" cy="41" r="9.5" fill="#FFFDF8"/>
+        <circle cx="42" cy="41" r="9.5" fill="#FFFDF8"/>
+      </g>
+    </svg>
+    Saving mark
+  </div>
+  <div style="margin-top: 10px; width: 100%; height: 56px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFDF8; box-sizing: border-box; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 12px">
+    <svg width="24" height="24" viewBox="0 0 64 64" aria-hidden="true">
+      <g class="robso-dots">
+        <circle cx="32" cy="23" r="9.5" fill="#F08A3E"/>
+        <circle cx="22" cy="41" r="9.5" fill="#4B4FD6"/>
+        <circle cx="42" cy="41" r="9.5" fill="#4B4FD6"/>
+      </g>
+    </svg>
+    Uploading 3 photos
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

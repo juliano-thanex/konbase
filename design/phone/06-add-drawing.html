@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Add a drawing</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#4B4FD6}a:hover{color:#3A3DB0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F4F1EA; font-family: Inter, system-ui, sans-serif; color: #1A1917; display: flex; flex-direction: column; padding: 52px 20px 28px">
+  <div style="display: flex; align-items: center; gap: 12px">
+    <a href="Drawings.dc.html" aria-label="Close" style="width: 44px; height: 44px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFDF8; display: flex; align-items: center; justify-content: center; color: #1A1917; box-sizing: border-box">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </a>
+    <h1 style="margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px">Add a drawing</h1>
+  </div>
+
+  <div style="margin-top: 18px; background: #FFFDF8; border: 1px solid #E6E1D6; border-radius: 999px; padding: 8px 8px 8px 10px; display: flex; align-items: center; gap: 12px">
+    <div style="width: 44px; height: 44px; border-radius: 999px; background: #FCE4E1; color: #B4372A; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; flex-shrink: 0">PDF</div>
+    <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+      <span style="font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Block A Zone 1 Pours.pdf</span>
+      <span style="font-size: 13px; color: #5E5A52">Page 3 of 16</span>
+    </div>
+    <button style="height: 40px; padding: 0 14px; border-radius: 999px; border: 2px solid #DDD7CA; background: transparent; font-size: 14px; font-weight: 700; font-family: inherit; color: #1A1917">Change</button>
+  </div>
+
+  <div style="margin-top: 22px; display: flex; flex-direction: column; gap: 8px">
+    <label for="dref" style="font-size: 18px; font-weight: 800">Your reference</label>
+    <input id="dref" value="{{ refText }}" placeholder="e.g. Block A Level 2" style="height: 60px; border-radius: 999px; border: 2px solid #4B4FD6; background: #FFFFFF; padding: 0 20px; font-size: 18px; font-weight: 700; font-family: inherit; color: #1A1917; outline: none">
+    <span style="font-size: 14px; color: #5E5A52">Used before, tap to reuse:</span>
+    <div style="display: flex; flex-wrap: wrap; gap: 8px">
+      <sc-for list="{{ recent }}" as="r" hint-placeholder-count="3">
+        <button onClick="{{ r.pick }}" style="height: 40px; padding: 0 14px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFDF8; font-size: 14px; font-weight: 700; font-family: inherit; color: #1A1917; cursor: pointer">{{ r.label }}</button>
+      </sc-for>
+    </div>
+  </div>
+
+  <span style="margin-top: 24px; font-size: 18px; font-weight: 800">Layers on this drawing</span>
+  <span style="margin-top: 4px; font-size: 14px; color: #5E5A52">Tap the ones you will mark. You can add more later.</span>
+  <div style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px">
+    <sc-for list="{{ layers }}" as="l" hint-placeholder-count="6">
+      <button onClick="{{ l.pick }}" aria-pressed="{{ l.on }}" style="{{ l.style }}">{{ l.label }}</button>
+    </sc-for>
+    <button style="height: 48px; padding: 0 16px; border-radius: 999px; border: 2px dashed #BDB6A6; background: transparent; font-size: 16px; font-weight: 700; font-family: inherit; color: #1A1917">+ Your own</button>
+  </div>
+
+  <div style="flex-grow: 1"></div>
+  <a href="Viewer.dc.html" style="height: 60px; border-radius: 999px; background: #4B4FD6; color: #FFFFFF; font-size: 18px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">Save drawing</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { ref: 'Block A Ground floor', on: { Slabs: true, Columns: true } }; }
+  renderVals() {
+    const recent = ['Block A Ground floor', 'Block A Level 1', 'Block A Foundations'].map((x) => ({ label: x, pick: () => this.setState({ ref: x }) }));
+    const on = this.state.on;
+    const layers = ['Slabs', 'Columns', 'Walls', 'Stairs', 'Drainage', 'Services'].map((x) => ({ label: x, on: !!on[x],
+      pick: () => this.setState({ on: { ...on, [x]: !on[x] } }),
+      style: 'height: 48px; padding: 0 18px; border-radius: 999px; font-size: 16px; font-weight: 700; font-family: inherit; cursor: pointer; ' +
+        (on[x] ? 'border: 2px solid #4B4FD6; background: #4B4FD6; color: #FFFFFF' : 'border: 2px solid #DDD7CA; background: #FFFDF8; color: #1A1917') }));
+    return { recent, layers, refText: this.state.ref };
+  }
+}
+</script>
+</body>
+</html>

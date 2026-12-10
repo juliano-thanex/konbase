@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sign in</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#4B4FD6}a:hover{color:#3A3DB0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F4F1EA; font-family: Inter, system-ui, sans-serif; color: #1A1917; display: flex; flex-direction: column; padding: 72px 24px 32px">
+  <div style="display: flex; align-items: center; gap: 12px">
+    <svg width="52" height="52" viewBox="0 0 64 64" role="img" aria-label="Konbase"><rect width="64" height="64" rx="18" fill="#4B4FD6"/><circle cx="32" cy="23" r="8.5" fill="#F08A3E"/><circle cx="22" cy="41" r="8.5" fill="#FFFDF8"/><circle cx="42" cy="41" r="8.5" fill="#FFFDF8"/></svg>
+    <span style="font-size: 26px; font-weight: 800; letter-spacing: -0.5px">Konbase</span>
+  </div>
+  <h1 style="margin: 48px 0 0; font-size: 34px; line-height: 1.15; font-weight: 800; letter-spacing: -0.8px">Your drawings.<br>Your pours.<br>All in one place.</h1>
+  <p style="margin: 16px 0 0; font-size: 17px; line-height: 1.5; color: #5E5A52">Sign in with your work email. We send you a link, no password to remember.</p>
+  <div style="margin-top: 36px; display: flex; flex-direction: column; gap: 8px">
+    <label for="email" style="font-size: 15px; font-weight: 600">Work email</label>
+    <input id="email" type="email" placeholder="name@company.co.uk" style="height: 58px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFFFF; padding: 0 18px; font-size: 17px; font-family: inherit; color: #1A1917; outline: none">
+  </div>
+  <a href="Projects.dc.html" style="margin-top: 16px; height: 58px; border-radius: 999px; background: #4B4FD6; color: #FFFFFF; font-size: 18px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none">
+    Send me a sign-in link
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+  </a>
+  <a href="Projects.dc.html" style="margin-top: 12px; height: 52px; border-radius: 999px; border: 2px solid #DDD7CA; color: #1A1917; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center; text-decoration: none">I have a 6-digit code</a>
+  <div style="flex-grow: 1"></div>
+  <div style="background: #FFFDF8; border: 1px solid #E6E1D6; border-radius: 18px; padding: 16px; display: flex; gap: 12px; align-items: flex-start">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4B4FD6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>
+    <p style="margin: 0; font-size: 14px; line-height: 1.45; color: #5E5A52">Tip: tap <b style="color: #1A1917">Share</b> then <b style="color: #1A1917">Add to Home Screen</b> to keep Konbase on your phone like an app.</p>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

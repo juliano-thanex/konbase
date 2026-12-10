@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Drawing with layers, web</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#4B4FD6}a:hover{color:#3A3DB0}
+</style>
+</helmet>
+<div style="min-height: 900px; box-sizing: border-box; background: #F4F1EA; font-family: Inter, system-ui, sans-serif; color: #1A1917; display: flex; flex-direction: column">
+  <header style="min-height: 76px; background: #FFFDF8; border-bottom: 1px solid #E6E1D6; padding: 14px 24px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 14px">
+    <a href="WebDrawings.dc.html" aria-label="Back to markups" style="width: 44px; height: 44px; border-radius: 999px; border: 2px solid #DDD7CA; display: flex; align-items: center; justify-content: center; color: #1A1917; box-sizing: border-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></a>
+    <svg width="36" height="36" viewBox="0 0 64 64" role="img" aria-label="Konbase"><rect width="64" height="64" rx="18" fill="#4B4FD6"/><circle cx="32" cy="23" r="8.5" fill="#F08A3E"/><circle cx="22" cy="41" r="8.5" fill="#FFFDF8"/><circle cx="42" cy="41" r="8.5" fill="#FFFDF8"/></svg>
+    <div style="display: flex; flex-direction: column; margin-right: 12px">
+      <span style="font-size: 19px; font-weight: 800">Block A Ground floor</span>
+      <span style="font-size: 13px; color: #5E5A52">Maxim Road · {{ sub }}</span>
+    </div>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-right: auto">
+      <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="3">
+        <button onClick="{{ t.pick }}" aria-pressed="{{ t.on }}" style="{{ t.style }}">{{ t.label }} <span style="{{ t.countStyle }}">{{ t.n }}</span></button>
+      </sc-for>
+      <button style="height: 44px; padding: 0 16px; border-radius: 999px; border: 2px dashed #BDB6A6; background: transparent; font-size: 15px; font-weight: 700; font-family: inherit; color: #1A1917">+ Layer</button>
+    </div>
+    <span style="height: 40px; padding: 0 14px; border-radius: 999px; background: #F4F1EA; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 7px"><span style="width: 11px; height: 11px; border-radius: 99px; background: #F08A3E; outline: 2px dashed #1A1917; outline-offset: 1px"></span>In progress {{ ip }}</span>
+    <span style="height: 40px; padding: 0 14px; border-radius: 999px; background: #F4F1EA; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 7px"><span style="width: 11px; height: 11px; border-radius: 99px; background: #2E9D5B"></span>Done {{ done }}</span>
+    <a href="WebDraw.dc.html" style="height: 48px; padding: 0 22px; border-radius: 999px; background: #4B4FD6; color: #FFFFFF; display: flex; align-items: center; gap: 8px; text-decoration: none; font-size: 16px; font-weight: 700"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add a mark to {{ layer }}</a>
+  </header>
+
+  <div style="flex-grow: 1; display: flex; flex-wrap: wrap">
+    <div style="flex: 999 1 560px; min-width: 0; min-height: 600px; background: #FFFFFF; position: relative; overflow: hidden">
+      <svg width="1060" height="824" viewBox="0 0 1060 824" aria-hidden="true" style="position: absolute; left: 0; top: 0">
+        <g stroke="#D6D2C8" stroke-width="1" stroke-dasharray="8 6">
+          <path d="M80 60v720M230 60v720M380 60v720M530 60v720M680 60v720M830 60v720M955 60v720"/>
+          <path d="M40 120h980M40 288h980M40 456h980M40 624h980"/>
+        </g>
+        <rect x="80" y="120" width="875" height="504" fill="none" stroke="#9C968A" stroke-width="2.5"/>
+      </svg>
+      <sc-if value="{{ isDrainage }}" hint-placeholder-val="{{ false }}">
+        <svg width="1060" height="824" viewBox="0 0 1060 824" aria-hidden="true" style="position: absolute; left: 0; top: 0">
+          <path d="M40 700c150-50 300 75 475 25s350-100 500-40" fill="none" stroke="#4B4FD6" stroke-width="7" stroke-dasharray="16 10"/>
+          <circle cx="270" cy="708" r="16" fill="#FFFFFF" stroke="#4B4FD6" stroke-width="4"/>
+          <circle cx="700" cy="690" r="16" fill="#FFFFFF" stroke="#4B4FD6" stroke-width="4"/>
+        </svg>
+      </sc-if>
+      <sc-for list="{{ marks }}" as="p" hint-placeholder-count="6">
+        <button onClick="{{ p.pick }}" aria-label="{{ p.aria }}" style="{{ p.box }}">
+          <span style="background: #FFFFFF; border: 2px solid #1A1917; border-radius: 10px; padding: 4px 8px; font-size: 14px; font-weight: 800; color: #1A1917; line-height: 1.25; display: flex; flex-direction: column; align-items: flex-start">
+            <span style="display: flex; align-items: center; gap: 4px">{{ p.short }}<sc-if value="{{ p.done }}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2E9D5B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></sc-if></span>
+            <span style="font-weight: 600">{{ p.dshort }}</span>
+          </span>
+        </button>
+      </sc-for>
+      <div style="position: absolute; left: 20px; bottom: 20px; display: flex; gap: 8px">
+        <button aria-label="Zoom in" style="width: 44px; height: 44px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFDF8; font-size: 20px; font-weight: 700; font-family: inherit">+</button>
+        <button aria-label="Zoom out" style="width: 44px; height: 44px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFDF8; font-size: 20px; font-weight: 700; font-family: inherit">−</button>
+        <button style="height: 44px; padding: 0 16px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFDF8; font-size: 14px; font-weight: 700; font-family: inherit">Fit</button>
+        <span style="height: 44px; padding: 0 16px; border-radius: 999px; background: rgba(26,25,23,0.78); color: #FFFFFF; font-size: 14px; font-weight: 600; display: flex; align-items: center">Only {{ layer }} shown · click a mark to open it</span>
+      </div>
+    </div>
+
+    <aside style="flex: 1 1 360px; max-width: 400px; background: #F4F1EA; border-left: 1px solid #E6E1D6; padding: 24px; box-sizing: border-box; display: flex; flex-direction: column">
+      <sc-if value="{{ hasSel }}" hint-placeholder-val="{{ true }}">
+        <div style="display: flex; flex-direction: column">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px">
+            <h2 style="margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.6px">{{ sel.name }}</h2>
+            <div role="group" aria-label="Status" style="display: flex; background: #ECE7DC; border-radius: 999px; padding: 3px; flex-shrink: 0"><button onClick="{{ sel.setIp }}" aria-pressed="{{ sel.open }}" style="{{ sel.ipStyle }}">In progress</button><button onClick="{{ sel.setDone }}" aria-pressed="{{ sel.done }}" style="{{ sel.doneStyle }}">Done</button></div>
+          </div>
+          <span style="margin-top: 4px; font-size: 14px; color: #5E5A52">Block A Ground floor · {{ layer }}</span>
+
+          <div style="margin-top: 18px; background: #FFFDF8; border: 1px solid #E6E1D6; border-radius: 20px; padding: 14px 16px; display: flex; align-items: center; gap: 12px">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4B4FD6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
+            <div style="display: flex; flex-direction: column"><span style="font-size: 13px; color: #5E5A52; font-weight: 600">Poured on</span><span style="font-size: 18px; font-weight: 800">{{ sel.date }}</span></div>
+          </div>
+
+          <div style="margin-top: 18px; display: flex; justify-content: space-between"><span style="font-size: 16px; font-weight: 800">Photos</span><span style="font-size: 14px; color: #5E5A52">{{ sel.photos }} photos</span></div>
+          <div style="margin-top: 8px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+            <div style="aspect-ratio: 1 / 1; border-radius: 14px; background: #CFC8B8"></div>
+            <div style="aspect-ratio: 1 / 1; border-radius: 14px; background: #BDB5A3"></div>
+            <div style="aspect-ratio: 1 / 1; border-radius: 14px; background: #D9D2C3"></div>
+          </div>
+
+          <div style="margin-top: 18px; display: flex; justify-content: space-between"><span style="font-size: 16px; font-weight: 800">Files</span><span style="font-size: 14px; color: #5E5A52">{{ sel.fileCount }}</span></div>
+          <sc-if value="{{ sel.hasFiles }}" hint-placeholder-val="{{ true }}">
+            <div style="margin-top: 8px; background: #FFFDF8; border: 1px solid #E6E1D6; border-radius: 20px; padding: 0 16px; display: flex; flex-direction: column">
+              <div style="height: 52px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #EEE9DF"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4B4FD6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg><span style="display: flex; flex-direction: column; flex-grow: 1; min-width: 0"><span style="font-size: 15px; font-weight: 700">QA form</span><span style="font-size: 12px; color: #5E5A52">PDF · {{ sel.qaDate }}</span></span><span style="font-size: 14px; font-weight: 700; color: #4B4FD6">Open</span></div>
+              <div style="height: 52px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #EEE9DF"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4B4FD6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg><span style="display: flex; flex-direction: column; flex-grow: 1; min-width: 0"><span style="font-size: 15px; font-weight: 700">Cube results</span><span style="font-size: 12px; color: #5E5A52">PDF · result {{ sel.cube }}</span></span><span style="font-size: 14px; font-weight: 700; color: #4B4FD6">Open</span></div>
+              <div style="height: 52px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #EEE9DF"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4B4FD6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg><span style="display: flex; flex-direction: column; flex-grow: 1; min-width: 0"><span style="font-size: 15px; font-weight: 700">Delivery ticket</span><span style="font-size: 12px; color: #5E5A52">Photo · {{ sel.ticket }}</span></span><span style="font-size: 14px; font-weight: 700; color: #4B4FD6">Open</span></div>
+            </div>
+          </sc-if>
+          <sc-if value="{{ sel.noFiles }}" hint-placeholder-val="{{ false }}">
+            <button style="margin-top: 8px; height: 60px; border-radius: 999px; border: 2px dashed #C9C2B2; background: #FFFDF8; padding: 0 18px; font-family: inherit; color: #1A1917; display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4B4FD6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 11v6M9 14h6"/></svg>
+    <span style="display: flex; flex-direction: column; align-items: flex-start"><span style="font-size: 16px; font-weight: 700">Add a file</span><span style="font-size: 13px; color: #5E5A52">QA form, cube results, delivery ticket…</span></span>
+  </button>
+          </sc-if>
+
+          <div style="margin-top: 18px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+            <button style="height: 52px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFDF8; font-size: 15px; font-weight: 700; font-family: inherit; color: #1A1917">Edit details</button>
+            <button style="height: 52px; border-radius: 999px; border: none; background: #4B4FD6; color: #FFFFFF; font-size: 15px; font-weight: 700; font-family: inherit">Add photo or file</button>
+          </div>
+        </div>
+      </sc-if>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { layer: 'Slabs', sel: 'Pour 5', status: {} }; }
+  renderVals() {
+    const X = (x) => 80 + (x - 20) * 2.5, Y = (y) => 120 + (y - 60) * 2.1;
+    const mk = (name, short, dshort, date, x, y, w, h, base, photos, ticket, cube) => {
+      const on = this.state.sel === name;
+      const st = this.state.status;
+      const done = st[name] === undefined ? base : st[name];
+      const B = 'height: 34px; padding: 0 13px; border-radius: 999px; border: none; font-size: 13px; font-weight: 800; font-family: inherit; cursor: pointer; ';
+      return { name, short, dshort, date, done, open: !done, photos, ticket, cube, qaDate: dshort, fileCount: base ? '3 files' : 'None yet', hasFiles: base, noFiles: !base,
+        setIp: () => this.setState({ status: { ...st, [name]: false } }), setDone: () => this.setState({ status: { ...st, [name]: true } }),
+        ipStyle: B + (done ? 'background: transparent; color: #5E5A52' : 'background: #F08A3E; color: #FFFFFF'), doneStyle: B + (done ? 'background: #2E9D5B; color: #FFFFFF' : 'background: transparent; color: #5E5A52'),
+        aria: name + ', ' + (done ? 'done' : 'in progress'),
+        pick: () => this.setState({ sel: name }),
+        status: done ? 'Done' : 'In progress',
+        pill: 'height: 34px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 800; display: flex; align-items: center; ' + (done ? 'background: #2E9D5B; color: #FFFFFF' : 'background: #FDE6D3; color: #8A3F08'),
+        box: 'position: absolute; left: ' + X(x) + 'px; top: ' + Y(y) + 'px; width: ' + w * 2.5 + 'px; height: ' + h * 2.1 + 'px; box-sizing: border-box; padding: 8px; display: flex; align-items: flex-start; cursor: pointer; font-family: inherit; ' +
+          (done ? 'background: rgba(46,157,91,0.42); ' : 'background: rgba(240,138,62,0.5); ') +
+          (on ? 'border: 4px solid #4B4FD6; box-shadow: 0 0 0 4px rgba(75,79,214,0.25)' : (done ? 'border: 2px solid rgba(26,25,23,0.55)' : 'border: 2px dashed #1A1917')) };
+    };
+    const data = {
+      Slabs: [
+        mk('Pour 1', 'P1', '27/7', '27 July 2026', 20, 60, 120, 240, true, 6, 'F.1.6659932', '134, 135'),
+        mk('Pour 2', 'P2', '12/8', '12 August 2026', 140, 60, 60, 80, true, 4, 'F.1.6734498', '171'),
+        mk('Pour 3', 'P3', '31/7', '31 July 2026', 140, 140, 60, 100, true, 5, 'F.1.6684375', '145'),
+        mk('Pour 4', 'P4', '7/8', '7 August 2026', 200, 60, 60, 160, true, 7, 'F.1.6717045', '163'),
+        mk('Pour 5', 'P5', '18/8', '18 August 2026', 260, 60, 60, 240, true, 8, 'F.1.6763159', '184'),
+        mk('Pour 6', 'P6', '11/9', '11 September 2026', 320, 60, 50, 240, false, 3, 'F.1.6876748', '254')
+      ],
+      Columns: [
+        mk('C1', 'C1', '2/9', '2 September 2026', 40, 110, 28, 34, true, 3, '–', '–'),
+        mk('C2', 'C2', '2/9', '2 September 2026', 150, 110, 28, 34, true, 2, '–', '–'),
+        mk('C3', 'C3', '9/9', '9 September 2026', 260, 110, 28, 34, false, 2, '–', '–'),
+        mk('C4', 'C4', '9/9', '9 September 2026', 40, 220, 28, 34, true, 3, '–', '–'),
+        mk('C5', 'C5', '–', 'Not poured yet', 150, 220, 28, 34, false, 0, '–', '–')
+      ],
+      Drainage: []
+    };
+    const counts = { Slabs: 6, Columns: 5, Drainage: 1 };
+    const layer = this.state.layer;
+    const tabs = Object.keys(counts).map((k) => {
+      const on = k === layer;
+      return { label: k, n: counts[k], on,
+        pick: () => this.setState({ layer: k, sel: k === 'Slabs' ? 'Pour 5' : k === 'Columns' ? 'C1' : '' }),
+        style: 'height: 44px; padding: 0 16px; border-radius: 999px; font-size: 15px; font-weight: 700; font-family: inherit; cursor: pointer; display: flex; align-items: center; gap: 7px; ' +
+          (on ? 'border: 2px solid #4B4FD6; background: #4B4FD6; color: #FFFFFF' : 'border: 2px solid #DDD7CA; background: #FFFDF8; color: #1A1917'),
+        countStyle: 'font-size: 12px; font-weight: 800; padding: 1px 7px; border-radius: 99px; ' + (on ? 'background: rgba(255,255,255,0.25)' : 'background: #ECE7DC') };
+    });
+    const marks = data[layer];
+    const doneN = marks.filter((x) => x.done).length;
+    const ipN = layer === 'Drainage' ? 1 : marks.length - doneN;
+    const sel = marks.find((x) => x.name === this.state.sel) || null;
+    return { tabs, marks, layer, isDrainage: layer === 'Drainage', done: doneN, ip: ipN,
+      sub: doneN + ' of ' + (doneN + ipN) + ' ' + layer.toLowerCase() + ' marks done',
+      hasSel: !!sel, sel: sel || {} };
+  }
+}
+</script>
+</body>
+</html>

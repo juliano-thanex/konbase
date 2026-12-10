@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Drawing with layers</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#4B4FD6}a:hover{color:#3A3DB0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F4F1EA; font-family: Inter, system-ui, sans-serif; color: #1A1917; display: flex; flex-direction: column">
+  <div style="padding: 52px 16px 10px; display: flex; align-items: center; gap: 12px">
+    <a href="Drawings.dc.html" aria-label="Back" style="width: 44px; height: 44px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFDF8; display: flex; align-items: center; justify-content: center; color: #1A1917; flex-shrink: 0; box-sizing: border-box">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+    </a>
+    <div style="flex-grow: 1; display: flex; flex-direction: column">
+      <span style="font-size: 20px; font-weight: 800">Block A Ground floor</span>
+      <span style="font-size: 13px; color: #5E5A52">{{ sub }}</span>
+    </div>
+    <button aria-label="Share or print" style="width: 44px; height: 44px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFDF8; display: flex; align-items: center; justify-content: center; padding: 0">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1A1917" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>
+    </button>
+  </div>
+
+  <div style="padding: 0 16px 12px; display: flex; gap: 8px; overflow: hidden">
+    <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="4">
+      <button onClick="{{ t.pick }}" aria-pressed="{{ t.on }}" style="{{ t.style }}">{{ t.label }} <span style="{{ t.countStyle }}">{{ t.n }}</span></button>
+    </sc-for>
+    <button aria-label="Add a layer" style="height: 44px; width: 44px; flex-shrink: 0; border-radius: 999px; border: 2px dashed #BDB6A6; background: transparent; font-size: 20px; font-weight: 700; font-family: inherit; color: #1A1917; padding: 0">+</button>
+  </div>
+
+  <div style="height: 430px; background: #FFFFFF; border-top: 1px solid #E6E1D6; border-bottom: 1px solid #E6E1D6; position: relative; overflow: hidden">
+    <svg width="390" height="430" viewBox="0 0 390 430" aria-hidden="true" style="position: absolute; inset: 0">
+      <g stroke="#D6D2C8" stroke-width="1" stroke-dasharray="6 4">
+        <path d="M20 30v390M80 30v390M140 30v390M200 30v390M260 30v390M320 30v390M370 30v390"/>
+        <path d="M10 60h370M10 140h370M10 220h370M10 300h370"/>
+      </g>
+      <rect x="20" y="60" width="350" height="240" fill="none" stroke="#9C968A" stroke-width="2"/>
+    </svg>
+    <sc-if value="{{ isDrainage }}" hint-placeholder-val="{{ false }}">
+      <svg width="390" height="430" viewBox="0 0 390 430" aria-hidden="true" style="position: absolute; inset: 0">
+        <path d="M2 360c60-20 120 30 190 10s140-40 196-16" fill="none" stroke="#D9701F" stroke-width="5" stroke-dasharray="10 6"/>
+        <circle cx="96" cy="363" r="10" fill="#FFFFFF" stroke="#D9701F" stroke-width="3"/>
+        <circle cx="268" cy="358" r="10" fill="#FFFFFF" stroke="#D9701F" stroke-width="3"/>
+      </svg>
+    </sc-if>
+    <sc-for list="{{ marks }}" as="p" hint-placeholder-count="6">
+      <a href="MarkView.dc.html" aria-label="{{ p.aria }}" style="{{ p.box }}">
+        <span style="background: #FFFFFF; border: 2px solid #1A1917; border-radius: 8px; padding: 2px 4px; font-size: 11px; font-weight: 800; color: #1A1917; line-height: 1.2; display: flex; flex-direction: column; align-items: flex-start">
+          <span style="display: flex; align-items: center; gap: 2px">{{ p.name }}<sc-if value="{{ p.done }}" hint-placeholder-val="{{ true }}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#2E9D5B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></sc-if></span>
+          <span style="font-weight: 600">{{ p.date }}</span>
+        </span>
+      </a>
+    </sc-for>
+    <span style="position: absolute; left: 12px; bottom: 12px; background: rgba(26,25,23,0.78); color: #FFFFFF; font-size: 13px; font-weight: 600; border-radius: 999px; padding: 6px 12px">Only {{ layerName }} shown · pinch to zoom</span>
+  </div>
+
+  <div style="padding: 12px 16px 0; display: flex; gap: 8px">
+    <span style="height: 36px; padding: 0 12px; border-radius: 999px; background: #FFFDF8; border: 2px solid #DDD7CA; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 7px"><span style="width: 12px; height: 12px; border-radius: 99px; background: #F08A3E; outline: 2px dashed #1A1917; outline-offset: 1px"></span>In progress {{ ip }}</span>
+    <span style="height: 36px; padding: 0 12px; border-radius: 999px; background: #FFFDF8; border: 2px solid #DDD7CA; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 7px"><span style="width: 12px; height: 12px; border-radius: 99px; background: #2E9D5B"></span>Done {{ done }}</span>
+  </div>
+  <div style="flex-grow: 1"></div>
+  <div style="padding: 0 16px 28px">
+    <a href="Draw.dc.html" style="height: 60px; border-radius: 999px; background: #4B4FD6; color: #FFFFFF; font-size: 18px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      Add a mark to {{ layerName }}
+    </a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { layer: 'Slabs' }; }
+  renderVals() {
+    const m = (name, date, x, y, w, h, done) => ({ name, date, done,
+      aria: name + ', ' + date + ', ' + (done ? 'done' : 'in progress'),
+      box: 'position: absolute; left: ' + x + 'px; top: ' + y + 'px; width: ' + w + 'px; height: ' + h + 'px; box-sizing: border-box; padding: 4px; display: flex; align-items: flex-start; text-decoration: none; ' +
+        (done ? 'background: rgba(46,157,91,0.42); border: 2px solid rgba(26,25,23,0.55)' : 'background: rgba(240,138,62,0.5); border: 2px dashed #1A1917') });
+    const data = {
+      Slabs: [m('P1', '27/7', 20, 60, 120, 240, true), m('P2', '12/8', 140, 60, 60, 80, true), m('P3', '31/7', 140, 140, 60, 100, true),
+              m('P4', '7/8', 200, 60, 60, 160, true), m('P5', '18/8', 260, 60, 60, 240, true), m('P6', '11/9', 320, 60, 50, 240, false)],
+      Columns: [m('C1', '2/9', 40, 110, 44, 56, true), m('C2', '2/9', 150, 110, 44, 56, true), m('C3', '9/9', 260, 110, 44, 56, false),
+                m('C4', '9/9', 40, 220, 44, 56, true), m('C5', '–', 150, 220, 44, 56, false)],
+      Drainage: []
+    };
+    const counts = { Slabs: 6, Columns: 5, Drainage: 1 };
+    const layer = this.state.layer;
+    const tabs = Object.keys(counts).map((k) => {
+      const on = k === layer;
+      return { label: k, n: counts[k], on, pick: () => this.setState({ layer: k }),
+        style: 'height: 44px; padding: 0 12px; flex-shrink: 0; border-radius: 999px; font-size: 14px; font-weight: 700; font-family: inherit; cursor: pointer; display: flex; align-items: center; gap: 6px; ' +
+          (on ? 'border: 2px solid #4B4FD6; background: #4B4FD6; color: #FFFFFF' : 'border: 2px solid #DDD7CA; background: #FFFDF8; color: #1A1917'),
+        countStyle: 'font-size: 12px; font-weight: 800; padding: 1px 6px; border-radius: 99px; ' + (on ? 'background: rgba(255,255,255,0.25)' : 'background: #ECE7DC') };
+    });
+    const marks = data[layer];
+    const doneN = layer === 'Drainage' ? 0 : marks.filter((x) => x.done).length;
+    const ipN = layer === 'Drainage' ? 1 : marks.length - doneN;
+    return { tabs, marks, isDrainage: layer === 'Drainage', layerName: layer, done: doneN, ip: ipN,
+      sub: layer + ' layer · ' + doneN + ' of ' + (doneN + ipN) + ' done' };
+  }
+}
+</script>
+</body>
+</html>

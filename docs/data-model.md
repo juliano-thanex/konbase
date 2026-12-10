@@ -1,0 +1,85 @@
+# Konbase data model (Supabase)
+
+A starting point for a fresh Supabase project. Adjust if building shows a better shape, but keep the rules in CLAUDE.md.
+
+## Tables
+
+### projects
+- id uuid pk
+- name text not null
+- location text
+- created_by uuid references auth.users
+- created_at timestamptz default now()
+
+### project_members
+- project_id uuid references projects on delete cascade
+- user_id uuid references auth.users
+- role text check (role in ('owner','member','viewer')) default 'member'
+- primary key (project_id, user_id)
+
+### markups
+One uploaded drawing page.
+- id uuid pk
+- project_id uuid references projects on delete cascade
+- reference text not null — the user's own name, e.g. "Block A Level 2"
+- pdf_path text not null — storage path of the original PDF
+- page_number int not null default 1
+- page_width numeric, page_height numeric — PDF user-space size of that page
+- preview_path text — rendered image of the page for thumbnails
+- created_by uuid, created_at timestamptz default now()
+
+### layers
+- id uuid pk
+- markup_id uuid references markups on delete cascade
+- name text not null — Slabs, Columns, Walls, Stairs, Drainage, Services, or the user's own
+- sort_order int not null default 0
+- unique (markup_id, name)
+
+### marks
+- id uuid pk
+- layer_id uuid references layers on delete cascade
+- name text not null — e.g. "Pour 7", "C3"
+- status text not null check (status in ('in_progress','done')) default 'in_progress'
+- shape_type text not null check (shape_type in ('box','square','circle','shape','line','arrow','pen','text'))
+- geometry jsonb not null — points in PDF user space, e.g. {"x":..,"y":..,"w":..,"h":..} or {"points":[[x,y],...]}
+- label_text text — for the Text tool
+- pour_date date
+- notes text
+- status_changed_at timestamptz, status_changed_by uuid
+- created_by uuid, created_at timestamptz default now(), updated_at timestamptz default now()
+
+### mark_photos
+- id uuid pk
+- mark_id uuid references marks on delete cascade
+- storage_path text not null
+- taken_at timestamptz — from EXIF if present, else upload time
+- width int, height int
+- created_by uuid, created_at timestamptz default now()
+
+### mark_files
+- id uuid pk
+- mark_id uuid references marks on delete cascade
+- name text not null — user's name for it: "QA form", "Cube results", ...
+- storage_path text not null
+- mime_type text, size_bytes bigint
+- created_by uuid, created_at timestamptz default now()
+
+## Views
+
+- `latest_marks`: marks joined to layer and markup (reference), with photo and file counts, ordered by greatest(created_at, updated_at) desc. Feeds the Latest list.
+- `markup_progress`: per markup, count of marks done and in progress.
+
+## Storage
+
+Private buckets: `drawings` (PDFs and page previews), `photos`, `files`. Path pattern `{project_id}/{markup_id}/...`. Serve with signed URLs.
+
+## Row level security
+
+- A user can read anything in a project they are a member of.
+- Members and owners can insert and update markups, layers, marks, photos and files. Viewers read only.
+- Only the owner can delete a project or manage members.
+- Storage policies follow the same membership check using the project_id at the start of the path.
+
+## Next number suggestion
+
+For a new mark in a layer: take existing names in that layer matching "<word> <number>", find the most common word and the highest number, suggest "<word> <highest + 1>". No match: suggest "<singular layer name> 1" (Slabs → "Pour 1" by default for slabs, otherwise e.g. "Wall 1").

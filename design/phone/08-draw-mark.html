@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Draw a mark</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#4B4FD6}a:hover{color:#3A3DB0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F4F1EA; font-family: Inter, system-ui, sans-serif; color: #1A1917; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="padding: 52px 16px 12px; display: flex; align-items: center; gap: 10px">
+    <a href="Viewer.dc.html" style="height: 44px; padding: 0 16px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFDF8; display: flex; align-items: center; color: #1A1917; text-decoration: none; font-size: 15px; font-weight: 700">Cancel</a>
+    <div style="flex-grow: 1; height: 44px; border-radius: 999px; background: #E7E7FB; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 15px; font-weight: 700; color: #1A1917">
+      <span style="color: #3A3DB0">Slabs</span>·<span>Pour 7</span>
+    </div>
+    <a href="MarkForm.dc.html" style="height: 44px; padding: 0 18px; border-radius: 999px; background: #4B4FD6; color: #FFFFFF; display: flex; align-items: center; text-decoration: none; font-size: 15px; font-weight: 700">Done</a>
+  </div>
+
+  <div style="height: 410px; background: #FFFFFF; border-top: 1px solid #E6E1D6; border-bottom: 1px solid #E6E1D6; position: relative; overflow: hidden">
+    <svg width="390" height="410" viewBox="0 0 390 410" aria-hidden="true" style="position: absolute; inset: 0">
+      <g stroke="#D6D2C8" stroke-width="1" stroke-dasharray="6 4">
+        <path d="M20 20v380M80 20v380M140 20v380M200 20v380M260 20v380M320 20v380M370 20v380"/>
+        <path d="M10 50h370M10 130h370M10 210h370M10 290h370"/>
+      </g>
+      <rect x="20" y="50" width="120" height="240" fill="rgba(46,157,91,0.3)" stroke="rgba(26,25,23,0.35)" stroke-width="2"/>
+      <rect x="140" y="50" width="60" height="80" fill="rgba(46,157,91,0.3)" stroke="rgba(26,25,23,0.35)" stroke-width="2"/>
+      <rect x="140" y="130" width="60" height="100" fill="rgba(46,157,91,0.3)" stroke="rgba(26,25,23,0.35)" stroke-width="2"/>
+      <rect x="200" y="50" width="60" height="160" fill="rgba(46,157,91,0.3)" stroke="rgba(26,25,23,0.35)" stroke-width="2"/>
+      <rect x="260" y="50" width="60" height="240" fill="rgba(46,157,91,0.3)" stroke="rgba(26,25,23,0.35)" stroke-width="2"/>
+      <rect x="200" y="210" width="60" height="80" fill="rgba(240,138,62,0.45)" stroke="#1A1917" stroke-width="3" stroke-dasharray="8 5"/>
+      <g fill="#FFFFFF" stroke="#1A1917" stroke-width="3">
+        <circle cx="200" cy="210" r="9"/><circle cx="260" cy="210" r="9"/><circle cx="200" cy="290" r="9"/><circle cx="260" cy="290" r="9"/>
+      </g>
+    </svg>
+    <span style="position: absolute; left: 270px; top: 300px; background: #1A1917; color: #FFFFFF; font-size: 12px; font-weight: 700; border-radius: 8px; padding: 4px 8px">Drag corners</span>
+  </div>
+
+  <div style="padding: 12px 16px 0; display: flex; align-items: center; gap: 10px">
+    <p style="margin: 0; flex-grow: 1; font-size: 15px; line-height: 1.35; font-weight: 600">{{ hint }}</p>
+    <button aria-label="Undo" style="width: 44px; height: 44px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFDF8; display: flex; align-items: center; justify-content: center; padding: 0; flex-shrink: 0">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1A1917" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
+    </button>
+  </div>
+
+  <div style="padding: 12px 16px 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+    <sc-for list="{{ tools }}" as="t" hint-placeholder-count="8">
+      <button onClick="{{ t.pick }}" aria-pressed="{{ t.on }}" style="{{ t.style }}">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ t.icon }}"/></svg>
+        <span style="font-size: 13px; font-weight: 700">{{ t.label }}</span>
+      </button>
+    </sc-for>
+  </div>
+
+  <div style="margin: 14px 16px 0; background: #FFFDF8; border: 1px solid #E6E1D6; border-radius: 18px; padding: 12px 14px; display: flex; align-items: center; gap: 12px">
+    <span style="width: 18px; height: 18px; border-radius: 99px; background: #F08A3E; outline: 2px dashed #1A1917; outline-offset: 2px; flex-shrink: 0"></span>
+    <p style="margin: 0; font-size: 14px; line-height: 1.4; color: #1A1917">New marks start <b>orange</b>, in progress. Switch it to <b>green</b> (Done) whenever you are ready.</p>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tool: 'box' }; }
+  renderVals() {
+    const defs = [
+      ['box', 'Box', 'M4 6h16v12H4z', 'Drag across the drawing to draw a box over the pour.'],
+      ['square', 'Square', 'M5 5h14v14H5z', 'Drag to draw a square. It stays square.'],
+      ['circle', 'Circle', 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16', 'Drag out from the centre to draw a circle.'],
+      ['area', 'Shape', 'M4 18 7 5l10 3 3 10z', 'Tap each corner. Tap the first dot again to close.'],
+      ['line', 'Line', 'M4 20 20 4', 'Drag from start to end. Good for walls and pipes.'],
+      ['arrow', 'Arrow', 'M4 20 20 4M11 4h9v9', 'Drag from the note to the thing it points at.'],
+      ['pen', 'Pen', 'M4 17c3-6 5 2 8-3s4-6 8-7', 'Draw freely with your finger.'],
+      ['text', 'Text', 'M5 6h14M12 6v13', 'Tap where the note goes, then type.']
+    ];
+    const tools = defs.map(([id, label, icon]) => {
+      const on = this.state.tool === id;
+      return { label, icon, on, pick: () => this.setState({ tool: id }),
+        style: 'height: 64px; border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-family: inherit; cursor: pointer; padding: 0; ' +
+          (on ? 'border: 2px solid #4B4FD6; background: #4B4FD6; color: #FFFFFF' : 'border: 2px solid #DDD7CA; background: #FFFDF8; color: #1A1917') };
+    });
+    const hint = defs.find((d) => d[0] === this.state.tool)[3];
+    return { tools, hint };
+  }
+}
+</script>
+</body>
+</html>

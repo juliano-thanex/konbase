@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mark details</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#4B4FD6}a:hover{color:#3A3DB0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F4F1EA; font-family: Inter, system-ui, sans-serif; color: #1A1917; display: flex; flex-direction: column; padding: 52px 20px 28px">
+  <div style="display: flex; align-items: center; gap: 12px">
+    <a href="Draw.dc.html" aria-label="Back to drawing" style="width: 44px; height: 44px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFDF8; display: flex; align-items: center; justify-content: center; color: #1A1917">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+    </a>
+    <div style="display: flex; flex-direction: column">
+      <h1 style="margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px">This mark</h1>
+      <span style="font-size: 13px; color: #5E5A52">Block A Ground floor · Slabs</span>
+    </div>
+    <div role="group" aria-label="Status" style="margin-left: auto; display: flex; background: #ECE7DC; border-radius: 999px; padding: 3px; flex-shrink: 0"><button aria-pressed="true" style="height: 34px; padding: 0 13px; border-radius: 999px; border: none; font-size: 13px; font-weight: 800; font-family: inherit; cursor: pointer; background: #F08A3E; color: #FFFFFF">In progress</button><button aria-pressed="false" style="height: 34px; padding: 0 13px; border-radius: 999px; border: none; font-size: 13px; font-weight: 800; font-family: inherit; cursor: pointer; background: transparent; color: #5E5A52">Done</button></div>
+  </div>
+
+  <div style="margin-top: 18px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <label for="mname" style="font-size: 14px; font-weight: 700">Pour no. <span style="font-weight: 500; color: #5E5A52">(next)</span></label>
+      <input id="mname" value="Pour 7" style="height: 54px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFFFF; padding: 0 14px; font-size: 17px; font-weight: 700; font-family: inherit; outline: none; min-width: 0">
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <label for="pdate" style="font-size: 14px; font-weight: 700">Pour date</label>
+      <button id="pdate" style="height: 54px; border-radius: 999px; border: 2px solid #4B4FD6; background: #FFFFFF; padding: 0 12px; font-size: 16px; font-weight: 700; font-family: inherit; color: #1A1917; display: flex; align-items: center; gap: 8px">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4B4FD6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
+        Today, 10 Dec
+      </button>
+    </div>
+  </div>
+
+  <span style="margin-top: 18px; font-size: 16px; font-weight: 800">Photos</span>
+  <div style="margin-top: 8px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+    <button style="height: 56px; border-radius: 999px; border: none; background: #1A1917; color: #FFFFFF; font-size: 16px; font-weight: 700; font-family: inherit; display: flex; align-items: center; justify-content: center; gap: 8px">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+      Take photo
+    </button>
+    <button style="height: 56px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFDF8; color: #1A1917; font-size: 16px; font-weight: 700; font-family: inherit; display: flex; align-items: center; justify-content: center; gap: 8px">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>
+      From phone
+    </button>
+  </div>
+  <div style="margin-top: 10px; display: flex; gap: 8px">
+    <div style="width: 58px; height: 58px; border-radius: 12px; background: #CFC8B8"></div>
+    <div style="width: 58px; height: 58px; border-radius: 12px; background: #BDB5A3"></div>
+    <div style="width: 58px; height: 58px; border-radius: 12px; background: #D9D2C3"></div>
+    <div style="width: 58px; height: 58px; border-radius: 12px; border: 2px dashed #C9C2B2; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #5E5A52; box-sizing: border-box; text-align: center">3 added</div>
+  </div>
+
+  <div style="margin-top: 18px; display: flex; align-items: center; justify-content: space-between">
+    <span style="font-size: 16px; font-weight: 800">Files</span>
+  </div>
+  <button style="margin-top: 8px; height: 64px; border-radius: 999px; border: 2px dashed #C9C2B2; background: #FFFDF8; padding: 0 18px; font-family: inherit; color: #1A1917; display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4B4FD6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 11v6M9 14h6"/></svg>
+    <span style="display: flex; flex-direction: column; align-items: flex-start"><span style="font-size: 16px; font-weight: 700">Add a file</span><span style="font-size: 13px; color: #5E5A52">PDF or a photo of the paper copy</span></span>
+  </button>
+  <span style="margin-top: 10px; font-size: 13px; color: #5E5A52">Then name it, for example:</span>
+  <div style="margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px"><span style="height: 34px; padding: 0 12px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFDF8; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center">QA form</span><span style="height: 34px; padding: 0 12px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFDF8; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center">Cube results</span><span style="height: 34px; padding: 0 12px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFDF8; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center">Delivery ticket</span><span style="height: 34px; padding: 0 12px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFDF8; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center">+ Your own</span></div>
+
+  <div style="flex-grow: 1"></div>
+  <a href="MarkView.dc.html" style="height: 60px; border-radius: 999px; background: #4B4FD6; color: #FFFFFF; font-size: 18px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>
+    Save mark
+  </a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

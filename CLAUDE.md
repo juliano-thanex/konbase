@@ -1,0 +1,62 @@
+# Konbase
+
+Konbase is a construction progress markup app. A user uploads a drawing as a PDF, marks up progress on it (pours, columns, walls, stairs, drainage, services), and keeps each mark's photos and files (QA forms, cube results, delivery tickets) in one place.
+
+That is the whole job of the app. Do not add features beyond `docs/spec.md` without asking.
+
+- Domain: konbase.com
+- Installed on phones as a PWA, and used on desktop in the browser.
+- Users are site people, often not confident with tech. Big touch targets (44px minimum, main buttons 56–60px), plain words, one obvious next step per screen.
+
+## Read these first
+
+- `docs/spec.md` — what the app does, screen by screen. The source of truth.
+- `docs/data-model.md` — tables, storage and access rules.
+- `docs/brand.md` — colours, logo, buttons, loading animation.
+- `design/phone/*.html` and `design/web/*.html` — the agreed screens. These are design-tool files, not working pages: read the inline styles for exact colours, sizes, radii and spacing, and the `<script>` block at the bottom for the sample data each screen shows. Match them closely.
+- Live design canvas (phone and web pages): https://claude.ai/artifact/FRwFt8PRWYgz6nM8zk7k1D
+
+## Stack
+
+A fresh build. Nothing is carried over from the old Lovable version: no code, no data, no backend. Only the domain konbase.com is reused.
+
+- Next.js (App Router, TypeScript), Tailwind CSS.
+- Supabase (new project, London region): Auth (email magic link plus 6-digit code), Postgres, Storage, row level security.
+- PDF rendering with pdf.js (`pdfjs-dist`). Marks drawn as an SVG layer over the rendered page.
+- PWA: web app manifest, service worker, installable on iOS and Android. Camera via `<input type="file" accept="image/*" capture="environment">`.
+- Hosting: Vercel, custom domain konbase.com.
+
+## Rules that matter
+
+- **Marks are stored in PDF page coordinates (PDF user space), never screen pixels.** Zoom, pan, rotate and screen size must never move a mark relative to the drawing.
+- Status is a two-way switch: `in_progress` or `done`. The user can change it any time. Nothing (files, photos) is required first.
+- Status sets the colour. In progress: orange #F08A3E fill at about 50%, dashed outline. Done: green #2E9D5B fill at about 42%, solid outline, tick on the label. Users do not pick colours.
+- A new mark's name is suggested from the layer: next number after the highest existing one (Pour 6 exists, suggest Pour 7). The user can overwrite it.
+- Adding a mark from inside a layer takes the markup and layer automatically. Never ask "what are you marking?".
+- Opening a layer shows only that layer's marks.
+- Files are named by the user (suggested names: QA form, Cube results, Delivery ticket).
+- UK English in all copy. No em dashes, no emojis.
+- Photos and files go to Supabase Storage in private buckets, served with signed URLs.
+- Uploads must survive a poor site signal: compress photos on the device before upload (long edge about 2000px), show progress, retry on failure.
+
+## Build order
+
+1. Project setup: Next.js, Tailwind with the brand tokens, Supabase client, PWA manifest and icons from `public/logo.svg`.
+2. Database migration and RLS from `docs/data-model.md`. Storage buckets.
+3. Sign in (magic link and code), projects list, new project.
+4. Add a drawing: PDF upload, page picker, free-text reference with earlier references offered, layers.
+5. Markup screen: pdf.js render, pan and zoom, layer tabs, marks drawn from the database.
+6. Drawing tools: Box, Square, Circle, Shape (tap corners), Line, Arrow, Pen, Text, Undo. Drag corners to adjust.
+7. Mark details: In progress | Done switch, name, pour date, photos, files, notes.
+8. Markups home: Latest feed (all marks, newest first) and All markups list with progress bars.
+9. Desktop layouts (design/web).
+10. Offline queue for photos taken with no signal.
+11. Deploy to Vercel and connect konbase.com.
+
+Later, not now: exports and progress reports.
+
+## Ways of working
+
+- Work in small steps. After each step, run it and check it in the browser at phone width (390px) and desktop width (1440px).
+- Ask before adding a dependency that is not in the stack above.
+- Keep secrets in `.env.local`. Never commit them.

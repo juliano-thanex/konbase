@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Add a mark, web</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#4B4FD6}a:hover{color:#3A3DB0}
+</style>
+</helmet>
+<div style="min-height: 900px; box-sizing: border-box; background: #F4F1EA; font-family: Inter, system-ui, sans-serif; color: #1A1917; display: flex; flex-direction: column">
+  <header style="min-height: 76px; background: #FFFDF8; border-bottom: 1px solid #E6E1D6; padding: 14px 24px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 14px">
+    <a href="WebViewer.dc.html" style="height: 44px; padding: 0 18px; border-radius: 999px; border: 2px solid #DDD7CA; display: flex; align-items: center; color: #1A1917; text-decoration: none; font-size: 15px; font-weight: 700; box-sizing: border-box">Cancel</a>
+    <span style="height: 44px; padding: 0 18px; border-radius: 999px; background: #E7E7FB; display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 700"><span style="color: #2F31A0">Block A Ground floor · Slabs</span>·<span>Pour 7</span></span>
+    <div role="toolbar" aria-label="Drawing tools" style="margin: 0 auto; background: #F4F1EA; border-radius: 999px; padding: 4px; display: flex; flex-wrap: wrap; gap: 2px"><button aria-pressed="true" style="height: 44px; padding: 0 14px; border-radius: 999px; border: none; background: #4B4FD6; color: #FFFFFF; display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; font-family: inherit"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/></svg>Box</button><button aria-pressed="false" style="height: 44px; padding: 0 14px; border-radius: 999px; border: none; background: transparent; color: #1A1917; display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; font-family: inherit"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14v14H5z"/></svg>Square</button><button aria-pressed="false" style="height: 44px; padding: 0 14px; border-radius: 999px; border: none; background: transparent; color: #1A1917; display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; font-family: inherit"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16"/></svg>Circle</button><button aria-pressed="false" style="height: 44px; padding: 0 14px; border-radius: 999px; border: none; background: transparent; color: #1A1917; display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; font-family: inherit"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18 7 5l10 3 3 10z"/></svg>Shape</button><button aria-pressed="false" style="height: 44px; padding: 0 14px; border-radius: 999px; border: none; background: transparent; color: #1A1917; display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; font-family: inherit"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20 20 4"/></svg>Line</button><button aria-pressed="false" style="height: 44px; padding: 0 14px; border-radius: 999px; border: none; background: transparent; color: #1A1917; display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; font-family: inherit"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20 20 4M11 4h9v9"/></svg>Arrow</button><button aria-pressed="false" style="height: 44px; padding: 0 14px; border-radius: 999px; border: none; background: transparent; color: #1A1917; display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; font-family: inherit"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17c3-6 5 2 8-3s4-6 8-7"/></svg>Pen</button><button aria-pressed="false" style="height: 44px; padding: 0 14px; border-radius: 999px; border: none; background: transparent; color: #1A1917; display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; font-family: inherit"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6h14M12 6v13"/></svg>Text</button></div>
+    <button aria-label="Undo" style="width: 44px; height: 44px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFDF8; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1A1917" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+  </header>
+
+  <div style="flex-grow: 1; display: flex; flex-wrap: wrap">
+    <div style="flex: 999 1 560px; min-width: 0; min-height: 600px; background: #FFFFFF; position: relative; overflow: hidden">
+      <svg width="1060" height="824" viewBox="0 0 1060 824" aria-hidden="true" style="position: absolute; left: 0; top: 0">
+        <g stroke="#D6D2C8" stroke-width="1" stroke-dasharray="8 6">
+          <path d="M80 60v720M230 60v720M380 60v720M530 60v720M680 60v720M830 60v720M955 60v720"/>
+          <path d="M40 120h980M40 288h980M40 456h980M40 624h980"/>
+        </g>
+        <rect x="80" y="120" width="875" height="504" fill="none" stroke="#9C968A" stroke-width="2.5"/>
+        <rect x="80.0" y="120.0" width="300.0" height="504.0" fill="rgba(46,157,91,0.25)" stroke="rgba(26,25,23,0.3)" stroke-width="2"/><rect x="380.0" y="120.0" width="150.0" height="168.0" fill="rgba(46,157,91,0.25)" stroke="rgba(26,25,23,0.3)" stroke-width="2"/><rect x="380.0" y="288.0" width="150.0" height="210.0" fill="rgba(46,157,91,0.25)" stroke="rgba(26,25,23,0.3)" stroke-width="2"/><rect x="530.0" y="120.0" width="150.0" height="336.0" fill="rgba(46,157,91,0.25)" stroke="rgba(26,25,23,0.3)" stroke-width="2"/><rect x="680.0" y="120.0" width="150.0" height="504.0" fill="rgba(46,157,91,0.25)" stroke="rgba(26,25,23,0.3)" stroke-width="2"/><rect x="830.0" y="120.0" width="125" height="504" fill="rgba(240,138,62,0.25)" stroke="rgba(26,25,23,0.3)" stroke-width="2" stroke-dasharray="8 6"/>
+        <rect x="530.0" y="435.0" width="150" height="168" fill="rgba(240,138,62,0.5)" stroke="#1A1917" stroke-width="3" stroke-dasharray="10 6"/>
+        <g fill="#FFFFFF" stroke="#1A1917" stroke-width="3"><circle cx="530.0" cy="435.0" r="10"/><circle cx="680.0" cy="435.0" r="10"/><circle cx="530.0" cy="603.0" r="10"/><circle cx="680.0" cy="603.0" r="10"/></g>
+      </svg>
+      <span style="position: absolute; left: 538.0px; top: 443.0px; background: #FFFFFF; border: 2px solid #1A1917; border-radius: 10px; padding: 4px 8px; font-size: 14px; font-weight: 800">P7</span>
+      <span style="position: absolute; left: 20px; bottom: 20px; height: 44px; padding: 0 16px; border-radius: 999px; background: rgba(26,25,23,0.78); color: #FFFFFF; font-size: 14px; font-weight: 600; display: flex; align-items: center">Drag across the drawing to draw a box. Drag the corners to adjust.</span>
+    </div>
+
+    <aside style="flex: 1 1 360px; max-width: 400px; background: #F4F1EA; border-left: 1px solid #E6E1D6; padding: 24px; box-sizing: border-box; display: flex; flex-direction: column">
+      <div style="display: flex; align-items: center; justify-content: space-between">
+        <h2 style="margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.5px">New mark</h2>
+        <div role="group" aria-label="Status" style="display: flex; background: #ECE7DC; border-radius: 999px; padding: 3px; flex-shrink: 0"><button aria-pressed="true" style="height: 34px; padding: 0 13px; border-radius: 999px; border: none; font-size: 13px; font-weight: 800; font-family: inherit; cursor: pointer; background: #F08A3E; color: #FFFFFF">In progress</button><button aria-pressed="false" style="height: 34px; padding: 0 13px; border-radius: 999px; border: none; font-size: 13px; font-weight: 800; font-family: inherit; cursor: pointer; background: transparent; color: #5E5A52">Done</button></div>
+      </div>
+      <div style="margin-top: 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+        <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><label for="wpno" style="font-size: 14px; font-weight: 700">Pour no. <span style="font-weight: 500; color: #5E5A52">(next)</span></label><input id="wpno" value="Pour 7" placeholder="" style="height: 50px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFFFF; padding: 0 18px; font-size: 15px; font-weight: 600; font-family: inherit; color: #1A1917; outline: none; min-width: 0"></div>
+        <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><label for="wpdate" style="font-size: 14px; font-weight: 700">Pour date</label><input id="wpdate" value="10/12/2026" placeholder="" style="height: 50px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFFFF; padding: 0 18px; font-size: 15px; font-weight: 600; font-family: inherit; color: #1A1917; outline: none; min-width: 0"></div>
+      </div>
+      <span style="margin-top: 16px; font-size: 15px; font-weight: 800">Photos</span>
+      <div style="margin-top: 8px; height: 84px; border-radius: 22px; border: 2px dashed #C9C2B2; background: #FFFDF8; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 15px; color: #5E5A52">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4B4FD6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>
+        <span>Drop photos here or <b style="color: #4B4FD6">choose files</b></span>
+      </div>
+      <div style="margin-top: 16px; display: flex; justify-content: space-between"><span style="font-size: 15px; font-weight: 800">Files</span></div>
+      <div style="margin-top: 8px; height: 84px; border-radius: 22px; border: 2px dashed #C9C2B2; background: #FFFDF8; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 15px; color: #5E5A52">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4B4FD6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 11v6M9 14h6"/></svg>
+        <span>Drop files here or <b style="color: #4B4FD6">choose files</b></span>
+      </div>
+      <span style="margin-top: 10px; font-size: 13px; color: #5E5A52">You name each file, for example:</span>
+      <div style="margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px"><span style="height: 34px; padding: 0 12px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFDF8; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center">QA form</span><span style="height: 34px; padding: 0 12px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFDF8; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center">Cube results</span><span style="height: 34px; padding: 0 12px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFDF8; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center">Delivery ticket</span><span style="height: 34px; padding: 0 12px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFDF8; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center">+ Your own</span></div>
+      <div style="margin-top: 16px; display: flex; flex-direction: column; gap: 6px"><label for="wnotes" style="font-size: 14px; font-weight: 700">Notes <span style="font-weight: 500; color: #5E5A52">(optional)</span></label><input id="wnotes" placeholder="Anything worth remembering" style="height: 50px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFFFF; padding: 0 18px; font-size: 15px; font-family: inherit; color: #1A1917; outline: none"></div>
+      <div style="flex-grow: 1"></div>
+      <a href="WebViewer.dc.html" style="margin-top: 16px; height: 56px; border-radius: 999px; background: #4B4FD6; color: #FFFFFF; font-size: 17px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Save mark</a>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

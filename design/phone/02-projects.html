@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>My projects</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#4B4FD6}a:hover{color:#3A3DB0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F4F1EA; font-family: Inter, system-ui, sans-serif; color: #1A1917; display: flex; flex-direction: column; padding: 56px 20px 28px">
+  <div style="display: flex; align-items: center; justify-content: space-between">
+    <svg width="44" height="44" viewBox="0 0 64 64" role="img" aria-label="Konbase"><rect width="64" height="64" rx="18" fill="#4B4FD6"/><circle cx="32" cy="23" r="8.5" fill="#F08A3E"/><circle cx="22" cy="41" r="8.5" fill="#FFFDF8"/><circle cx="42" cy="41" r="8.5" fill="#FFFDF8"/></svg>
+    <button aria-label="Account" style="width: 44px; height: 44px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFDF8; display: flex; align-items: center; justify-content: center; padding: 0">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A1917" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
+    </button>
+  </div>
+  <h1 style="margin: 28px 0 0; font-size: 32px; font-weight: 800; letter-spacing: -0.8px">Your projects</h1>
+  <p style="margin: 6px 0 0; font-size: 16px; color: #5E5A52">Tap a project to open its drawings.</p>
+
+  <a href="Drawings.dc.html" style="margin-top: 24px; background: #FFFDF8; border: 1px solid #E6E1D6; border-radius: 24px; padding: 20px; text-decoration: none; color: #1A1917; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <span style="font-size: 21px; font-weight: 800">Maxim Road</span>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5E5A52" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+    </div>
+    <span style="font-size: 15px; color: #5E5A52; margin-top: -8px">Crayford</span>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+      <div style="background: #F4F1EA; border-radius: 14px; padding: 10px 12px"><div style="font-size: 20px; font-weight: 800">16</div><div style="font-size: 13px; color: #5E5A52">Drawings</div></div>
+      <div style="background: #F4F1EA; border-radius: 14px; padding: 10px 12px"><div style="font-size: 20px; font-weight: 800; color: #1F7A44">30</div><div style="font-size: 13px; color: #5E5A52">Done</div></div>
+      <div style="background: #F4F1EA; border-radius: 14px; padding: 10px 12px"><div style="font-size: 20px; font-weight: 800; color: #B5560F">12</div><div style="font-size: 13px; color: #5E5A52">In progress</div></div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 8px; font-size: 14px; color: #5E5A52">
+      <span style="width: 10px; height: 10px; border-radius: 99px; background: #F08A3E"></span>
+      12 marks in progress
+    </div>
+  </a>
+
+  <div style="margin-top: 14px; border: 2px dashed #DDD7CA; border-radius: 24px; padding: 22px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center">
+    <span style="font-size: 17px; font-weight: 700">Starting a new job?</span>
+    <span style="font-size: 15px; color: #5E5A52; line-height: 1.45">Give it a name, then add your drawings with your own references.</span>
+  </div>
+
+  <div style="flex-grow: 1"></div>
+  <a href="NewProject.dc.html" style="height: 60px; border-radius: 999px; background: #4B4FD6; color: #FFFFFF; font-size: 18px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    New project
+  </a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

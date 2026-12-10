@@ -1,0 +1,33 @@
+# Konbase spec — agreed 10/12/2026
+
+## The app's only job
+Upload a drawing as a PDF, mark up progress on it, and keep each mark's photos and files (QA forms, cube results, delivery tickets and so on) in one place.
+
+## Structure
+Project > Markup (an uploaded drawing page with the user's own free-text reference, e.g. "Block A Level 2") > Layers > Marks.
+
+- The section is called **Markups** (icon: drawing sheet with a pen).
+- No building or floor setup. The reference is typed on upload; references used before are offered as tap-to-reuse buttons.
+- Layers per markup: Slabs, Columns, Walls, Stairs, Drainage, Services, or the user's own. Chosen on upload; more can be added later.
+- Opening a layer shows only that layer's marks.
+
+## Screens (see design/)
+- Loading: logo with the three dots rotating.
+- Sign in: work email, magic link, or "I have a 6-digit code". Tip to add to home screen.
+- Projects: project cards (markups count, done, in progress). New project button.
+- New project: name, optional location. Then straight to adding a drawing.
+- Markups: **Latest** feed at the top (every mark across all markups, newest first: photo, name, status, layer · reference, date, photo count, file count; tap to open). **All markups** list below (reference, layers, progress bar done/in progress). Search by reference. Add drawing button.
+- Add a drawing: pick PDF and page, type reference (earlier ones offered), choose layers.
+- Markup: reference and "x of y done" at top, layer tabs with counts (+ to add a layer), the drawing with only the open layer's marks, status counts, "Add a mark to <layer>" button. Tap a mark to open it.
+- Draw a mark: top bar shows "<layer> · <suggested name>". Tools: Box, Square, Circle, Shape, Line, Arrow, Pen, Text, Undo. Cancel / Done.
+- Mark details: In progress | Done switch, name (next number suggested), pour date (default today), photos (Take photo / From phone), Files (add PDF or photo, then name it), notes. Save.
+- Open a mark: name, switch, reference · layer, poured on date, photos grid, files list (name, type, date, Open), Edit details, Add photo or file.
+- Web: same flows. Side menu (Markups, Members), markup screen with the details panel on the right, drop zones for photos and files.
+
+## Status
+- In progress | Done switch on every mark. The user changes it any time, either way. Nothing required first. New marks start In progress.
+- Orange dashed = in progress. Green solid with a tick = done.
+
+## Later (not now)
+- Exports and progress reports.
+- Number suggestion for columns, which are named from the drawing (C1, C2a).

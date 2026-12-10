@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New project</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#4B4FD6}a:hover{color:#3A3DB0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F4F1EA; font-family: Inter, system-ui, sans-serif; color: #1A1917; display: flex; flex-direction: column; padding: 52px 20px 28px">
+  <a href="Projects.dc.html" aria-label="Back" style="width: 44px; height: 44px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFDF8; display: flex; align-items: center; justify-content: center; color: #1A1917; box-sizing: border-box">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+  </a>
+  <h1 style="margin: 22px 0 0; font-size: 30px; font-weight: 800; letter-spacing: -0.7px">New project</h1>
+  <p style="margin: 6px 0 0; font-size: 16px; line-height: 1.45; color: #5E5A52">Just a name. You add drawings next.</p>
+
+  <div style="margin-top: 24px; display: flex; flex-direction: column; gap: 8px">
+    <label for="pname" style="font-size: 15px; font-weight: 700">Project name</label>
+    <input id="pname" value="Maxim Road" style="height: 58px; border-radius: 999px; border: 2px solid #4B4FD6; background: #FFFFFF; padding: 0 20px; font-size: 17px; font-family: inherit; color: #1A1917; outline: none">
+  </div>
+  <div style="margin-top: 18px; display: flex; flex-direction: column; gap: 8px">
+    <label for="ploc" style="font-size: 15px; font-weight: 700">Where is it? <span style="font-weight: 400; color: #5E5A52">(optional)</span></label>
+    <input id="ploc" placeholder="Town or postcode" style="height: 58px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFFFF; padding: 0 20px; font-size: 17px; font-family: inherit; color: #1A1917; outline: none">
+  </div>
+
+  <div style="margin-top: 28px; background: #FFFDF8; border: 1px solid #E6E1D6; border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+    <span style="font-size: 16px; font-weight: 800">How it works</span>
+    <div style="display: flex; gap: 12px; align-items: flex-start"><span style="width: 28px; height: 28px; border-radius: 99px; background: #4B4FD6; color: #FFFFFF; font-size: 14px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0">1</span><span style="font-size: 15px; line-height: 1.4">Add a drawing and give it your own name, like <b>Block A Level 2</b>.</span></div>
+    <div style="display: flex; gap: 12px; align-items: flex-start"><span style="width: 28px; height: 28px; border-radius: 99px; background: #4B4FD6; color: #FFFFFF; font-size: 14px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0">2</span><span style="font-size: 15px; line-height: 1.4">Open a layer: Slabs, Columns, Stairs, Drainage, Services.</span></div>
+    <div style="display: flex; gap: 12px; align-items: flex-start"><span style="width: 28px; height: 28px; border-radius: 99px; background: #4B4FD6; color: #FFFFFF; font-size: 14px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0">3</span><span style="font-size: 15px; line-height: 1.4">Mark the work, add the date and photos, attach files like QA forms, and set it to Done when it is.</span></div>
+  </div>
+
+  <div style="flex-grow: 1"></div>
+  <a href="Upload.dc.html" style="height: 60px; border-radius: 999px; background: #4B4FD6; color: #FFFFFF; font-size: 18px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none">
+    Create and add a drawing
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+  </a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

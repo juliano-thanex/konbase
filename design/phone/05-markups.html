@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Markups</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#4B4FD6}a:hover{color:#3A3DB0}
+</style>
+</helmet>
+<div style="width: 390px; height: 1320px; box-sizing: border-box; background: #F4F1EA; font-family: Inter, system-ui, sans-serif; color: #1A1917; display: flex; flex-direction: column; position: relative">
+  <div style="padding: 52px 20px 0; display: flex; flex-direction: column">
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <a href="Projects.dc.html" style="height: 44px; padding: 0 16px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFDF8; display: flex; align-items: center; gap: 8px; color: #1A1917; text-decoration: none; font-size: 16px; font-weight: 700">
+        Maxim Road
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </a>
+      <a href="Upload.dc.html" style="height: 48px; padding: 0 18px; border-radius: 999px; background: #4B4FD6; color: #FFFFFF; display: flex; align-items: center; gap: 8px; text-decoration: none; font-size: 16px; font-weight: 700">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        Add drawing
+      </a>
+    </div>
+    <h1 style="margin: 22px 0 0; font-size: 32px; font-weight: 800; letter-spacing: -0.8px">Markups</h1>
+    <div style="margin-top: 14px; height: 48px; border-radius: 999px; border: 2px solid #DDD7CA; background: #FFFFFF; display: flex; align-items: center; gap: 10px; padding: 0 16px">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5E5A52" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+      <input aria-label="Search markups" placeholder="Search your references" style="border: none; outline: none; background: transparent; font-size: 16px; font-family: inherit; flex-grow: 1; min-width: 0">
+    </div>
+  </div>
+
+  <div style="padding: 18px 20px 0; display: flex; flex-direction: column">
+    <div style="display: flex; align-items: baseline; justify-content: space-between"><span style="font-size: 19px; font-weight: 800">Latest</span><span style="font-size: 14px; color: #5E5A52">Newest first</span></div>
+    <div style="margin-top: 10px; background: #FFFDF8; border: 1px solid #E6E1D6; border-radius: 22px; padding: 4px 14px; display: flex; flex-direction: column">
+      <sc-for list="{{ feed }}" as="m" hint-placeholder-count="4">
+        <a href="MarkView.dc.html" style="padding: 12px 0; border-bottom: 1px solid #EEE9DF; display: flex; gap: 12px; align-items: center; text-decoration: none; color: #1A1917">
+          <div style="width: 56px; height: 56px; border-radius: 14px; background: {{ m.tone }}; flex-shrink: 0"></div>
+          <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+            <div style="display: flex; align-items: center; gap: 8px"><span style="font-size: 17px; font-weight: 800">{{ m.name }}</span><span style="{{ m.pill }}">{{ m.status }}</span></div>
+            <span style="font-size: 13px; color: #5E5A52; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ m.where }}</span>
+            <span style="font-size: 13px; color: #5E5A52">{{ m.when }} · <b style="color: #1A1917; font-weight: 700">{{ m.note }}</b></span>
+          </div>
+        </a>
+      </sc-for>
+      <a href="MarkView.dc.html" style="height: 48px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700; text-decoration: none">Show more</a>
+    </div>
+    <span style="margin-top: 22px; font-size: 19px; font-weight: 800">All markups</span>
+  </div>
+
+  <div style="padding: 10px 20px 0; display: flex; flex-direction: column; gap: 10px">
+    <sc-for list="{{ drawings }}" as="d" hint-placeholder-count="5">
+      <a href="Viewer.dc.html" style="background: #FFFDF8; border: 1px solid #E6E1D6; border-radius: 20px; padding: 10px 12px; display: flex; gap: 14px; align-items: center; text-decoration: none; color: #1A1917">
+        <div style="width: 72px; height: 72px; border-radius: 14px; background: #FFFFFF; border: 1px solid #E6E1D6; flex-shrink: 0; position: relative; overflow: hidden">
+          <div style="position: absolute; left: 8px; top: 14px; width: 24px; height: 40px; background: #9ED3AF"></div>
+          <div style="position: absolute; left: 32px; top: 14px; width: 16px; height: 20px; background: #9ED3AF"></div>
+          <div style="position: absolute; left: 32px; top: 34px; width: 32px; height: 20px; background: {{ d.tint }}"></div>
+          <div style="position: absolute; left: 6px; top: 12px; width: 60px; height: 44px; border: 2px solid #1A1917; box-sizing: border-box"></div>
+        </div>
+        <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+          <span style="font-size: 19px; font-weight: 800">{{ d.ref }}</span>
+          <span style="font-size: 14px; color: #5E5A52">{{ d.sub }}</span>
+          <div style="display: flex; align-items: center; gap: 8px">
+            <div style="flex-grow: 1; height: 8px; border-radius: 99px; background: #E6E1D6; display: flex; overflow: hidden"><div style="{{ d.bar }}"></div><div style="{{ d.barIp }}"></div></div>
+            <span style="font-size: 13px; font-weight: 700; color: #1A1917; white-space: nowrap">{{ d.count }}</span>
+          </div>
+        </div>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5E5A52" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0"><path d="m9 6 6 6-6 6"/></svg>
+      </a>
+    </sc-for>
+  </div>
+
+  <div style="flex-grow: 1"></div>
+  <nav style="height: 84px; background: #FFFDF8; border-top: 1px solid #E6E1D6; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding-bottom: 12px; box-sizing: border-box">
+    <a href="Drawings.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #4B4FD6; text-decoration: none; font-size: 14px; font-weight: 700">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 21H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10l4 4v4.5"/><path d="M8 8h6M8 12h4"/><path d="m14 21 .7-2.8 5.6-5.6a1.5 1.5 0 0 1 2.1 2.1l-5.6 5.6z"/></svg>
+      Markups
+    </a>
+    <a href="Projects.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #5E5A52; text-decoration: none; font-size: 14px; font-weight: 600">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
+      More
+    </a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1320}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const d = (ref, sub, done, total, tint) => ({ ref, sub, tint,
+      count: total ? done + ' of ' + total + ' done' : 'No marks yet',
+      bar: 'width: ' + (total ? done / total * 100 : 0) + '%; background: #2E9D5B',
+      barIp: 'width: ' + (total ? (total - done) / total * 100 : 0) + '%; background: #F08A3E' });
+    const feed = [
+      { name: 'Pour 6', where: 'Slabs · Block A Ground floor', when: '11 Sep · 3 photos', done: false, note: 'No files yet', tone: '#C9B9A6' },
+      { name: 'C3', where: 'Columns · Block A Ground floor', when: '9 Sep · 2 photos', done: false, note: 'No files yet', tone: '#BDB5A3' },
+      { name: 'C4', where: 'Columns · Block A Ground floor', when: '9 Sep · 3 photos', done: true, note: '3 files', tone: '#D2CABA' },
+      { name: 'Pour 3', where: 'Slabs · Block A Level 1', when: '4 Sep · 5 photos', done: true, note: '3 files', tone: '#C4BCAA' }
+    ].map((x) => ({ ...x, open: !x.done,
+      pill: 'height: 24px; padding: 0 9px; border-radius: 999px; font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; white-space: nowrap; ' + (x.done ? 'background: #2E9D5B; color: #FFFFFF' : 'background: #FDE6D3; color: #8A3F08'),
+      status: x.done ? 'Done' : 'In progress' }));
+    return { feed, drawings: [
+      d('Block A Foundations', 'Slabs · Columns', 14, 14, '#9ED3AF'),
+      d('Block A Ground floor', 'Slabs · Columns · Drainage', 8, 12, '#9ED3AF'),
+      d('Block A Level 1', 'Slabs · Columns · Stairs', 2, 5, '#F7C08A'),
+      d('Block A Level 2', 'Slabs · Columns', 0, 3, '#F7C08A'),
+      d('External drainage', 'Drainage', 0, 0, '#FFFFFF')
+    ] };
+  }
+}
+</script>
+</body>
+</html>
