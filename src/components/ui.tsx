@@ -76,3 +76,19 @@ export function ErrorText({ children }: { children: ReactNode }) {
     </p>
   );
 }
+
+export function CloseLink({ href, label = "Close" }: { href: string; label?: string }) {
+  return (
+    <Link href={href} aria-label={label} className={roundIcon}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+        <path d="M6 6l12 12M18 6 6 18" />
+      </svg>
+    </Link>
+  );
+}
+
+/** Pill chip used for references and layers. `on` = selected (indigo). */
+export const chipClass = (on = false) =>
+  `h-12 rounded-full border-2 px-[18px] text-base font-bold transition-colors ${
+    on ? "border-indigo bg-indigo text-white" : "border-line bg-cream text-ink hover:border-indigo"
+  }`;

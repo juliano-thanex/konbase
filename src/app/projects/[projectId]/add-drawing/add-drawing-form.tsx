@@ -1,0 +1,374 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import type { PDFDocumentProxy } from "pdfjs-dist";
+import { createClient } from "@/lib/supabase/client";
+import { canvasToBlob, openPdf, pageSize, renderPageToCanvas } from "@/lib/pdf";
+import { DEFAULT_LAYERS, STANDARD_LAYERS } from "@/lib/layers";
+import { ButtonDots } from "@/components/loading-logo";
+import { CloseLink, ErrorText, btnPrimary, btnSecondary, chipClass, inputClass } from "@/components/ui";
+
+const MAX_PDF_BYTES = 100 * 1024 * 1024; // matches the drawings bucket limit
+const PREVIEW_LONG_EDGE = 1600;
+const THUMB_LONG_EDGE = 180;
+
+type Loaded = { file: File; bytes: ArrayBuffer; doc: PDFDocumentProxy; numPages: number };
+
+/** Upload with a few retries: site signal comes and goes. */
+async function uploadWithRetry(bucket: string, path: string, body: Blob, contentType: string, tries = 3) {
+  const supabase = createClient();
+  let lastError: unknown = null;
+  for (let i = 0; i < tries; i++) {
+    const { error } = await supabase.storage.from(bucket).upload(path, body, { contentType, upsert: true });
+    if (!error) return;
+    lastError = error;
+    await new Promise((r) => setTimeout(r, 1000 * 2 ** i));
+  }
+  throw lastError;
+}
+
+function pdfErrorMessage(err: unknown) {
+  const name = (err as { name?: string })?.name ?? "";
+  if (name === "PasswordException") return "This PDF is locked with a password. Save an unlocked copy and try again.";
+  return "That file could not be opened as a PDF. Pick a different file.";
+}
+
+export function AddDrawingForm({ projectId, recentReferences }: { projectId: string; recentReferences: string[] }) {
+  const router = useRouter();
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [opening, setOpening] = useState(false);
+  const [pageNumber, setPageNumber] = useState(1);
+  const [thumbs, setThumbs] = useState<Record<number, string>>({});
+  const [dragging, setDragging] = useState(false);
+
+  const [reference, setReference] = useState("");
+  const [layers, setLayers] = useState<string[]>(DEFAULT_LAYERS);
+  const [customLayers, setCustomLayers] = useState<string[]>([]);
+  const [addingOwn, setAddingOwn] = useState(false);
+  const [ownName, setOwnName] = useState("");
+
+  const [saving, setSaving] = useState<null | "upload" | "save">(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // Render small page thumbnails one by one, newest file only.
+  const thumbRun = useRef(0);
+  useEffect(() => {
+    if (!loaded || loaded.numPages < 2) return;
+    const run = ++thumbRun.current;
+    (async () => {
+      for (let n = 1; n <= loaded.numPages; n++) {
+        if (thumbRun.current !== run) return;
+        try {
+          const page = await loaded.doc.getPage(n);
+          const canvas = await renderPageToCanvas(page, THUMB_LONG_EDGE);
+          if (thumbRun.current !== run) return;
+          const url = canvas.toDataURL("image/jpeg", 0.7);
+          setThumbs((t) => ({ ...t, [n]: url }));
+        } catch {
+          // A page that will not render just shows its number.
+        }
+      }
+    })();
+  }, [loaded]);
+
+  const openFile = useCallback(async (file: File) => {
+    setError(null);
+    if (file.type && file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+      setError("Pick a PDF file. Drawings need to be PDFs.");
+      return;
+    }
+    if (file.size > MAX_PDF_BYTES) {
+      setError("That PDF is too big. The limit is 100 MB.");
+      return;
+    }
+    setOpening(true);
+    try {
+      const bytes = await file.arrayBuffer();
+      const doc = await openPdf(bytes);
+      thumbRun.current++;
+      await loaded?.doc.loadingTask.destroy();
+      setThumbs({});
+      setPageNumber(1);
+      setLoaded({ file, bytes, doc, numPages: doc.numPages });
+    } catch (err) {
+      setError(pdfErrorMessage(err));
+    } finally {
+      setOpening(false);
+    }
+  }, [loaded]);
+
+  function onDrop(e: DragEvent) {
+    e.preventDefault();
+    setDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) openFile(file);
+  }
+
+  function toggleLayer(name: string) {
+    setLayers((l) => (l.includes(name) ? l.filter((x) => x !== name) : [...l, name]));
+  }
+
+  function addOwnLayer() {
+    const name = ownName.trim().replace(/\s+/g, " ");
+    if (!name) {
+      setAddingOwn(false);
+      return;
+    }
+    const all = [...STANDARD_LAYERS, ...customLayers];
+    const existing = all.find((x) => x.toLowerCase() === name.toLowerCase());
+    if (existing) {
+      setLayers((l) => (l.includes(existing) ? l : [...l, existing]));
+    } else {
+      setCustomLayers((c) => [...c, name]);
+      setLayers((l) => [...l, name]);
+    }
+    setOwnName("");
+    setAddingOwn(false);
+  }
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (!loaded) return setError("Pick the drawing PDF first.");
+    if (!reference.trim()) return setError("Give the drawing your own reference, like Block A Level 2.");
+    if (layers.length === 0) return setError("Pick at least one layer to mark.");
+
+    const supabase = createClient();
+    const markupId = crypto.randomUUID();
+    const pdfPath = `${projectId}/${markupId}/drawing.pdf`;
+    const previewPath = `${projectId}/${markupId}/preview.jpg`;
+
+    try {
+      setSaving("upload");
+      const page = await loaded.doc.getPage(pageNumber);
+      const size = pageSize(page);
+      const previewBlob = await canvasToBlob(await renderPageToCanvas(page, PREVIEW_LONG_EDGE));
+
+      await uploadWithRetry("drawings", pdfPath, new Blob([loaded.bytes], { type: "application/pdf" }), "application/pdf");
+      await uploadWithRetry("drawings", previewPath, previewBlob, "image/jpeg");
+
+      setSaving("save");
+      const { error: markupError } = await supabase.from("markups").insert({
+        id: markupId,
+        project_id: projectId,
+        reference: reference.trim(),
+        pdf_path: pdfPath,
+        page_number: pageNumber,
+        page_width: size.width,
+        page_height: size.height,
+        preview_path: previewPath,
+      });
+      if (markupError) throw markupError;
+
+      const order = [...STANDARD_LAYERS, ...customLayers];
+      const rows = [...layers]
+        .sort((a, b) => order.indexOf(a as (typeof order)[number]) - order.indexOf(b as (typeof order)[number]))
+        .map((name, i) => ({ markup_id: markupId, name, sort_order: i }));
+      const { error: layersError } = await supabase.from("layers").insert(rows);
+      if (layersError) {
+        await supabase.from("markups").delete().eq("id", markupId);
+        throw layersError;
+      }
+
+      router.push(`/projects/${projectId}/markups/${markupId}`);
+    } catch {
+      await supabase.storage.from("drawings").remove([pdfPath, previewPath]).catch(() => {});
+      setSaving(null);
+      setError("Could not save the drawing. Check your signal and try again.");
+    }
+  }
+
+  const allLayers = [...STANDARD_LAYERS, ...customLayers];
+  const suggestions = recentReferences.filter((r) => r !== reference.trim()).slice(0, 3);
+
+  return (
+    <form onSubmit={save} className="flex flex-1 flex-col" noValidate>
+      <div className="flex items-center gap-3">
+        <CloseLink href={`/projects/${projectId}`} />
+        <h1 className="text-2xl font-extrabold tracking-[-0.5px] lg:text-[28px] lg:tracking-[-0.6px]">Add a drawing</h1>
+      </div>
+
+      <input
+        ref={fileInput}
+        type="file"
+        accept="application/pdf,.pdf"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) openFile(f);
+          e.target.value = "";
+        }}
+      />
+
+      {!loaded ? (
+        <button
+          type="button"
+          onClick={() => fileInput.current?.click()}
+          onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={onDrop}
+          disabled={opening}
+          className={`mt-[18px] flex min-h-[180px] flex-col items-center justify-center gap-2 rounded-card-lg border-2 border-dashed p-6 text-center transition-colors ${
+            dragging ? "border-indigo bg-indigo-tint" : "border-line bg-cream hover:border-indigo"
+          }`}
+        >
+          {opening ? (
+            <ButtonDots size={40} onLight />
+          ) : (
+            <span className="flex size-14 items-center justify-center rounded-full bg-[#FCE4E1] text-sm font-extrabold text-[#B4372A]">PDF</span>
+          )}
+          <span className="text-lg font-bold">{opening ? "Opening the PDF" : "Pick the drawing PDF"}</span>
+          <span className="text-[15px] text-muted">
+            <span className="lg:hidden">From your phone or files</span>
+            <span className="hidden lg:inline">Or drop it here</span>
+          </span>
+        </button>
+      ) : (
+        <div
+          className="mt-[18px] flex flex-col gap-3 rounded-[22px] border border-line-soft bg-cream p-2 pl-2.5 lg:p-4"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={onDrop}
+        >
+          <div className="flex items-center gap-3">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#FCE4E1] text-xs font-extrabold text-[#B4372A]">PDF</span>
+            <div className="flex min-w-0 grow flex-col gap-0.5">
+              <span className="truncate text-[15px] font-bold">{loaded.file.name}</span>
+              <span className="text-[13px] text-muted">
+                {loaded.numPages > 1 ? `Page ${pageNumber} of ${loaded.numPages}` : "1 page"}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => fileInput.current?.click()}
+              disabled={!!saving || opening}
+              className="h-10 shrink-0 rounded-full border-2 border-line px-3.5 text-sm font-bold hover:border-indigo"
+            >
+              {opening ? "Opening" : "Change"}
+            </button>
+          </div>
+
+          {loaded.numPages > 1 ? (
+            <div className="flex flex-col gap-2 pb-1">
+              <span className="px-1 text-[13px] text-muted">Pick the page to mark</span>
+              <div className="-mx-2 flex gap-2 overflow-x-auto px-2 pb-1 lg:-mx-4 lg:px-4" role="radiogroup" aria-label="Page">
+                {Array.from({ length: loaded.numPages }, (_, i) => i + 1).map((n) => {
+                  const on = n === pageNumber;
+                  return (
+                    <button
+                      key={n}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      aria-label={`Page ${n}`}
+                      onClick={() => setPageNumber(n)}
+                      className={`flex w-[76px] shrink-0 flex-col items-center gap-1 rounded-[14px] bg-white p-1.5 ${
+                        on ? "border-[3px] border-indigo text-[#2F31A0]" : "border-2 border-line-soft text-muted"
+                      }`}
+                    >
+                      <span className="flex h-[60px] w-full items-center justify-center overflow-hidden">
+                        {thumbs[n] ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={thumbs[n]} alt="" className="max-h-full max-w-full object-contain" />
+                        ) : (
+                          <span className="h-full w-full animate-pulse rounded bg-paper" />
+                        )}
+                      </span>
+                      <span className="text-xs font-bold">Page {n}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      )}
+
+      <label htmlFor="dref" className="mt-[22px] text-lg font-extrabold lg:text-[17px]">Your reference</label>
+      <input
+        id="dref"
+        autoComplete="off"
+        placeholder="e.g. Block A Level 2"
+        className={`${inputClass} mt-2 h-[60px] text-lg font-bold lg:h-14 lg:text-[17px]`}
+        value={reference}
+        onChange={(e) => setReference(e.target.value)}
+      />
+      {suggestions.length ? (
+        <>
+          <span className="mt-2 text-sm text-muted">Used before, tap to reuse:</span>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {suggestions.map((r) => (
+              <button
+                key={r}
+                type="button"
+                onClick={() => setReference(r)}
+                className="h-10 rounded-full border-2 border-line bg-cream px-3.5 text-sm font-bold hover:border-indigo"
+              >
+                {r}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : null}
+
+      <span className="mt-6 text-lg font-extrabold lg:text-[17px]">Layers on this drawing</span>
+      <span className="mt-1 text-sm text-muted">Tap the ones you will mark. You can add more later.</span>
+      <div className="mt-2.5 flex flex-wrap gap-2">
+        {allLayers.map((name) => {
+          const on = layers.includes(name);
+          return (
+            <button key={name} type="button" aria-pressed={on} onClick={() => toggleLayer(name)} className={chipClass(on)}>
+              {name}
+            </button>
+          );
+        })}
+        {addingOwn ? (
+          <span className="flex h-12 items-center gap-1 rounded-full border-2 border-indigo bg-white pr-1 pl-4">
+            <input
+              autoFocus
+              aria-label="Your own layer name"
+              placeholder="Layer name"
+              maxLength={40}
+              className="w-32 bg-transparent text-base font-bold outline-none"
+              value={ownName}
+              onChange={(e) => setOwnName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") { e.preventDefault(); addOwnLayer(); }
+                if (e.key === "Escape") { setOwnName(""); setAddingOwn(false); }
+              }}
+              onBlur={addOwnLayer}
+            />
+            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={addOwnLayer} className="h-9 rounded-full bg-indigo px-3.5 text-sm font-bold text-white">
+              Add
+            </button>
+          </span>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setAddingOwn(true)}
+            className="h-12 rounded-full border-2 border-dashed border-[#BDB6A6] px-4 text-base font-bold hover:border-indigo"
+          >
+            + Your own
+          </button>
+        )}
+      </div>
+
+      {error ? <ErrorText>{error}</ErrorText> : null}
+
+      <div className="grow" />
+      <div className="sticky bottom-0 -mx-5 mt-6 bg-gradient-to-t from-paper from-70% to-transparent px-5 pt-4 pb-7 lg:static lg:mx-0 lg:flex lg:justify-end lg:gap-2.5 lg:bg-none lg:p-0 lg:pt-7">
+        <a href={`/projects/${projectId}`} className={`${btnSecondary} hidden lg:flex lg:h-[54px] lg:w-auto`}>
+          Cancel
+        </a>
+        <button type="submit" disabled={!!saving || opening} className={`${btnPrimary} lg:h-[54px] lg:w-auto lg:px-7 lg:text-base`}>
+          {saving ? <ButtonDots /> : null}
+          {saving === "upload" ? "Uploading drawing" : saving === "save" ? "Saving" : "Save drawing"}
+        </button>
+      </div>
+    </form>
+  );
+}
