@@ -1,13 +1,23 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
-import { getQueueSnapshot, getServerQueueSnapshot, startQueue, subscribeQueue } from "@/lib/upload-queue";
+import { clearFailed, getQueueSnapshot, getServerQueueSnapshot, startQueue, subscribeQueue } from "@/lib/upload-queue";
 import { ButtonDots } from "@/components/loading-logo";
 
 /** Small pill that shows photos and files still waiting to upload. */
 export function UploadStatus() {
   useEffect(() => startQueue(), []);
-  const { items, busy, offline } = useSyncExternalStore(subscribeQueue, getQueueSnapshot, getServerQueueSnapshot);
+  const { items, busy, offline, failed } = useSyncExternalStore(subscribeQueue, getQueueSnapshot, getServerQueueSnapshot);
+  if (!items.length && failed) {
+    return (
+      <div role="alert" className="fixed inset-x-0 top-[max(env(safe-area-inset-top),8px)] z-50 flex justify-center px-4">
+        <span className="flex min-h-11 items-center gap-3 rounded-full bg-ink/90 py-1.5 pr-1.5 pl-4 text-sm font-semibold text-white shadow-lg">
+          {failed === 1 ? "A photo or file could not be uploaded." : `${failed} photos or files could not be uploaded.`} Please add {failed === 1 ? "it" : "them"} again.
+          <button type="button" onClick={clearFailed} className="h-9 rounded-full bg-white/20 px-4 font-bold">OK</button>
+        </span>
+      </div>
+    );
+  }
   if (!items.length) return null;
 
   const photos = items.filter((i) => i.kind === "photo").length;

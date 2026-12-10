@@ -481,14 +481,12 @@ export function DrawingView(props: Props) {
                             data-mark-id={m.id}
                             role="button"
                             aria-label={`${m.name}, ${m.status === "done" ? "done" : "in progress"}`}
-                            className={`absolute flex flex-col items-start rounded-lg border-2 bg-white px-1 py-0.5 text-[11px] leading-tight font-extrabold text-ink lg:px-2 lg:py-1 lg:text-sm ${ring} ${clickable}`}
+                            className={`absolute flex items-center gap-1 rounded-lg border-2 bg-white px-1.5 py-0.5 text-[11px] leading-tight font-extrabold whitespace-nowrap text-ink lg:px-2 lg:py-1 lg:text-sm ${ring} ${clickable}`}
                             style={{ left: x + 4, top: y + 4 }}
                           >
-                            <span className="flex items-center gap-0.5 whitespace-nowrap">
-                              {m.name}
-                              {tick}
-                            </span>
-                            {m.date ? <span className="font-semibold">{shortDate(m.date)}</span> : null}
+                            {m.name}
+                            {m.date ? <span className="font-semibold text-muted">{shortDate(m.date)}</span> : null}
+                            {tick}
                           </span>
                         );
                       })()

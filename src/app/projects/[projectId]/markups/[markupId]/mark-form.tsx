@@ -9,6 +9,7 @@ import { dateLabel, nameLabel, todayIso, type Geometry, type Mark, type ShapeTyp
 import { ButtonDots } from "@/components/loading-logo";
 import { ErrorText } from "@/components/ui";
 import { StatusSwitch } from "./status-switch";
+import { PhotoViewer } from "./photo-viewer";
 
 const FILE_NAMES = ["QA form", "Cube results", "Delivery ticket"];
 
@@ -53,6 +54,7 @@ export function MarkForm({ projectId, markupId, layerName, suggestedName, create
   const [photos, setPhotos] = useState<PendingPhoto[]>([]);
   const [files, setFiles] = useState<PendingFile[]>([]);
   const [saving, setSaving] = useState(false);
+  const [viewer, setViewer] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const camera = useRef<HTMLInputElement>(null);
   const library = useRef<HTMLInputElement>(null);
@@ -194,10 +196,12 @@ export function MarkForm({ projectId, markupId, layerName, suggestedName, create
       <input ref={library} type="file" accept="image/*" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { addPhotos(e.target.files); e.target.value = ""; }} />
       {photos.length ? (
         <div className="mt-2.5 flex flex-wrap gap-2">
-          {photos.map((p) => (
+          {photos.map((p, i) => (
             <span key={p.key} className="relative size-[58px] overflow-hidden rounded-xl bg-[#CFC8B8]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.url} alt="" className="size-full object-cover" />
+              <button type="button" aria-label={`Look at photo ${i + 1}`} onClick={() => setViewer(i)} className="size-full">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={p.url} alt="" className="size-full object-cover" />
+              </button>
               <button type="button" aria-label="Remove photo" onClick={() => { URL.revokeObjectURL(p.url); setPhotos((ps) => ps.filter((x) => x.key !== p.key)); }} className="absolute top-0.5 right-0.5 flex size-6 items-center justify-center rounded-full bg-ink/80 text-white">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
               </button>
@@ -266,6 +270,14 @@ export function MarkForm({ projectId, markupId, layerName, suggestedName, create
         />
       </label>
 
+      {viewer !== null && photos.length ? (
+        <PhotoViewer
+          photos={photos.map((p) => ({ id: p.key, url: p.url }))}
+          index={Math.min(viewer, photos.length - 1)}
+          onIndex={setViewer}
+          onClose={() => setViewer(null)}
+        />
+      ) : null}
       {error ? <ErrorText>{error}</ErrorText> : null}
       {footer ? footer(saveButton) : <div className="mt-5">{saveButton}</div>}
     </div>
