@@ -12,8 +12,9 @@ const steps = [
   <>Mark the work, add the date and photos, attach files like QA forms, and set it to Done when it is.</>,
 ];
 
-export function NewProjectForm() {
+export function NewProjectForm({ companies, initialCompany }: { companies: { id: string; name: string }[]; initialCompany: string }) {
   const router = useRouter();
+  const [company, setCompany] = useState(initialCompany);
   const [name, setName] = useState("");
   const [location, setLocation] = useState("");
   const [busy, setBusy] = useState(false);
@@ -28,9 +29,10 @@ export function NewProjectForm() {
     }
     setBusy(true);
     const supabase = createClient();
+    const { data: claims } = await supabase.auth.getClaims();
     const { data, error } = await supabase
       .from("projects")
-      .insert({ name: name.trim(), location: location.trim() || null })
+      .insert({ name: name.trim(), location: location.trim() || null, company_id: company, created_by: claims?.claims?.sub })
       .select("id")
       .single();
     if (error || !data) {
@@ -43,6 +45,26 @@ export function NewProjectForm() {
 
   return (
     <form onSubmit={create} className="flex flex-1 flex-col" noValidate>
+      {companies.length > 1 ? (
+        <>
+          <span className="mt-6 text-[15px] font-bold">Company</span>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {companies.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                aria-pressed={company === c.id}
+                onClick={() => setCompany(c.id)}
+                className={`h-12 rounded-full border-2 px-5 text-base font-bold ${company === c.id ? "border-indigo bg-indigo text-white" : "border-line bg-cream hover:border-indigo"}`}
+              >
+                {c.name}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : (
+        <p className="mt-1.5 text-base leading-[1.45] text-muted">For {companies[0].name}. Just a name, you add drawings next.</p>
+      )}
       <label htmlFor="pname" className="mt-6 text-[15px] font-bold">Project name</label>
       <input
         id="pname"

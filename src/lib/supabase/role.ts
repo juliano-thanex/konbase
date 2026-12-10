@@ -1,11 +1,10 @@
 import type { Role } from "@/lib/roles";
 import type { createClient } from "@/lib/supabase/server";
 
-/** The signed-in person's role on a project, or null when they are not on it. */
-export async function myRole(supabase: Awaited<ReturnType<typeof createClient>>, projectId: string): Promise<Role | null> {
-  const { data: claims } = await supabase.auth.getClaims();
-  const uid = claims?.claims?.sub;
-  if (!uid) return null;
-  const { data } = await supabase.from("project_members").select("role").eq("project_id", projectId).eq("user_id", uid).maybeSingle();
-  return (data?.role as Role | undefined) ?? null;
+type Server = Awaited<ReturnType<typeof createClient>>;
+
+/** The signed-in person's role on a project (company admins count as Admin), or null when they have no access. */
+export async function myRole(supabase: Server, projectId: string): Promise<Role | null> {
+  const { data } = await supabase.rpc("my_project_role", { p_project_id: projectId });
+  return (data as Role | null) ?? null;
 }

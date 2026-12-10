@@ -10,3 +10,11 @@ export const ROLE_HINT: Record<Role, string> = {
 export const ROLES: Role[] = ["member", "viewer", "owner"];
 
 export const canEdit = (r: Role | null | undefined) => r === "owner" || r === "member";
+
+/** Company roles. Admins run every project in the company; members only see the projects they are given. */
+export type CompanyRole = "admin" | "member";
+export const COMPANY_ROLE_LABEL: Record<CompanyRole, string> = { admin: "Company admin", member: "Member" };
+export const COMPANY_ROLE_HINT: Record<CompanyRole, string> = {
+  admin: "Every project, manages people and projects",
+  member: "Only the projects you give them",
+};

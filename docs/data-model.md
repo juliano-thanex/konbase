@@ -83,3 +83,13 @@ Private buckets: `drawings` (PDFs and page previews), `photos`, `files`. Path pa
 ## Next number suggestion
 
 For a new mark in a layer: take existing names in that layer matching "<word> <number>", find the most common word and the highest number, suggest "<word> <highest + 1>". No match: suggest "<singular layer name> 1" (Slabs → "Pour 1" by default for slabs, otherwise e.g. "Wall 1").
+
+## Companies (added 10 Dec 2026)
+
+- `companies` own `projects` (`projects.company_id`, required).
+- `company_members` (company_id, user_id, role `admin` | `member`). Company admins are Admin on every project in the company and manage its people and projects. Members only see the projects they are on (`project_members`).
+- `company_invites` (company_id, email, role). Together with `project_invites`, turned into memberships by `accept_invites()` on sign in.
+- Only company admins create projects. Anyone signed in can create a company and becomes its admin.
+- A company always keeps one admin. Leaving a company removes its projects too. Being put on a project adds the person to its company as a member.
+- `private.project_role()` is the one place access is decided; `public.my_project_role()` exposes it to the app.
+- Only project admins (and so company admins) can delete drawings, layers, marks, photos and files.

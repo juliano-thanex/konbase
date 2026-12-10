@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { BackLink } from "@/components/ui";
 import { myRole } from "@/lib/supabase/role";
 import { canEdit } from "@/lib/roles";
+import { loadNav, companyOf } from "@/lib/nav";
 import { MarkupsHome, type FeedItem, type MarkupCard } from "./markups-home";
 
 export const metadata: Metadata = { title: "Markups · Konbase" };
@@ -19,7 +20,7 @@ export default function ProjectPage({ params }: PageProps<"/projects/[projectId]
 async function Home({ params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await params;
   const supabase = await createClient();
-  const [{ data: project }, { data: markups }, { data: progress }, { data: latest }, { data: auth }, role] = await Promise.all([
+  const [{ data: project }, { data: markups }, { data: progress }, { data: latest }, nav, role] = await Promise.all([
     supabase.from("projects").select("id, name").eq("id", projectId).maybeSingle(),
     supabase.from("markups").select("id, reference, preview_path, created_at, layers(name, sort_order)").eq("project_id", projectId).order("created_at", { ascending: false }),
     supabase.from("markup_progress").select("markup_id, done_count, in_progress_count, total_count").eq("project_id", projectId),
@@ -29,11 +30,12 @@ async function Home({ params }: { params: Promise<{ projectId: string }> }) {
       .eq("project_id", projectId)
       .order("last_activity_at", { ascending: false })
       .limit(40),
-    supabase.auth.getClaims(),
+    loadNav(supabase),
     myRole(supabase, projectId),
   ]);
 
-  if (!project) {
+  const company = companyOf(nav, projectId);
+  if (!project || !company) {
     return (
       <main className="mx-auto flex w-full max-w-[560px] flex-1 flex-col px-5 pt-[52px]">
         <BackLink href="/projects" />
@@ -82,7 +84,7 @@ async function Home({ params }: { params: Promise<{ projectId: string }> }) {
     files: Number(k.file_count ?? 0),
   }));
 
-  return <MarkupsHome projectId={projectId} projectName={project.name} cards={cards} feed={feed} email={String(auth?.claims?.email ?? "")} canEdit={canEdit(role)} />;
+  return <MarkupsHome nav={nav} companyId={company.id} projectId={projectId} cards={cards} feed={feed} canEdit={canEdit(role)} />;
 }
 
 function HomeSkeleton() {

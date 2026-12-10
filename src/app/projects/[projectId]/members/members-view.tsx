@@ -4,15 +4,15 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { ROLE_HINT, ROLE_LABEL, ROLES, type Role } from "@/lib/roles";
-import { BackLink, ErrorText } from "@/components/ui";
+import { ErrorText } from "@/components/ui";
 import { ButtonDots } from "@/components/loading-logo";
 
-export type Person = { user_id: string; email: string; role: Role; is_me: boolean };
+export type Person = { user_id: string; email: string; role: Role; is_me: boolean; company_admin: boolean };
 export type Invite = { id: string; email: string; role: Role; created_at: string };
 
 const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 
-export function MembersView({ projectId, projectName, myRole, people: initialPeople, invites: initialInvites }: { projectId: string; projectName: string; myRole: Role; people: Person[]; invites: Invite[] }) {
+export function MembersView({ projectId, projectName, companyName, myRole, people: initialPeople, invites: initialInvites }: { projectId: string; projectName: string; companyName: string; myRole: Role; people: Person[]; invites: Invite[] }) {
   const router = useRouter();
   const admin = myRole === "owner";
   const [people, setPeople] = useState(initialPeople);
@@ -23,6 +23,8 @@ export function MembersView({ projectId, projectName, myRole, people: initialPeo
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
   const admins = people.filter((p) => p.role === "owner").length;
+  const team = people.filter((p) => !p.company_admin);
+  const companyAdmins = people.filter((p) => p.company_admin);
 
   async function invite(e: FormEvent) {
     e.preventDefault();
@@ -53,7 +55,7 @@ export function MembersView({ projectId, projectName, myRole, people: initialPeo
     setSent(
       e2
         ? `${clean} is invited, but the email did not send. Ask them to sign in at konbase.com with this email.`
-        : `Invite sent to ${clean}. When they sign in with that email, ${projectName} shows in their projects.`,
+        : `Invite sent to ${clean}. When they sign in with that email, they join ${companyName} and see ${projectName}.`,
     );
   }
 
@@ -99,9 +101,8 @@ export function MembersView({ projectId, projectName, myRole, people: initialPeo
 
   return (
     <>
-      <BackLink href={`/projects/${projectId}`} label="Back to markups" />
-      <h1 className="mt-[22px] text-[30px] font-extrabold tracking-[-0.7px]">People</h1>
-      <p className="mt-1.5 text-base text-muted">{projectName}</p>
+      <h1 className="mt-[22px] text-[30px] font-extrabold tracking-[-0.7px] lg:mt-0">People</h1>
+      <p className="mt-1.5 text-base text-muted">Who can open {projectName}, and what they can do.</p>
 
       {admin ? (
         <form onSubmit={invite} noValidate className="mt-6 flex flex-col rounded-card-lg border border-line-soft bg-cream p-4 lg:p-5">
@@ -151,8 +152,9 @@ export function MembersView({ projectId, projectName, myRole, people: initialPeo
       {error ? <ErrorText>{error}</ErrorText> : null}
 
       <h2 className="mt-8 text-[19px] font-extrabold">On this project</h2>
-      <div className="mt-2.5 flex flex-col rounded-card-lg border border-line-soft bg-cream px-4">
-        {people.map((p) => {
+      {!team.length ? <p className="mt-2 text-[15px] text-muted">Nobody else yet.</p> : null}
+      <div className={`mt-2.5 flex-col rounded-card-lg border border-line-soft bg-cream px-4 ${team.length ? "flex" : "hidden"}`}>
+        {team.map((p) => {
           const lastAdmin = p.role === "owner" && admins <= 1;
           return (
             <div key={p.user_id} className="flex flex-wrap items-center gap-3 border-b border-[#EEE9DF] py-3 last:border-b-0">
@@ -172,6 +174,21 @@ export function MembersView({ projectId, projectName, myRole, people: initialPeo
           );
         })}
       </div>
+
+      {companyAdmins.length ? (
+        <>
+          <h2 className="mt-8 text-[19px] font-extrabold">{companyName} admins</h2>
+          <p className="mt-1 text-[14px] text-muted">Company admins can open and manage every project.</p>
+          <div className="mt-2.5 flex flex-col rounded-card-lg border border-line-soft bg-cream px-4">
+            {companyAdmins.map((p) => (
+              <div key={p.user_id} className="flex items-center gap-3 border-b border-[#EEE9DF] py-3 last:border-b-0">
+                <span className="min-w-0 grow truncate text-base font-bold">{p.email}{p.is_me ? " (you)" : ""}</span>
+                <span className="shrink-0 rounded-full bg-indigo-tint px-3 py-1 text-[13px] font-bold text-indigo-dark">Company admin</span>
+              </div>
+            ))}
+          </div>
+        </>
+      ) : null}
 
       {invites.length ? (
         <>

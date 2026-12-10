@@ -2,8 +2,9 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { AccountButton } from "@/components/account-button";
-import { ChevronRight, Logo, PlusIcon } from "@/components/ui";
+import { AppShell } from "@/components/app-shell";
+import { ChevronRight, PlusIcon } from "@/components/ui";
+import type { Nav } from "@/lib/nav";
 import { dayMonth } from "@/lib/marks";
 
 export type MarkupCard = { id: string; reference: string; layers: string[]; done: number; inProgress: number; previewUrl: string | null };
@@ -15,7 +16,7 @@ export type FeedItem = {
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-export function MarkupsHome({ projectId, projectName, cards, feed, email, canEdit }: { projectId: string; projectName: string; cards: MarkupCard[]; feed: FeedItem[]; email: string; canEdit: boolean }) {
+export function MarkupsHome({ nav, companyId, projectId, cards, feed, canEdit }: { nav: Nav; companyId: string; projectId: string; cards: MarkupCard[]; feed: FeedItem[]; canEdit: boolean }) {
   const [q, setQ] = useState("");
   const [more, setMore] = useState(false);
   const query = q.trim().toLowerCase();
@@ -88,49 +89,15 @@ export function MarkupsHome({ projectId, projectName, cards, feed, email, canEdi
   const empty = !cards.length;
   const noMatch = !empty && query && !shownCards.length;
 
+  const addButton = canEdit ? (
+    <Link href={addHref} className="flex h-12 shrink-0 items-center gap-2 rounded-full bg-indigo px-[18px] text-base font-bold text-white no-underline hover:bg-indigo-dark hover:text-white">
+      <PlusIcon /> <span className="max-[359px]:sr-only">Add drawing</span>
+    </Link>
+  ) : null;
+
   return (
-    <div className="flex min-h-dvh flex-1 lg:flex-row">
-      {/* Desktop side menu */}
-      <aside className="hidden w-[248px] shrink-0 flex-col gap-1.5 border-r border-line-soft bg-cream px-4 py-6 lg:flex">
-        <Link href="/projects" className="mb-5 flex items-center gap-2.5 px-2 text-ink no-underline">
-          <Logo size={36} />
-          <span className="text-xl font-extrabold">Konbase</span>
-        </Link>
-        <Link href="/projects" className="mb-3 flex h-12 items-center justify-between gap-2 rounded-full border-2 border-line px-4 text-[15px] font-bold text-ink no-underline hover:border-indigo">
-          <span className="truncate">{projectName}</span>
-          <DownIcon />
-        </Link>
-        <span className="flex h-12 items-center gap-3 rounded-full bg-indigo-tint px-4 text-[15px] font-bold text-indigo-dark">
-          <MarkupsIcon /> Markups
-        </span>
-        <Link href={`/projects/${projectId}/members`} className="flex h-12 items-center gap-3 rounded-full px-4 text-[15px] font-semibold text-muted no-underline hover:bg-paper hover:text-ink">
-          <PeopleIcon /> People
-        </Link>
-        <Link href="/projects" className="flex h-12 items-center gap-3 rounded-full px-4 text-[15px] font-semibold text-muted no-underline hover:bg-paper hover:text-ink">
-          <FolderIcon /> All projects
-        </Link>
-        <div className="grow" />
-        <div className="flex items-center gap-2.5 px-2">
-          <AccountButton email={email} />
-          <span className="truncate text-sm text-muted">{email}</span>
-        </div>
-      </aside>
-
-      <main className="flex min-w-0 grow flex-col">
-        <div className="flex w-full flex-col px-5 pt-[52px] lg:mx-auto lg:max-w-[1180px] lg:px-10 lg:pt-9">
-          {/* Phone top bar */}
-          <div className="flex items-center justify-between gap-3 lg:hidden">
-            <Link href="/projects" className="flex h-11 min-w-0 items-center gap-2 rounded-full border-2 border-line bg-cream px-4 text-base font-bold text-ink no-underline">
-              <span className="truncate">{projectName}</span>
-              <DownIcon />
-            </Link>
-            {canEdit ? (
-              <Link href={addHref} className="flex h-12 shrink-0 items-center gap-2 rounded-full bg-indigo px-[18px] text-base font-bold text-white no-underline hover:bg-indigo-dark hover:text-white">
-                <PlusIcon /> Add drawing
-              </Link>
-            ) : null}
-          </div>
-
+    <AppShell nav={nav} companyId={companyId} projectId={projectId} active="markups" phoneAction={addButton}>
+        <div className="flex w-full flex-col px-5 lg:mx-auto lg:max-w-[1180px] lg:px-10 lg:pt-9">
           <div className="mt-[22px] flex flex-wrap items-center gap-3.5 lg:mt-0">
             <h1 className="mr-auto text-[32px] font-extrabold tracking-[-0.8px] lg:text-[34px]">Markups</h1>
             <div className="hidden lg:block">{search}</div>
@@ -232,23 +199,7 @@ export function MarkupsHome({ projectId, projectName, cards, feed, email, canEdi
             </section>
           ) : null}
         </div>
-
-        {/* Phone bottom bar */}
-        <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-3 border-t border-line-soft bg-cream pb-[max(env(safe-area-inset-bottom),12px)] lg:hidden">
-          <span className="flex h-[72px] flex-col items-center justify-center gap-1 text-sm font-bold text-indigo">
-            <MarkupsIcon size={26} /> Markups
-          </span>
-          <Link href={`/projects/${projectId}/members`} className="flex h-[72px] flex-col items-center justify-center gap-1 text-sm font-semibold text-muted no-underline hover:text-ink">
-            <PeopleIcon size={26} />
-            People
-          </Link>
-          <Link href="/projects" className="flex h-[72px] flex-col items-center justify-center gap-1 text-sm font-semibold text-muted no-underline hover:text-ink">
-            <FolderIcon size={26} />
-            Projects
-          </Link>
-        </nav>
-      </main>
-    </div>
+    </AppShell>
   );
 }
 
@@ -258,41 +209,5 @@ function Stat({ value, label, cls = "" }: { value: string; label: string; cls?: 
       <span className={`text-[30px] font-extrabold ${cls}`}>{value}</span>
       <span className="text-sm text-muted">{label}</span>
     </div>
-  );
-}
-
-function DownIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
-      <path d="m6 9 6 6 6-6" />
-    </svg>
-  );
-}
-
-function MarkupsIcon({ size = 22 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M12.5 21H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10l4 4v4.5" />
-      <path d="M8 8h6M8 12h4" />
-      <path d="m14 21 .7-2.8 5.6-5.6a1.5 1.5 0 0 1 2.1 2.1l-5.6 5.6z" />
-    </svg>
-  );
-}
-
-function PeopleIcon({ size = 22 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <circle cx="9" cy="8" r="3.5" />
-      <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
-      <path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5" />
-    </svg>
-  );
-}
-
-function FolderIcon({ size = 22 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-    </svg>
   );
 }
