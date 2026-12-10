@@ -14,7 +14,10 @@
 export type ShapeType = "box" | "square" | "circle" | "shape" | "line" | "arrow" | "pen" | "text";
 export type Status = "in_progress" | "done";
 export type Pt = [number, number];
-export type Geometry = { points: Pt[] };
+/** One drawn shape. A mark can hold many (several boxes for one pour, a line plus a note). */
+export type Shape = { type: ShapeType; points: Pt[]; text?: string | null };
+/** New marks save `shapes`; the first marks saved `points` for a single shape. */
+export type Geometry = { shapes?: Shape[]; points?: Pt[] };
 
 export type Mark = {
   id: string;
@@ -39,6 +42,13 @@ export type PageViewport = {
   convertToViewportPoint(x: number, y: number): number[];
   convertToPdfPoint(x: number, y: number): number[];
 };
+
+/** Every shape of a mark, whichever way its geometry was saved. */
+export function shapesOf(m: Pick<Mark, "shape_type" | "geometry" | "label_text">): Shape[] {
+  if (m.geometry?.shapes?.length) return m.geometry.shapes;
+  if (m.geometry?.points?.length) return [{ type: m.shape_type, points: m.geometry.points, text: m.label_text }];
+  return [];
+}
 
 export const toPage = (vp: PageViewport, pts: Pt[]): Pt[] =>
   pts.map(([x, y]) => {

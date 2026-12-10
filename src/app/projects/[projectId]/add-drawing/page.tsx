@@ -2,6 +2,9 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { AddDrawingForm } from "./add-drawing-form";
+import { myRole } from "@/lib/supabase/role";
+import { canEdit } from "@/lib/roles";
+import { BackLink } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Add a drawing · Konbase" };
 
@@ -20,6 +23,15 @@ export default function AddDrawingPage({ params }: PageProps<"/projects/[project
 async function AddDrawing({ params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await params;
   const supabase = await createClient();
+  if (!canEdit(await myRole(supabase, projectId))) {
+    return (
+      <>
+        <BackLink href={`/projects/${projectId}`} />
+        <h1 className="mt-[22px] text-[28px] font-extrabold tracking-[-0.6px]">You can view this project</h1>
+        <p className="mt-1.5 text-base text-muted">Ask an admin to change your access if you need to add drawings.</p>
+      </>
+    );
+  }
   const { data } = await supabase
     .from("markups")
     .select("reference, created_at")

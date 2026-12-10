@@ -56,6 +56,8 @@ type ProgressRow = { project_id: string; done_count: number; in_progress_count: 
 
 async function ProjectList() {
   const supabase = await createClient();
+  // Anyone invited to a project by email joins it the first time they see their projects.
+  await supabase.rpc("accept_invites");
   const [projectsRes, progressRes] = await Promise.all([
     supabase.from("projects").select("id, name, location, markups(count)").order("created_at", { ascending: false }),
     supabase.from("markup_progress").select("project_id, done_count, in_progress_count"),

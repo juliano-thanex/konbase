@@ -118,6 +118,7 @@ export function SignInForm() {
           {busy ? <ButtonDots size={24} onLight /> : null}
           Send it again
         </button>
+        <p className="mt-2 text-center text-[13px] text-muted">A new email replaces the code in the last one.</p>
         <button
           type="button"
           className="mt-4 h-tap self-center px-4 text-[15px] font-semibold text-indigo hover:text-indigo-dark"
@@ -136,7 +137,7 @@ export function SignInForm() {
     return (
       <form key="code" onSubmit={checkCode} className="flex flex-1 flex-col" noValidate>
         <h1 className="mt-12 text-[34px] leading-[1.15] font-extrabold tracking-[-0.8px] lg:mt-0">Type your code</h1>
-        <p className="mt-4 text-[17px] leading-normal text-muted">It is the 6 numbers in the sign-in email.</p>
+        <p className="mt-4 text-[17px] leading-normal text-muted">It is the 6 numbers in the sign-in email. If you have more than one, use the newest. Each new email replaces the code before it.</p>
 
         <label htmlFor="email" className="mt-9 text-[15px] font-semibold">Work email</label>
         <input

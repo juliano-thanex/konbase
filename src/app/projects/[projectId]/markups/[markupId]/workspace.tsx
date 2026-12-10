@@ -4,9 +4,9 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { STANDARD_LAYERS } from "@/lib/layers";
-import { isUsable, suggestName, toPage, toPdf, type Layer, type Mark, type PageViewport, type ShapeType, type Status } from "@/lib/marks";
+import { isUsable, shapesOf, suggestName, toPage, toPdf, type Layer, type Mark, type PageViewport, type ShapeType, type Status } from "@/lib/marks";
 import { Logo } from "@/components/ui";
-import { DrawingView, type Draft, type ShownMark } from "./drawing-view";
+import { DrawingView, type Item, type Session, type ShownMark } from "./drawing-view";
 import { MarkForm } from "./mark-form";
 import { MarkSheet } from "./mark-sheet";
 
@@ -21,10 +21,15 @@ type Props = {
   marks: Mark[];
   initialLayerId: string | null;
   initialMarkId: string | null;
+  canEdit: boolean;
 };
 
+/** Shapes worth saving: big enough, notes with words, shapes with at least three corners. */
+const usable = (session: Session) =>
+  session.filter((it) => (it.type === "text" ? !!it.text?.trim() && it.pts.length === 1 : isUsable(it.type, it.pts)));
+
 const TOOLS: { id: ShapeType; label: string; icon: string; hint: string }[] = [
-  { id: "box", label: "Box", icon: "M4 6h16v12H4z", hint: "Drag across the drawing to draw a box over the pour." },
+  { id: "box", label: "Box", icon: "M4 6h16v12H4z", hint: "Drag across the drawing to draw a box over the pour. Draw as many as you need." },
   { id: "square", label: "Square", icon: "M5 5h14v14H5z", hint: "Drag to draw a square. It stays square." },
   { id: "circle", label: "Circle", icon: "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16", hint: "Drag out from the centre to draw a circle." },
   { id: "shape", label: "Shape", icon: "M4 18 7 5l10 3 3 10z", hint: "Tap each corner. Tap the first dot again to close." },
@@ -47,21 +52,24 @@ function useIsDesktop() {
   );
 }
 
-export function Workspace({ projectId, projectName, markup, previewUrl, layers: initialLayers, marks: initialMarks, initialLayerId, initialMarkId }: Props) {
+export function Workspace({ projectId, projectName, markup, previewUrl, layers: initialLayers, marks: initialMarks, initialLayerId, initialMarkId, canEdit }: Props) {
   const isDesktop = useIsDesktop();
   const [layers, setLayers] = useState(initialLayers);
   const [marks, setMarks] = useState(initialMarks);
   const [layerId, setLayerId] = useState(initialLayerId ?? initialLayers[0]?.id ?? "");
   const [selectedId, setSelectedId] = useState<string | null>(initialMarkId);
-  const [mode, setMode] = useState<"view" | "draw" | "form" | "edit">("view");
+  const [mode, setMode] = useState<"view" | "draw" | "form" | "edit" | "redraw">("view");
   const [tool, setTool] = useState<ShapeType>("box");
-  const [history, setHistory] = useState<Draft[]>([]);
+  // Every change in a marking session is a step, so Undo walks back one at a time.
+  const [history, setHistory] = useState<Session[]>([]);
+  const [savingShape, setSavingShape] = useState(false);
   const [vp, setVp] = useState<PageViewport | null>(null);
   const [addingLayer, setAddingLayer] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   const layer = layers.find((l) => l.id === layerId) ?? layers[0];
-  const draft = history.length ? history[history.length - 1] : null;
+  const session: Session = history.length ? history[history.length - 1] : [];
+  const keep = usable(session);
   const layerMarks = useMemo(() => marks.filter((m) => m.layer_id === layer?.id), [marks, layer?.id]);
   const selected = selectedId ? marks.find((m) => m.id === selectedId) ?? null : null;
   const counts = useMemo(() => {
@@ -72,13 +80,19 @@ export function Workspace({ projectId, projectName, markup, previewUrl, layers: 
   const done = layerMarks.filter((m) => m.status === "done").length;
   const inProgress = layerMarks.length - done;
   const suggested = suggestName(layer?.name ?? "", layerMarks.map((m) => m.name));
-  const drawing = mode === "draw" || (isDesktop && mode === "form");
+  const drawing = mode === "draw" || mode === "redraw" || (isDesktop && mode === "form");
 
   const shown: ShownMark[] = useMemo(
     () =>
       vp
         ? layerMarks
-            .map((m) => ({ id: m.id, name: m.name, status: m.status, type: m.shape_type, pts: toPage(vp, m.geometry.points), text: m.label_text, date: m.pour_date }))
+            .map((m) => ({
+              id: m.id,
+              name: m.name,
+              status: m.status,
+              date: m.pour_date,
+              items: shapesOf(m).map((sh) => ({ type: sh.type, pts: toPage(vp, sh.points), text: sh.text ?? null, closed: true })),
+            }))
         : [],
     [vp, layerMarks],
   );
@@ -100,7 +114,8 @@ export function Workspace({ projectId, projectName, markup, previewUrl, layers: 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (mode !== "view") cancelDraw();
+      if (mode === "redraw") { setHistory([]); setMode("view"); }
+      else if (mode !== "view") cancelDraw();
       else setSelectedId(null);
     };
     window.addEventListener("keydown", key);
@@ -111,6 +126,36 @@ export function Workspace({ projectId, projectName, markup, previewUrl, layers: 
     setSelectedId(null);
     setHistory([]);
     setMode("draw");
+  }
+
+  /** Change the shapes of a mark that already exists: add more, move or undo. */
+  function startRedraw(mark: Mark) {
+    if (!vp) return;
+    const items: Item[] = shapesOf(mark).map((sh) => ({ type: sh.type, pts: toPage(vp, sh.points), text: sh.text ?? null, closed: true }));
+    setHistory([items]);
+    setMode("redraw");
+  }
+
+  const toSaved = (items: Item[]) =>
+    items.map((it) => ({ type: it.type, points: toPdf(vp!, it.pts), ...(it.type === "text" ? { text: it.text?.trim() ?? "" } : {}) }));
+
+  async function saveRedraw() {
+    const mark = selected;
+    if (!mark || !keep.length) return;
+    setSavingShape(true);
+    const shapes = toSaved(keep);
+    const firstText = keep.find((i) => i.type === "text")?.text?.trim() || null;
+    const { data, error } = await createClient()
+      .from("marks")
+      .update({ geometry: { shapes }, shape_type: keep[0].type, label_text: firstText })
+      .eq("id", mark.id)
+      .select()
+      .single();
+    setSavingShape(false);
+    if (error || !data) return setNotice("Could not save the drawing. Check your signal and try again.");
+    setMarks((ms) => ms.map((m) => (m.id === mark.id ? (data as Mark) : m)));
+    setHistory([]);
+    setMode("view");
   }
 
   function pickLayer(id: string) {
@@ -135,11 +180,19 @@ export function Workspace({ projectId, projectName, markup, previewUrl, layers: 
     setSelectedId(mark.id);
   }
 
-  const pushDraft = (d: Draft | null) => setHistory((h) => (d ? [...h, d] : h));
-  const undo = () => setHistory((h) => h.slice(0, -1));
-  const draftReady = !!draft && isUsable(draft.type, draft.pts) && (draft.type !== "text" || !!draft.text?.trim());
+  const pushSession = (next: Session) => setHistory((h) => [...h, next]);
+  const undo = () => setHistory((h) => h.slice(0, mode === "redraw" ? Math.max(1, h.length - 1) : -1));
+  const canUndo = mode === "redraw" ? history.length > 1 : history.length > 0;
+  const draftReady = keep.length > 0;
   const toolDef = TOOLS.find((t) => t.id === tool)!;
-  const drawHint = draft?.type === "shape" && !draft.closed && draft.pts.length >= 3 ? "Tap the first dot to close the shape, or press Done." : draft && draft.type !== "pen" && draft.type !== "text" && draftReady ? "Drag the dots to adjust." : toolDef.hint;
+  const last = session[session.length - 1];
+  const count = keep.length ? `${keep.length} shape${keep.length === 1 ? "" : "s"} so far. ` : "";
+  const drawHint =
+    last?.type === "shape" && !last.closed && last.pts.length >= 3
+      ? "Tap the first dot to close the shape."
+      : count
+        ? `${count}Add more, drag the dots to adjust, or press Done.`
+        : toolDef.hint;
 
   if (!layer) {
     return <p className="p-6 text-muted">This drawing has no layers.</p>;
@@ -165,6 +218,7 @@ export function Workspace({ projectId, projectName, markup, previewUrl, layers: 
       })}
       <button
         type="button"
+        hidden={!canEdit}
         aria-label="Add a layer"
         onClick={() => setAddingLayer(true)}
         className="flex h-11 min-w-11 shrink-0 items-center justify-center rounded-full border-2 border-dashed border-[#BDB6A6] px-3 text-[15px] font-bold hover:border-indigo"
@@ -211,14 +265,14 @@ export function Workspace({ projectId, projectName, markup, previewUrl, layers: 
 
   const hintRow = (
     <div className="flex items-center gap-2.5">
-      {draft?.type === "text" ? (
+      {last?.type === "text" && tool === "text" ? (
         <input
           autoFocus
-          value={draft.text ?? ""}
+          value={last.text ?? ""}
           placeholder="Type the note"
           aria-label="Note text"
           maxLength={80}
-          onChange={(e) => setHistory((h) => [...h.slice(0, -1), { ...draft, text: e.target.value }])}
+          onChange={(e) => setHistory((h) => [...h.slice(0, -1), [...session.slice(0, -1), { ...last, text: e.target.value }]])}
           className="h-12 min-w-0 grow rounded-full border-2 border-indigo bg-white px-4 text-base font-bold outline-none"
         />
       ) : (
@@ -228,7 +282,7 @@ export function Workspace({ projectId, projectName, markup, previewUrl, layers: 
         type="button"
         aria-label="Undo"
         onClick={undo}
-        disabled={!history.length}
+        disabled={!canUndo}
         className="flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-line bg-cream disabled:opacity-40"
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1A1917" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -239,12 +293,12 @@ export function Workspace({ projectId, projectName, markup, previewUrl, layers: 
     </div>
   );
 
-  const createInput = draft
+  const createInput = keep.length
     ? {
         layerId: layer.id,
-        shapeType: draft.type,
-        geometry: () => ({ points: toPdf(vp!, draft.pts) }),
-        labelText: draft.type === "text" ? draft.text?.trim() || null : null,
+        shapeType: keep[0].type,
+        geometry: () => ({ shapes: toSaved(keep) }),
+        labelText: keep.find((i) => i.type === "text")?.text?.trim() || null,
       }
     : null;
 
@@ -268,19 +322,19 @@ export function Workspace({ projectId, projectName, markup, previewUrl, layers: 
         {statusChips("h-10 bg-paper px-3.5")}
       </header>
     );
-  } else if (mode === "draw") {
+  } else if (mode === "draw" || mode === "redraw") {
     header = (
       <div className="flex items-center gap-2.5 px-4 pt-[max(env(safe-area-inset-top),16px)] pb-3">
-        <button type="button" onClick={cancelDraw} className="flex h-11 items-center rounded-full border-2 border-line bg-cream px-4 text-[15px] font-bold">
+        <button type="button" onClick={() => (mode === "redraw" ? (setHistory([]), setMode("view")) : cancelDraw())} className="flex h-11 items-center rounded-full border-2 border-line bg-cream px-4 text-[15px] font-bold">
           Cancel
         </button>
         <div className="flex h-11 min-w-0 grow items-center justify-center gap-1.5 truncate rounded-full bg-indigo-tint px-2 text-[15px] font-bold">
-          <span className="truncate text-indigo-dark">{layer.name}</span>·<span className="truncate">{suggested}</span>
+          <span className="truncate text-indigo-dark">{layer.name}</span>·<span className="truncate">{mode === "redraw" ? selected?.name : suggested}</span>
         </div>
         <button
           type="button"
-          onClick={() => setMode("form")}
-          disabled={!draftReady}
+          onClick={() => (mode === "redraw" ? saveRedraw() : setMode("form"))}
+          disabled={!draftReady || savingShape}
           className="flex h-11 items-center rounded-full bg-indigo px-[18px] text-[15px] font-bold text-white disabled:opacity-40"
         >
           Done
@@ -353,6 +407,25 @@ export function Workspace({ projectId, projectName, markup, previewUrl, layers: 
           />
         </>
       );
+    } else if (mode === "redraw" && selected) {
+      body = (
+        <>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-[26px] font-extrabold tracking-[-0.5px]">Change {selected.name}</h2>
+            <span className="rounded-full bg-indigo-tint px-3 py-1.5 text-sm font-bold text-indigo-dark">{layer.name}</span>
+          </div>
+          <div className="mt-4">{toolGrid}</div>
+          <div className="mt-3">{hintRow}</div>
+          <div className="mt-6 grid grid-cols-[auto_1fr] gap-2.5">
+            <button type="button" onClick={() => { setHistory([]); setMode("view"); }} className="h-[54px] rounded-full border-2 border-line bg-cream px-6 text-base font-bold hover:border-indigo">
+              Cancel
+            </button>
+            <button type="button" onClick={saveRedraw} disabled={!draftReady || savingShape} className="h-[54px] rounded-full bg-indigo text-base font-bold text-white hover:bg-indigo-dark disabled:opacity-50">
+              {savingShape ? "Saving" : "Save drawing"}
+            </button>
+          </div>
+        </>
+      );
     } else if (mode === "edit" && selected) {
       body = (
         <>
@@ -381,8 +454,10 @@ export function Workspace({ projectId, projectName, markup, previewUrl, layers: 
           reference={markup.reference}
           layerName={layer.name}
           compact
+          canEdit={canEdit}
           onStatus={(s) => changeStatus(selected, s)}
           onEdit={() => setMode("edit")}
+          onRedraw={() => startRedraw(selected)}
         />
       );
     } else {
@@ -392,12 +467,12 @@ export function Workspace({ projectId, projectName, markup, previewUrl, layers: 
           <p className="text-base leading-normal text-muted">
             {layerMarks.length ? "Click a mark on the drawing to open it." : `No marks on ${layer.name} yet.`} New marks start orange, in progress. Switch them to green, Done, whenever you are ready.
           </p>
-          <AddMarkButton layerName={layer.name} onClick={startDraw} />
+          {canEdit ? <AddMarkButton layerName={layer.name} onClick={startDraw} /> : <p className="text-[15px] text-muted">You can view this project.</p>}
         </div>
       );
     }
     panel = <aside className="w-[400px] shrink-0 overflow-y-auto border-l border-line-soft bg-paper p-6">{body}</aside>;
-  } else if (mode === "draw") {
+  } else if (mode === "draw" || mode === "redraw") {
     panel = (
       <div className="flex flex-col gap-3 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),16px)]">
         {hintRow}
@@ -418,7 +493,7 @@ export function Workspace({ projectId, projectName, markup, previewUrl, layers: 
     panel = (
       <div className="flex flex-col gap-3 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),20px)]">
         <div className="flex gap-2">{statusChips("h-9 border-2 border-line bg-cream px-3")}</div>
-        <AddMarkButton layerName={layer.name} onClick={startDraw} />
+        {canEdit ? <AddMarkButton layerName={layer.name} onClick={startDraw} /> : null}
       </div>
     );
   }
@@ -437,7 +512,7 @@ export function Workspace({ projectId, projectName, markup, previewUrl, layers: 
           </button>
         </div>
         <div className="overflow-y-auto px-5 pb-[max(env(safe-area-inset-bottom),24px)]">
-          <MarkSheet key={selected.id} mark={selected} reference={markup.reference} layerName={layer.name} onStatus={(s) => changeStatus(selected, s)} onEdit={() => setMode("edit")} />
+          <MarkSheet key={selected.id} mark={selected} reference={markup.reference} layerName={layer.name} canEdit={canEdit} onStatus={(s) => changeStatus(selected, s)} onEdit={() => setMode("edit")} onRedraw={() => startRedraw(selected)} />
         </div>
       </div>
     ) : null;
@@ -460,8 +535,9 @@ export function Workspace({ projectId, projectName, markup, previewUrl, layers: 
             focusId={initialMarkId}
             mode={drawing ? "draw" : "view"}
             tool={tool}
-            draft={draft}
-            onDraft={pushDraft}
+            session={session}
+            onSession={pushSession}
+            hideId={mode === "redraw" ? selectedId : null}
             onSelect={(id) => { if (mode === "view") setSelectedId(id); }}
             onViewport={setVp}
             desktopControls

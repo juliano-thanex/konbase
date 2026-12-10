@@ -5,6 +5,8 @@ import { BackLink } from "@/components/ui";
 import { LoadingLogo } from "@/components/loading-logo";
 import type { Layer, Mark } from "@/lib/marks";
 import { Workspace } from "./workspace";
+import { myRole } from "@/lib/supabase/role";
+import { canEdit } from "@/lib/roles";
 
 export const metadata: Metadata = { title: "Markup · Konbase" };
 
@@ -49,11 +51,12 @@ async function Markup({
   }
 
   const layers = [...((markup.layers ?? []) as Layer[])].sort((a, b) => a.sort_order - b.sort_order);
-  const [{ data: marks }, preview] = await Promise.all([
+  const [{ data: marks }, preview, role] = await Promise.all([
     layers.length
       ? supabase.from("marks").select("*").in("layer_id", layers.map((l) => l.id)).order("created_at")
       : Promise.resolve({ data: [] as Mark[] }),
     markup.preview_path ? supabase.storage.from("drawings").createSignedUrl(markup.preview_path, 60 * 60) : Promise.resolve({ data: null }),
+    myRole(supabase, projectId),
   ]);
 
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : null);
@@ -80,6 +83,7 @@ async function Markup({
       marks={(marks ?? []) as Mark[]}
       initialLayerId={initialLayerId}
       initialMarkId={markLayer ? wantMark : null}
+      canEdit={canEdit(role)}
     />
   );
 }

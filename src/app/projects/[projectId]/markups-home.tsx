@@ -15,7 +15,7 @@ export type FeedItem = {
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-export function MarkupsHome({ projectId, projectName, cards, feed, email }: { projectId: string; projectName: string; cards: MarkupCard[]; feed: FeedItem[]; email: string }) {
+export function MarkupsHome({ projectId, projectName, cards, feed, email, canEdit }: { projectId: string; projectName: string; cards: MarkupCard[]; feed: FeedItem[]; email: string; canEdit: boolean }) {
   const [q, setQ] = useState("");
   const [more, setMore] = useState(false);
   const query = q.trim().toLowerCase();
@@ -103,6 +103,9 @@ export function MarkupsHome({ projectId, projectName, cards, feed, email }: { pr
         <span className="flex h-12 items-center gap-3 rounded-full bg-indigo-tint px-4 text-[15px] font-bold text-indigo-dark">
           <MarkupsIcon /> Markups
         </span>
+        <Link href={`/projects/${projectId}/members`} className="flex h-12 items-center gap-3 rounded-full px-4 text-[15px] font-semibold text-muted no-underline hover:bg-paper hover:text-ink">
+          <PeopleIcon /> People
+        </Link>
         <Link href="/projects" className="flex h-12 items-center gap-3 rounded-full px-4 text-[15px] font-semibold text-muted no-underline hover:bg-paper hover:text-ink">
           <FolderIcon /> All projects
         </Link>
@@ -121,17 +124,21 @@ export function MarkupsHome({ projectId, projectName, cards, feed, email }: { pr
               <span className="truncate">{projectName}</span>
               <DownIcon />
             </Link>
-            <Link href={addHref} className="flex h-12 shrink-0 items-center gap-2 rounded-full bg-indigo px-[18px] text-base font-bold text-white no-underline hover:bg-indigo-dark hover:text-white">
-              <PlusIcon /> Add drawing
-            </Link>
+            {canEdit ? (
+              <Link href={addHref} className="flex h-12 shrink-0 items-center gap-2 rounded-full bg-indigo px-[18px] text-base font-bold text-white no-underline hover:bg-indigo-dark hover:text-white">
+                <PlusIcon /> Add drawing
+              </Link>
+            ) : null}
           </div>
 
           <div className="mt-[22px] flex flex-wrap items-center gap-3.5 lg:mt-0">
             <h1 className="mr-auto text-[32px] font-extrabold tracking-[-0.8px] lg:text-[34px]">Markups</h1>
             <div className="hidden lg:block">{search}</div>
-            <Link href={addHref} className="hidden h-12 items-center gap-2 rounded-full bg-indigo px-5 text-base font-bold text-white no-underline hover:bg-indigo-dark hover:text-white lg:flex">
-              <PlusIcon /> Add drawing
-            </Link>
+            {canEdit ? (
+              <Link href={addHref} className="hidden h-12 items-center gap-2 rounded-full bg-indigo px-5 text-base font-bold text-white no-underline hover:bg-indigo-dark hover:text-white lg:flex">
+                <PlusIcon /> Add drawing
+              </Link>
+            ) : null}
           </div>
           <div className="mt-3.5 lg:hidden">{search}</div>
 
@@ -144,7 +151,8 @@ export function MarkupsHome({ projectId, projectName, cards, feed, email }: { pr
             </div>
           ) : null}
 
-          {empty ? (
+          {empty && !canEdit ? <p className="mt-6 text-[15px] text-muted">No drawings on this project yet.</p> : null}
+          {empty && canEdit ? (
             <Link href={addHref} className="mt-6 flex flex-col items-center gap-2 rounded-card-lg border-2 border-dashed border-[#C9C2B2] bg-cream px-6 py-10 text-center text-ink no-underline hover:border-indigo hover:text-ink">
               <span className="text-lg font-extrabold">Add your first drawing</span>
               <span className="text-[15px] text-muted">Upload the PDF, pick the page and start marking progress.</span>
@@ -226,17 +234,17 @@ export function MarkupsHome({ projectId, projectName, cards, feed, email }: { pr
         </div>
 
         {/* Phone bottom bar */}
-        <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-2 border-t border-line-soft bg-cream pb-[max(env(safe-area-inset-bottom),12px)] lg:hidden">
+        <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-3 border-t border-line-soft bg-cream pb-[max(env(safe-area-inset-bottom),12px)] lg:hidden">
           <span className="flex h-[72px] flex-col items-center justify-center gap-1 text-sm font-bold text-indigo">
             <MarkupsIcon size={26} /> Markups
           </span>
+          <Link href={`/projects/${projectId}/members`} className="flex h-[72px] flex-col items-center justify-center gap-1 text-sm font-semibold text-muted no-underline hover:text-ink">
+            <PeopleIcon size={26} />
+            People
+          </Link>
           <Link href="/projects" className="flex h-[72px] flex-col items-center justify-center gap-1 text-sm font-semibold text-muted no-underline hover:text-ink">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-              <circle cx="5" cy="12" r="1.5" />
-              <circle cx="12" cy="12" r="1.5" />
-              <circle cx="19" cy="12" r="1.5" />
-            </svg>
-            More
+            <FolderIcon size={26} />
+            Projects
           </Link>
         </nav>
       </main>
@@ -271,9 +279,19 @@ function MarkupsIcon({ size = 22 }: { size?: number }) {
   );
 }
 
-function FolderIcon() {
+function PeopleIcon({ size = 22 }: { size?: number }) {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
+      <path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5" />
+    </svg>
+  );
+}
+
+function FolderIcon({ size = 22 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
     </svg>
   );

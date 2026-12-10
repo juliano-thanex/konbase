@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { signedUrls } from "@/lib/storage";
 import { getQueueSnapshot, getServerQueueSnapshot, subscribeQueue } from "@/lib/upload-queue";
-import { datedLabel, dayMonth, longDate, type Mark, type Status } from "@/lib/marks";
+import { datedLabel, dayMonth, longDate, shapesOf, type Mark, type Status } from "@/lib/marks";
 import { StatusSwitch } from "./status-switch";
 import { CameraIcon, FileIcon } from "./mark-form";
 
@@ -24,14 +24,16 @@ type FileRow = { id: string; name: string; storage_path: string; mime_type: stri
 
 /** One mark opened: status, date, photos, files. */
 export function MarkSheet({
-  mark, reference, layerName, onStatus, onEdit, compact,
+  mark, reference, layerName, onStatus, onEdit, onRedraw, compact, canEdit = true,
 }: {
   mark: Mark;
   reference: string;
   layerName: string;
   onStatus: (s: Status) => void;
   onEdit: () => void;
+  onRedraw: () => void;
   compact?: boolean;
+  canEdit?: boolean;
 }) {
   const [photos, setPhotos] = useState<Photo[] | null>(null);
   const [files, setFiles] = useState<FileRow[] | null>(null);
@@ -92,11 +94,19 @@ export function MarkSheet({
           <h2 className="truncate text-[28px] font-extrabold tracking-[-0.6px]">{mark.name}</h2>
           <span className="truncate text-sm text-muted">{reference} · {layerName}</span>
         </div>
-        <StatusSwitch value={mark.status} onChange={onStatus} />
+        {canEdit ? (
+          <StatusSwitch value={mark.status} onChange={onStatus} />
+        ) : (
+          <span className={`shrink-0 rounded-full px-3 py-1.5 text-sm font-extrabold text-white ${mark.status === "done" ? "bg-green" : "bg-orange"}`}>
+            {mark.status === "done" ? "Done" : "In progress"}
+          </span>
+        )}
       </div>
-      {mark.shape_type === "text" && mark.label_text ? (
-        <p className="mt-2 text-base font-semibold">&ldquo;{mark.label_text}&rdquo;</p>
-      ) : null}
+      {shapesOf(mark)
+        .filter((sh) => sh.type === "text" && sh.text)
+        .map((sh, k) => (
+          <p key={k} className="mt-2 text-base font-semibold">&ldquo;{sh.text}&rdquo;</p>
+        ))}
 
       <div className="mt-3.5 flex items-center gap-3 rounded-card border border-line-soft bg-cream px-4 py-3.5">
         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#4B4FD6" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
@@ -161,14 +171,21 @@ export function MarkSheet({
         </>
       ) : null}
 
-      <div className={`mt-4 grid grid-cols-2 gap-2.5`}>
-        <button type="button" onClick={onEdit} className="flex h-btn items-center justify-center rounded-full border-2 border-line bg-cream text-base font-bold hover:border-indigo">
-          Edit details
-        </button>
-        <button type="button" onClick={onEdit} className="flex h-btn items-center justify-center gap-2 rounded-full bg-indigo text-base font-bold text-white hover:bg-indigo-dark">
-          <CameraIcon /> Add photo or file
-        </button>
-      </div>
+      {canEdit ? (
+        <>
+          <div className="mt-4 grid grid-cols-2 gap-2.5">
+            <button type="button" onClick={onEdit} className="flex h-btn items-center justify-center rounded-full border-2 border-line bg-cream text-base font-bold hover:border-indigo">
+              Edit details
+            </button>
+            <button type="button" onClick={onEdit} className="flex h-btn items-center justify-center gap-2 rounded-full bg-indigo text-base font-bold text-white hover:bg-indigo-dark">
+              <CameraIcon /> Add photo or file
+            </button>
+          </div>
+          <button type="button" onClick={onRedraw} className="mt-2.5 flex h-12 items-center justify-center rounded-full text-[15px] font-bold text-indigo hover:text-indigo-dark">
+            Change the shapes on the drawing
+          </button>
+        </>
+      ) : null}
 
       {viewer !== null && allPhotos.length ? (
         <PhotoViewer photos={allPhotos} index={Math.min(viewer, allPhotos.length - 1)} onIndex={setViewer} onClose={() => setViewer(null)} />
