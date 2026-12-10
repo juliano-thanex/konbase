@@ -234,7 +234,7 @@ export function DrawingView(props: Props) {
         return;
       }
     }
-    if (tool === "shape" || tool === "text") {
+    if (tool === "shape" || tool === "polyline" || tool === "text") {
       gesture.current = { kind: "tap", sx: p.x, sy: p.y, moved: false, v: viewRef.current };
       return;
     }
@@ -322,6 +322,16 @@ export function DrawingView(props: Props) {
         if (last?.type === "text" && !last.text?.trim()) onSession?.([...session.slice(0, -1), { ...last, pts: [pt] }]);
         else onSession?.([...session, { type: "text", pts: [pt], text: "" }]);
         return;
+      }
+      // Polyline: add a point, or finish when the last dot is tapped again.
+      if (tool === "polyline") {
+        if (last?.type === "polyline" && !last.closed) {
+          const end = last.pts[last.pts.length - 1];
+          const dist = Math.hypot(pt[0] - end[0], pt[1] - end[1]) * viewRef.current!.s;
+          if (dist < 22) return onSession?.([...session.slice(0, -1), { ...last, closed: true }]);
+          return onSession?.([...session.slice(0, -1), { ...last, pts: [...last.pts, pt] }]);
+        }
+        return onSession?.([...session, { type: "polyline", pts: [pt] }]);
       }
       // Shape: add a corner, or close when the first dot is tapped again.
       if (last?.type === "shape" && !last.closed) {
@@ -429,7 +439,10 @@ export function DrawingView(props: Props) {
             ? session.flatMap((it, k) =>
                 handlePoints(it).map((p, i) => {
                   const [[x, y]] = scr([p]);
-                  const first = it.type === "shape" && i === 0 && !it.closed && it.pts.length >= 3 && k === session.length - 1;
+                  const openEnd = k === session.length - 1 && !it.closed;
+                  const first =
+                    (it.type === "shape" && i === 0 && openEnd && it.pts.length >= 3) ||
+                    (it.type === "polyline" && i === it.pts.length - 1 && openEnd && it.pts.length >= 2);
                   return (
                     <circle key={`h-${k}-${i}`} data-handle={`${k}:${i}`} cx={x} cy={y} r={first ? 12 : 9} fill={first ? "#4B4FD6" : "#FFFFFF"} stroke="#1A1917" strokeWidth={3} className="pointer-events-auto cursor-move" />
                   );
@@ -599,7 +612,7 @@ function labelAnchor(type: ShapeType, pts: Pt[]): Pt {
     const r = Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]);
     return [pts[0][0] - r * 0.7, pts[0][1] - r * 0.7];
   }
-  if (type === "line" || type === "arrow" || type === "pen" || type === "text") return pts[0];
+  if (type === "line" || type === "polyline" || type === "arrow" || type === "pen" || type === "text") return pts[0];
   const b = bbox(pts);
   return [b.x1, b.y1];
 }
@@ -618,7 +631,7 @@ function MarkShape({ type, pts, status, id, selected, faded, draft, open }: { ty
   const stroke = selected ? "#4B4FD6" : st.stroke;
   const dash = draft ? "8 5" : st.dash;
 
-  if (type === "line" || type === "arrow" || type === "pen") {
+  if (type === "line" || type === "polyline" || type === "arrow" || type === "pen") {
     const d = pts.map(([x, y], i) => `${i ? "L" : "M"}${x} ${y}`).join(" ");
     const color = selected ? "#4B4FD6" : st.line;
     let head: string | null = null;

@@ -11,7 +11,7 @@
  * page's rotation and crop box. Converting through the viewport keeps marks fixed to the drawing.
  */
 
-export type ShapeType = "box" | "square" | "circle" | "shape" | "line" | "arrow" | "pen" | "text";
+export type ShapeType = "box" | "square" | "circle" | "shape" | "line" | "polyline" | "arrow" | "pen" | "text";
 export type Status = "in_progress" | "done";
 export type Pt = [number, number];
 /** One drawn shape. A mark can hold many (several boxes for one pour, a line plus a note). */
@@ -83,6 +83,7 @@ export function squareFrom(a: Pt, b: Pt): Pt {
 export function isUsable(type: ShapeType, pts: Pt[]) {
   if (type === "text") return pts.length === 1;
   if (type === "shape") return pts.length >= 3;
+  if (type === "polyline") return pts.length >= 2;
   if (pts.length < 2) return false;
   const b = bbox(pts);
   return Math.hypot(b.w, b.h) > 4;

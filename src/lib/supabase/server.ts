@@ -1,9 +1,12 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { io } from "next/cache";
 
 /** Supabase client for server components, server actions and route handlers. */
 export async function createClient() {
   const cookieStore = await cookies();
+  // Supabase reads the clock to check token expiry: make that happen at request time, not prerender.
+  await io();
 
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
