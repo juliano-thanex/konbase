@@ -26,7 +26,7 @@ async function AddDrawing({ params }: { params: Promise<{ projectId: string }> }
   if (!canEdit(await myRole(supabase, projectId))) {
     return (
       <>
-        <BackLink href={`/projects/${projectId}`} />
+        <BackLink href={`/projects/${projectId}/markups`} />
         <h1 className="mt-[22px] text-[28px] font-extrabold tracking-[-0.6px]">You can view this project</h1>
         <p className="mt-1.5 text-base text-muted">Ask an admin to change your access if you need to add drawings.</p>
       </>

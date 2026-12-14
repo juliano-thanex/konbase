@@ -6,7 +6,7 @@ import { AccountButton } from "@/components/account-button";
 import { Logo } from "@/components/ui";
 import type { Nav, NavCompany } from "@/lib/nav";
 
-type Active = "markups";
+type Active = "dashboard" | "markups";
 
 /**
  * The frame around the project screens: on desktop a side menu, on phones a top switcher and a bottom bar.
@@ -44,17 +44,21 @@ export function AppShell({
           <span className="text-xl font-extrabold">Konbase</span>
         </div>
         <Switcher nav={nav} companyName={company?.name ?? ""} projectName={project?.name ?? null} projectId={projectId} />
-        <nav className="mt-6 flex flex-col gap-1" aria-label="Main">
-          {projectId && active !== "markups" ? (
-            <Link href={`/projects/${projectId}`} className="flex h-12 items-center gap-3 rounded-full px-4 text-[15px] font-semibold text-muted no-underline hover:bg-paper hover:text-ink">
-              <MarkupsIcon /> Markups
-            </Link>
-          ) : (
-            <span aria-current="page" className="flex h-12 items-center gap-3 rounded-full bg-indigo-tint px-4 text-[15px] font-bold text-indigo-dark">
-              <MarkupsIcon /> Markups
-            </span>
-          )}
-        </nav>
+        {projectId ? (
+          <nav className="mt-6 flex flex-col gap-1" aria-label="Main">
+            {PAGES.map((pg) =>
+              pg.id === active ? (
+                <span key={pg.id} aria-current="page" className="flex h-12 items-center gap-3 rounded-full bg-indigo-tint px-4 text-[15px] font-bold text-indigo-dark">
+                  <pg.Icon /> {pg.label}
+                </span>
+              ) : (
+                <Link key={pg.id} href={pg.href(projectId)} className="flex h-12 items-center gap-3 rounded-full px-4 text-[15px] font-semibold text-muted no-underline hover:bg-paper hover:text-ink">
+                  <pg.Icon /> {pg.label}
+                </Link>
+              ),
+            )}
+          </nav>
+        ) : null}
         <div className="grow" />
         <div className="flex items-center gap-2.5 border-t border-line-soft px-1 pt-4">
           <AccountButton email={nav.email} up team={admin} />
@@ -71,6 +75,22 @@ export function AppShell({
           {phoneAction}
           <AccountButton email={nav.email} team={admin} />
         </div>
+        {/* Phone: Dashboard | Markups */}
+        {projectId ? (
+          <nav aria-label="Main" className="mx-5 mt-4 grid grid-cols-2 rounded-full bg-[#ECE7DC] p-1 lg:hidden">
+            {PAGES.map((pg) =>
+              pg.id === active ? (
+                <span key={pg.id} aria-current="page" className="flex h-12 items-center justify-center gap-2 rounded-full bg-white text-base font-extrabold text-ink shadow-[0_1px_4px_rgba(26,25,23,0.12)]">
+                  <pg.Icon size={20} /> {pg.label}
+                </span>
+              ) : (
+                <Link key={pg.id} href={pg.href(projectId)} className="flex h-12 items-center justify-center gap-2 rounded-full text-base font-bold text-muted no-underline hover:text-ink">
+                  <pg.Icon size={20} /> {pg.label}
+                </Link>
+              ),
+            )}
+          </nav>
+        ) : null}
         {children}
 
       </main>
@@ -191,6 +211,22 @@ function PlusSmall() {
     </svg>
   );
 }
+export function DashboardIcon({ size = 22 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="3" width="7" height="9" rx="1.5" />
+      <rect x="14" y="3" width="7" height="5" rx="1.5" />
+      <rect x="14" y="12" width="7" height="9" rx="1.5" />
+      <rect x="3" y="16" width="7" height="5" rx="1.5" />
+    </svg>
+  );
+}
+
+const PAGES: { id: Active; label: string; href: (projectId: string) => string; Icon: (p: { size?: number }) => ReactNode }[] = [
+  { id: "dashboard", label: "Dashboard", href: (id) => `/projects/${id}`, Icon: DashboardIcon },
+  { id: "markups", label: "Markups", href: (id) => `/projects/${id}/markups`, Icon: MarkupsIcon },
+];
+
 export function MarkupsIcon({ size = 22 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

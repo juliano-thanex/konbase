@@ -7,9 +7,9 @@ import { ButtonDots } from "@/components/loading-logo";
 import { ArrowRight, ErrorText, btnPrimary, inputClass } from "@/components/ui";
 
 const steps = [
-  <>Add a drawing and give it your own name, like <b>Block A Level 2</b>.</>,
+  <>Add a drawing and say where it is, like <b>Block A Level 2</b>.</>,
   <>Open a layer: Slabs, Columns, Stairs, Drainage, Services.</>,
-  <>Mark the work, add the date and photos, attach files like QA forms, and set it to Done when it is.</>,
+  <>Mark the work with its reference, like <b>Column 4</b>. Add photos and documents, and set it to Done when it is.</>,
 ];
 
 export function NewProjectForm({ companies, initialCompany }: { companies: { id: string; name: string }[]; initialCompany: string }) {
@@ -30,17 +30,18 @@ export function NewProjectForm({ companies, initialCompany }: { companies: { id:
     setBusy(true);
     const supabase = createClient();
     const { data: claims } = await supabase.auth.getClaims();
-    const { data, error } = await supabase
+    // Make the id here: reading the new row straight back fails, because read access
+    // to a project is worked out from the project row itself, which is not visible yet.
+    const id = crypto.randomUUID();
+    const { error } = await supabase
       .from("projects")
-      .insert({ name: name.trim(), location: location.trim() || null, company_id: company, created_by: claims?.claims?.sub })
-      .select("id")
-      .single();
-    if (error || !data) {
+      .insert({ id, name: name.trim(), location: location.trim() || null, company_id: company, created_by: claims?.claims?.sub });
+    if (error) {
       setBusy(false);
       setError("Could not create the project. Check your signal and try again.");
       return;
     }
-    router.push(`/projects/${data.id}/add-drawing`);
+    router.push(`/projects/${id}/add-drawing`);
   }
 
   return (

@@ -43,7 +43,7 @@ async function Markup({
   if (!markup) {
     return (
       <main className="mx-auto flex w-full max-w-[560px] flex-1 flex-col px-5 pt-[52px]">
-        <BackLink href={`/projects/${projectId}`} />
+        <BackLink href={`/projects/${projectId}/markups`} />
         <h1 className="mt-[22px] text-[30px] font-extrabold tracking-[-0.7px]">Drawing not found</h1>
         <p className="mt-1.5 text-base text-muted">It may have been removed, or you are not on this project.</p>
       </main>

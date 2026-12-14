@@ -307,7 +307,7 @@ export function Workspace({ projectId, projectName, markup, previewUrl, layers: 
       }
     : null;
 
-  const back = `/projects/${projectId}`;
+  const back = `/projects/${projectId}/markups`;
   const sub = `${layer.name} layer · ${done} of ${layerMarks.length} done`;
 
   // ---------- header ----------

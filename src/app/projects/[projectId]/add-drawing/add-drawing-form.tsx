@@ -187,7 +187,7 @@ export function AddDrawingForm({ projectId, recentReferences }: { projectId: str
   return (
     <form onSubmit={save} className="flex flex-1 flex-col" noValidate>
       <div className="flex items-center gap-3">
-        <CloseLink href={`/projects/${projectId}`} />
+        <CloseLink href={`/projects/${projectId}/markups`} />
         <h1 className="text-2xl font-extrabold tracking-[-0.5px] lg:text-[28px] lg:tracking-[-0.6px]">Add a drawing</h1>
       </div>
 
@@ -362,7 +362,7 @@ export function AddDrawingForm({ projectId, recentReferences }: { projectId: str
 
       <div className="grow" />
       <div className="sticky bottom-0 -mx-5 mt-6 bg-gradient-to-t from-paper from-70% to-transparent px-5 pt-4 pb-7 lg:static lg:mx-0 lg:flex lg:justify-end lg:gap-2.5 lg:bg-none lg:p-0 lg:pt-7">
-        <a href={`/projects/${projectId}`} className={`${btnSecondary} hidden lg:flex lg:h-[54px] lg:w-auto`}>
+        <a href={`/projects/${projectId}/markups`} className={`${btnSecondary} hidden lg:flex lg:h-[54px] lg:w-auto`}>
           Cancel
         </a>
         <button type="submit" disabled={!!saving || opening} className={`${btnPrimary} lg:h-[54px] lg:w-auto lg:px-7 lg:text-base`}>
