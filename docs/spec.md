@@ -41,3 +41,5 @@ Project > Markup (an uploaded drawing page with the user's own free-text referen
 - The current layer is always shown on the drawing as a floating pill; one tap lists the layers to switch. While drawing it shows the layer the mark is going on.
 - Dates are picked from a big calendar with Today and Yesterday buttons.
 - Team (people and access) lives under the profile button, not beside the markups.
+- Layers stay as the tab row at the top of the drawing (the floating pill was dropped).
+- Every photo is stamped along the bottom when saved: "Location · Layer · Reference" and the date and time it was taken (or added, if the phone gives no time).

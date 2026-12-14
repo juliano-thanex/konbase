@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { STANDARD_LAYERS } from "@/lib/layers";
@@ -524,15 +524,6 @@ export function Workspace({ projectId, projectName, markup, previewUrl, layers: 
       {header}
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <div className={hideDrawing ? "hidden" : "relative min-h-0 flex-1 border-y border-line-soft lg:border-y-0"}>
-          <LayerPill
-            layers={layers}
-            current={layer}
-            counts={counts}
-            locked={mode !== "view"}
-            canAdd={canEdit}
-            onPick={pickLayer}
-            onAdd={() => setAddingLayer(true)}
-          />
           <DrawingView
             pdfPath={markup.pdf_path}
             pageNumber={markup.page_number}
@@ -594,97 +585,6 @@ function BackIcon() {
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="m15 6-6 6 6 6" />
     </svg>
-  );
-}
-
-/**
- * The layer you are on, always on top of the drawing whatever the zoom. One tap lists the layers to switch.
- * While a mark is being drawn it only shows where the mark is going.
- */
-function LayerPill({
-  layers, current, counts, locked, canAdd, onPick, onAdd,
-}: {
-  layers: Layer[];
-  current: Layer;
-  counts: Map<string, number>;
-  locked: boolean;
-  canAdd: boolean;
-  onPick: (id: string) => void;
-  onAdd: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: PointerEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === "Escape" : !ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", close);
-    document.addEventListener("keydown", close);
-    return () => {
-      document.removeEventListener("pointerdown", close);
-      document.removeEventListener("keydown", close);
-    };
-  }, [open]);
-
-  const icon = (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
-      <path d="m12 3 9 5-9 5-9-5z" />
-      <path d="m3 13 9 5 9-5" />
-    </svg>
-  );
-
-  return (
-    <div ref={ref} className="absolute top-3 left-3 z-20 max-w-[calc(100%-24px)]">
-      <button
-        type="button"
-        disabled={locked}
-        aria-expanded={open}
-        aria-haspopup="menu"
-        onClick={() => setOpen((o) => !o)}
-        className="flex min-h-[52px] max-w-full items-center gap-2.5 rounded-full bg-indigo py-1.5 pr-4 pl-3.5 text-left text-white shadow-[0_6px_20px_rgba(75,79,214,0.35)] disabled:cursor-default"
-      >
-        {icon}
-        <span className="flex min-w-0 flex-col leading-tight">
-          <span className="text-[11px] font-bold tracking-[0.4px] uppercase opacity-80">{locked ? "Adding to layer" : "Layer"}</span>
-          <span className="truncate text-[17px] font-extrabold">{current.name}</span>
-        </span>
-        {!locked ? (
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="ml-1 shrink-0">
-            <path d="m6 9 6 6 6-6" />
-          </svg>
-        ) : null}
-      </button>
-      {open && !locked ? (
-        <div role="menu" className="mt-2 w-[280px] max-w-full rounded-[22px] border border-line-soft bg-cream p-2 shadow-[0_12px_32px_rgba(26,25,23,0.18)]">
-          {layers.map((l) => {
-            const on = l.id === current.id;
-            return (
-              <button
-                key={l.id}
-                type="button"
-                role="menuitemradio"
-                aria-checked={on}
-                onClick={() => { onPick(l.id); setOpen(false); }}
-                className={`flex h-[52px] w-full items-center gap-3 rounded-full px-3.5 text-left text-base ${on ? "bg-indigo-tint font-extrabold text-indigo-dark" : "font-semibold hover:bg-paper"}`}
-              >
-                <span className="min-w-0 grow truncate">{l.name}</span>
-                <span className="rounded-full bg-[#ECE7DC] px-2 py-0.5 text-xs font-extrabold text-ink">{counts.get(l.id) ?? 0}</span>
-              </button>
-            );
-          })}
-          {canAdd ? (
-            <button
-              type="button"
-              onClick={() => { setOpen(false); onAdd(); }}
-              className="mt-1 flex h-[52px] w-full items-center gap-2 rounded-full border-2 border-dashed border-[#BDB6A6] px-3.5 text-base font-bold hover:border-indigo"
-            >
-              + New layer
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
   );
 }
 

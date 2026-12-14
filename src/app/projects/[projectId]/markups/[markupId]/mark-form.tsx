@@ -8,7 +8,7 @@ import { ErrorText } from "@/components/ui";
 import { StatusSwitch } from "./status-switch";
 import { PhotoViewer } from "./photo-viewer";
 import { DateField } from "./date-field";
-import { DOC_NAMES, pendingDocs, pendingPhotos, queueUploads, type PendingDoc, type PendingPhoto } from "./uploads";
+import { DOC_NAMES, pendingDocs, pendingPhotos, queueUploads, stampText, type PendingDoc, type PendingPhoto } from "./uploads";
 
 export type NewMarkInput = { layerId: string; shapeType: ShapeType; geometry: () => Geometry; labelText: string | null };
 
@@ -126,7 +126,7 @@ export function MarkForm({ projectId, markupId, layerName, location, suggestedNa
             .single(),
         );
       } else return;
-      await queueUploads({ projectId, markupId, markId: mark.id }, photos, docs);
+      await queueUploads({ projectId, markupId, markId: mark.id }, photos, docs, stampText(location, layerName, mark.name));
       onSaved(mark);
     } catch (e) {
       setSaving(false);
@@ -191,7 +191,7 @@ export function MarkForm({ projectId, markupId, layerName, location, suggestedNa
   const photoStep = (
     <>
       <span className="text-lg font-extrabold">Photos of {clean(name)}</span>
-      <span className="mt-0.5 text-[14px] text-muted">Take them now, or skip and add them later.</span>
+      <span className="mt-0.5 text-[14px] text-muted">Take them now, or skip and add them later. Each photo is stamped with {stampText(location, layerName, clean(name))} and the date and time.</span>
       <div className="mt-3 grid grid-cols-2 gap-2.5">
         <button type="button" onClick={() => camera.current?.click()} className="flex h-btn items-center justify-center gap-2 rounded-full bg-ink text-base font-bold text-white">
           <CameraIcon /> Take photo

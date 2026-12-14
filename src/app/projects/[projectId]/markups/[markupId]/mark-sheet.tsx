@@ -10,7 +10,7 @@ import { ErrorText } from "@/components/ui";
 import { StatusSwitch } from "./status-switch";
 import { CameraIcon, DocRows, FileAddIcon, FileIcon, ImageIcon } from "./mark-form";
 import { PhotoViewer } from "./photo-viewer";
-import { pendingDocs, pendingPhotos, queueUploads, type PendingDoc } from "./uploads";
+import { pendingDocs, pendingPhotos, queueUploads, stampText, type PendingDoc } from "./uploads";
 
 type Photo = { id: string; url: string | null; waiting?: boolean };
 type FileRow = { id: string; name: string; storage_path: string; mime_type: string | null; created_at: string; waiting?: boolean };
@@ -95,7 +95,7 @@ export function MarkSheet({
     if (!picked.length) return;
     setError(null);
     try {
-      await queueUploads(where, picked, []);
+      await queueUploads(where, picked, [], stampText(location, layerName, mark.name));
     } catch {
       setError("Could not add the photo. Try again.");
     } finally {

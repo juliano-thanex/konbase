@@ -1,18 +1,21 @@
 "use client";
 
-import { prepareImage, type PreparedImage } from "@/lib/images";
+import { prepareImage } from "@/lib/images";
 import { enqueue, type QueueItem } from "@/lib/upload-queue";
 import { extOf } from "@/lib/storage";
 
 /** Suggested document names (CLAUDE.md). */
 export const DOC_NAMES = ["QA form", "Cube results", "Delivery ticket"];
 
-export type PendingPhoto = { key: string; url: string; prep: Promise<PreparedImage> };
+export type PendingPhoto = { key: string; url: string; file: File };
 export type PendingDoc = { key: string; file: File; name: string };
 
-/** Start shrinking photos as soon as they are picked, with a preview straight away. */
+/** Picked photos with a preview straight away. They are shrunk and stamped when saved, with the final reference. */
 export const pendingPhotos = (list: FileList | null): PendingPhoto[] =>
-  [...(list ?? [])].map((f) => ({ key: crypto.randomUUID(), url: URL.createObjectURL(f), prep: prepareImage(f) }));
+  [...(list ?? [])].map((file) => ({ key: crypto.randomUUID(), url: URL.createObjectURL(file), file }));
+
+/** The words stamped on each photo: Block A Level 2 · Columns · Column 4. */
+export const stampText = (location: string, layer: string, reference: string) => [location, layer, reference].filter(Boolean).join(" · ");
 
 export const pendingDocs = (list: FileList | null): PendingDoc[] => [...(list ?? [])].map((file) => ({ key: crypto.randomUUID(), file, name: "" }));
 
@@ -21,11 +24,12 @@ export async function queueUploads(
   where: { projectId: string; markupId: string; markId: string },
   photos: PendingPhoto[],
   docs: PendingDoc[],
+  stamp?: string,
 ) {
   const { projectId, markupId, markId } = where;
   const items: QueueItem[] = [];
   for (const p of photos) {
-    const img = await p.prep;
+    const img = await prepareImage(p.file, 2000, stamp);
     const id = crypto.randomUUID();
     const path = `${projectId}/${markupId}/${markId}/${id}.${img.type === "image/jpeg" ? "jpg" : extOf("", img.type)}`;
     items.push({
