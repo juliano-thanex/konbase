@@ -158,18 +158,18 @@ export function MarkSheet({
 
       {/* Status */}
       <Section title="Status">
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+        <div className="mt-2">
           {canEdit ? (
             <StatusSwitch value={mark.status} onChange={onStatus} />
           ) : (
-            <span className={`rounded-full px-3 py-1.5 text-sm font-extrabold text-white ${mark.status === "done" ? "bg-green" : "bg-orange"}`}>
+            <span className={`inline-block rounded-full px-3 py-1.5 text-sm font-extrabold text-white ${mark.status === "done" ? "bg-green" : "bg-orange"}`}>
               {mark.status === "done" ? "Done" : "In progress"}
             </span>
           )}
-          <span className="flex flex-col text-right">
-            <span className="text-[13px] font-semibold text-muted">{datedLabel(layerName)}</span>
-            <span className="text-base font-extrabold">{mark.pour_date ? longDate(mark.pour_date) : "No date"}</span>
-          </span>
+        </div>
+        <div className="mt-3 flex items-baseline justify-between gap-3 border-t border-[#EEE9DF] pt-3">
+          <span className="text-[14px] font-semibold text-muted">{datedLabel(layerName)}</span>
+          <span className="text-base font-extrabold">{mark.pour_date ? longDate(mark.pour_date) : "No date"}</span>
         </div>
       </Section>
 
