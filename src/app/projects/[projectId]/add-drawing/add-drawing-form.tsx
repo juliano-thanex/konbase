@@ -133,7 +133,7 @@ export function AddDrawingForm({ projectId, recentReferences }: { projectId: str
     e.preventDefault();
     setError(null);
     if (!loaded) return setError("Pick the drawing PDF first.");
-    if (!reference.trim()) return setError("Give the drawing your own reference, like Block A Level 2.");
+    if (!reference.trim()) return setError("Say where this drawing is, like Block A Level 2 or Drainage sheet 1.");
     if (layers.length === 0) return setError("Pick at least one layer to mark.");
 
     const supabase = createClient();
@@ -288,11 +288,12 @@ export function AddDrawingForm({ projectId, recentReferences }: { projectId: str
         </div>
       )}
 
-      <label htmlFor="dref" className="mt-[22px] text-lg font-extrabold lg:text-[17px]">Your reference</label>
+      <label htmlFor="dref" className="mt-[22px] text-lg font-extrabold lg:text-[17px]">Location</label>
+      <span className="mt-1 text-sm text-muted">Where this drawing is. Marks with the same reference are told apart by it.</span>
       <input
         id="dref"
         autoComplete="off"
-        placeholder="e.g. Block A Level 2"
+        placeholder="e.g. Block A Level 2, or Drainage sheet 1"
         className={`${inputClass} mt-2 h-[60px] text-lg font-bold lg:h-14 lg:text-[17px]`}
         value={reference}
         onChange={(e) => setReference(e.target.value)}

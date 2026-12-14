@@ -35,7 +35,7 @@ export function MarkupsHome({ nav, companyId, projectId, cards, feed, canEdit }:
         <circle cx="11" cy="11" r="7" />
         <path d="m20 20-4-4" />
       </svg>
-      <input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search markups" placeholder="Search your references" className="min-w-0 grow bg-transparent text-base outline-none" />
+      <input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search markups" placeholder="Search by location" className="min-w-0 grow bg-transparent text-base outline-none" />
     </label>
   );
 
@@ -180,7 +180,7 @@ export function MarkupsHome({ nav, companyId, projectId, cards, feed, canEdit }:
           {!empty ? (
             <section className="mt-[22px] pb-28 lg:mt-9 lg:pb-12">
               <h2 className="text-[19px] font-extrabold lg:text-[22px]">All markups</h2>
-              {noMatch ? <p className="mt-2 text-[15px] text-muted">No references match &ldquo;{q.trim()}&rdquo;.</p> : null}
+              {noMatch ? <p className="mt-2 text-[15px] text-muted">No locations match &ldquo;{q.trim()}&rdquo;.</p> : null}
               <div className="mt-2.5 flex flex-col gap-2.5 lg:mt-3 lg:grid lg:grid-cols-[repeat(auto-fill,minmax(280px,1fr))] lg:gap-4">
                 {shownCards.map((c) => (
                   <Link key={c.id} href={`/projects/${projectId}/markups/${c.id}`} className="flex items-center gap-3.5 rounded-[20px] border border-line-soft bg-cream px-3 py-2.5 text-ink no-underline hover:border-indigo hover:text-ink lg:flex-col lg:items-stretch lg:gap-3 lg:rounded-[22px] lg:p-3.5">

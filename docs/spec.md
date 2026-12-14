@@ -31,3 +31,13 @@ Project > Markup (an uploaded drawing page with the user's own free-text referen
 ## Later (not now)
 - Exports and progress reports.
 - Number suggestion for columns, which are named from the drawing (C1, C2a).
+
+## Agreed changes (14 Dec 2026)
+
+- A drawing's free-text reference is called its **Location** (Block A Level 2, Drainage sheet 1). Stored in `markups.reference`.
+- A mark's name is its **Reference** (Column 4, Pour 7, FC-12). Unique within one layer of one drawing; the location makes it unique across the project.
+- Adding a mark: draw, then three short steps: 1 Reference (with status, date, optional note), 2 Photos, 3 Documents. Only the reference is needed; photos and documents can be skipped.
+- Opening a mark shows the **Mark card** with sections: Reference, Status, Photos, Documents. Photos and documents can be added straight from the card.
+- The current layer is always shown on the drawing as a floating pill; one tap lists the layers to switch. While drawing it shows the layer the mark is going on.
+- Dates are picked from a big calendar with Today and Yesterday buttons.
+- Team (people and access) lives under the profile button, not beside the markups.
