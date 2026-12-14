@@ -2,29 +2,29 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AccountButton } from "@/components/account-button";
 import { Logo } from "@/components/ui";
-import type { Nav, NavCompany } from "@/lib/nav";
+import type { Nav } from "@/lib/nav";
 
 type Active = "dashboard" | "markups";
 
 /**
- * The frame around the project screens: on desktop a side menu, on phones a top switcher and a bottom bar.
- * The switcher shows company then project, and opens a panel to swap either or start a new one.
+ * The frame around the project screens.
+ * Top bar: Konbase, then the Company switcher, then the Project switcher, and the profile on the right.
+ * Under it: Dashboard and Markups (a side menu on desktop, a two-way switch on phones).
  */
 export function AppShell({
   nav,
   companyId,
   projectId,
   active,
-  phoneAction,
   children,
 }: {
   nav: Nav;
   companyId: string;
   projectId: string | null;
   active: Active;
-  phoneAction?: ReactNode;
   children: ReactNode;
 }) {
   const company = nav.companies.find((c) => c.id === companyId) ?? null;
@@ -35,73 +35,91 @@ export function AppShell({
     if (projectId) document.cookie = `kb_project=${projectId}; path=/; max-age=31536000; samesite=lax`;
   }, [projectId]);
 
-  return (
-    <div className="flex min-h-dvh flex-1 lg:flex-row">
-      {/* Desktop side menu */}
-      <aside className="sticky top-0 hidden h-dvh w-[264px] shrink-0 flex-col border-r border-line-soft bg-cream px-4 py-6 lg:flex">
-        <div className="mb-6 flex items-center gap-2.5 px-2">
-          <Logo size={34} />
-          <span className="text-xl font-extrabold">Konbase</span>
-        </div>
-        <Switcher nav={nav} companyName={company?.name ?? ""} projectName={project?.name ?? null} projectId={projectId} />
-        {projectId ? (
-          <nav className="mt-6 flex flex-col gap-1" aria-label="Main">
-            {PAGES.map((pg) =>
-              pg.id === active ? (
-                <span key={pg.id} aria-current="page" className="flex h-12 items-center gap-3 rounded-full bg-indigo-tint px-4 text-[15px] font-bold text-indigo-dark">
-                  <pg.Icon /> {pg.label}
-                </span>
-              ) : (
-                <Link key={pg.id} href={pg.href(projectId)} className="flex h-12 items-center gap-3 rounded-full px-4 text-[15px] font-semibold text-muted no-underline hover:bg-paper hover:text-ink">
-                  <pg.Icon /> {pg.label}
-                </Link>
-              ),
-            )}
-          </nav>
-        ) : null}
-        <div className="grow" />
-        <div className="flex items-center gap-2.5 border-t border-line-soft px-1 pt-4">
-          <AccountButton email={nav.email} up team={admin} />
-          <span className="truncate text-sm text-muted">{nav.email}</span>
-        </div>
-      </aside>
+  const companyMenu = <CompanyMenu nav={nav} companyId={companyId} />;
+  const projectMenu = <ProjectMenu nav={nav} companyId={companyId} projectId={projectId} projectName={project?.name ?? null} />;
 
-      <main className="flex min-w-0 grow flex-col pb-10 lg:pb-0">
-        {/* Phone top bar */}
-        <div className="flex items-center gap-3 px-5 pt-[52px] lg:hidden">
-          <div className="min-w-0 grow">
-            <Switcher nav={nav} companyName={company?.name ?? ""} projectName={project?.name ?? null} projectId={projectId} compact />
-          </div>
-          {phoneAction}
+  return (
+    <div className="flex min-h-dvh flex-1 flex-col">
+      <header className="sticky top-0 z-30 border-b border-line-soft bg-cream pt-[max(env(safe-area-inset-top),10px)] lg:pt-0">
+        {/* Desktop: one row */}
+        <div className="hidden h-[72px] items-center gap-3 px-6 lg:flex">
+          <Link href="/projects" className="mr-3 flex shrink-0 items-center gap-2.5 text-ink no-underline hover:text-ink">
+            <Logo size={34} />
+            <span className="text-xl font-extrabold">Konbase</span>
+          </Link>
+          <div className="w-[240px]">{companyMenu}</div>
+          <Slash />
+          <div className="w-[280px]">{projectMenu}</div>
+          <div className="grow" />
+          <span className="truncate text-sm text-muted">{nav.email}</span>
           <AccountButton email={nav.email} team={admin} />
         </div>
-        {/* Phone: Dashboard | Markups */}
-        {projectId ? (
-          <nav aria-label="Main" className="mx-5 mt-4 grid grid-cols-2 rounded-full bg-[#ECE7DC] p-1 lg:hidden">
-            {PAGES.map((pg) =>
-              pg.id === active ? (
-                <span key={pg.id} aria-current="page" className="flex h-12 items-center justify-center gap-2 rounded-full bg-white text-base font-extrabold text-ink shadow-[0_1px_4px_rgba(26,25,23,0.12)]">
-                  <pg.Icon size={20} /> {pg.label}
-                </span>
-              ) : (
-                <Link key={pg.id} href={pg.href(projectId)} className="flex h-12 items-center justify-center gap-2 rounded-full text-base font-bold text-muted no-underline hover:text-ink">
-                  <pg.Icon size={20} /> {pg.label}
-                </Link>
-              ),
-            )}
-          </nav>
-        ) : null}
-        {children}
+        {/* Phone: logo and profile, then the two switchers side by side */}
+        <div className="flex flex-col gap-2.5 px-4 pb-3 lg:hidden">
+          <div className="flex items-center justify-between">
+            <Link href="/projects" className="flex items-center gap-2 text-ink no-underline hover:text-ink">
+              <Logo size={30} />
+              <span className="text-lg font-extrabold">Konbase</span>
+            </Link>
+            <AccountButton email={nav.email} team={admin} />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            {companyMenu}
+            {projectMenu}
+          </div>
+        </div>
+      </header>
 
-      </main>
+      <div className="flex flex-1 lg:flex-row">
+        {projectId ? (
+          <aside className="sticky top-[72px] hidden h-[calc(100dvh-72px)] w-[232px] shrink-0 border-r border-line-soft bg-cream px-3 py-6 lg:block">
+            <nav className="flex flex-col gap-1" aria-label="Main">
+              {PAGES.map((pg) =>
+                pg.id === active ? (
+                  <span key={pg.id} aria-current="page" className="flex h-12 items-center gap-3 rounded-full bg-indigo-tint px-4 text-[15px] font-bold text-indigo-dark">
+                    <pg.Icon /> {pg.label}
+                  </span>
+                ) : (
+                  <Link key={pg.id} href={pg.href(projectId)} className="flex h-12 items-center gap-3 rounded-full px-4 text-[15px] font-semibold text-muted no-underline hover:bg-paper hover:text-ink">
+                    <pg.Icon /> {pg.label}
+                  </Link>
+                ),
+              )}
+            </nav>
+          </aside>
+        ) : null}
+
+        <main className="flex min-w-0 grow flex-col pb-10 lg:pb-0">
+          {projectId ? (
+            <nav aria-label="Main" className="mx-5 mt-4 grid grid-cols-2 rounded-full bg-[#ECE7DC] p-1 lg:hidden">
+              {PAGES.map((pg) =>
+                pg.id === active ? (
+                  <span key={pg.id} aria-current="page" className="flex h-12 items-center justify-center gap-2 rounded-full bg-white text-base font-extrabold text-ink shadow-[0_1px_4px_rgba(26,25,23,0.12)]">
+                    <pg.Icon size={20} /> {pg.label}
+                  </span>
+                ) : (
+                  <Link key={pg.id} href={pg.href(projectId)} className="flex h-12 items-center justify-center gap-2 rounded-full text-base font-bold text-muted no-underline hover:text-ink">
+                    <pg.Icon size={20} /> {pg.label}
+                  </Link>
+                ),
+              )}
+            </nav>
+          ) : null}
+          {children}
+        </main>
+      </div>
     </div>
   );
 }
 
-function Switcher({ nav, companyName, projectName, projectId, compact = false }: { nav: Nav; companyName: string; projectName: string | null; projectId: string | null; compact?: boolean }) {
+function Slash() {
+  return <span className="shrink-0 text-2xl font-light text-[#C9C2B2]" aria-hidden="true">/</span>;
+}
+
+/** A labelled button that opens a list: a sheet from the bottom on phones, a drop-down on desktop. */
+function Dropdown({ label, value, title, children }: { label: string; value: string; title: string; children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent | KeyboardEvent) => {
@@ -116,40 +134,32 @@ function Switcher({ nav, companyName, projectName, projectId, compact = false }:
   }, [open]);
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative min-w-0">
       <button
         type="button"
         aria-expanded={open}
         aria-haspopup="dialog"
+        aria-label={`${label}: ${value}. Change`}
         onClick={() => setOpen((o) => !o)}
-        className={`flex w-full items-center gap-2.5 rounded-[18px] border-2 bg-white text-left hover:border-indigo ${open ? "border-indigo" : "border-line"} ${compact ? "min-h-[52px] px-3.5 py-1.5" : "min-h-[60px] px-4 py-2"}`}
+        className={`flex min-h-[52px] w-full items-center gap-2 rounded-[16px] border-2 bg-white px-3.5 py-1 text-left hover:border-indigo ${open ? "border-indigo" : "border-line"}`}
       >
-        <span className="flex min-w-0 grow flex-col">
-          <span className="truncate text-xs font-bold tracking-[0.2px] text-muted uppercase">{companyName}</span>
-          <span className={`truncate font-extrabold ${compact ? "text-base" : "text-[17px]"}`}>{projectName ?? "Company"}</span>
+        <span className="flex min-w-0 grow flex-col leading-tight">
+          <span className="text-[11px] font-bold tracking-[0.4px] text-muted uppercase">{label}</span>
+          <span className="truncate text-base font-extrabold">{value}</span>
         </span>
-        <UpDownIcon />
+        <ChevronDown />
       </button>
-
       {open ? (
         <>
           <div className="fixed inset-0 z-30 bg-ink/30 lg:hidden" aria-hidden="true" />
           <div
             role="dialog"
-            aria-label="Switch project"
-            className="fixed inset-x-0 bottom-0 z-40 max-h-[80dvh] overflow-y-auto rounded-t-[28px] border border-line-soft bg-cream px-4 pt-3 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_-12px_32px_rgba(26,25,23,0.14)] lg:absolute lg:inset-x-auto lg:top-[calc(100%+8px)] lg:bottom-auto lg:left-0 lg:w-[320px] lg:rounded-[22px] lg:pb-3 lg:shadow-[0_12px_32px_rgba(26,25,23,0.14)]"
+            aria-label={title}
+            className="fixed inset-x-0 bottom-0 z-40 max-h-[80dvh] overflow-y-auto rounded-t-[28px] border border-line-soft bg-cream px-4 pt-3 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_-12px_32px_rgba(26,25,23,0.14)] lg:absolute lg:inset-x-auto lg:top-[calc(100%+8px)] lg:bottom-auto lg:left-0 lg:w-[320px] lg:rounded-[22px] lg:px-3 lg:pb-3 lg:shadow-[0_12px_32px_rgba(26,25,23,0.14)]"
           >
-            <span className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-line lg:hidden" aria-hidden="true" />
-            {nav.companies.map((c) => (
-              <CompanyGroup key={c.id} company={c} projectId={projectId} onPick={() => setOpen(false)} />
-            ))}
-            <Link
-              href="/companies/new"
-              onClick={() => setOpen(false)}
-              className="mt-1 flex h-12 items-center gap-2.5 rounded-full px-3 text-[15px] font-bold text-muted no-underline hover:bg-paper hover:text-ink"
-            >
-              <PlusSmall /> New company
-            </Link>
+            <span className="mx-auto mb-2 block h-1.5 w-10 rounded-full bg-line lg:hidden" aria-hidden="true" />
+            <p className="px-3 pt-1 pb-2 text-lg font-extrabold lg:text-[15px]">{title}</p>
+            {children(() => setOpen(false))}
           </div>
         </>
       ) : null}
@@ -157,43 +167,85 @@ function Switcher({ nav, companyName, projectName, projectId, compact = false }:
   );
 }
 
-function CompanyGroup({ company, projectId, onPick }: { company: NavCompany; projectId: string | null; onPick: () => void }) {
+const rowCls = (on: boolean) =>
+  `flex min-h-12 items-center justify-between gap-2 rounded-full px-3 text-base no-underline ${on ? "bg-indigo-tint font-bold text-indigo-dark hover:text-indigo-dark" : "font-semibold text-ink hover:bg-paper hover:text-ink"}`;
+const addCls = "mt-1 flex h-12 items-center gap-2.5 rounded-full px-3 text-[15px] font-bold text-indigo no-underline hover:bg-paper hover:text-indigo-dark";
+
+function CompanyMenu({ nav, companyId }: { nav: Nav; companyId: string }) {
+  const router = useRouter();
+  const current = nav.companies.find((c) => c.id === companyId);
   return (
-    <div className="mb-2 border-b border-line-soft pb-2">
-      <div className="flex items-center justify-between gap-2 px-3 pt-1 pb-1.5">
-        <span className="truncate text-xs font-bold tracking-[0.2px] text-muted uppercase">{company.name}</span>
-        {company.role === "admin" ? (
-          <Link href={`/team?company=${company.id}`} onClick={onPick} className="shrink-0 text-[13px] font-bold text-indigo no-underline hover:text-indigo-dark">
-            Team
-          </Link>
-        ) : null}
-      </div>
-      {company.projects.map((p) => (
-        <Link
-          key={p.id}
-          href={`/projects/${p.id}`}
-          onClick={onPick}
-          aria-current={p.id === projectId ? "page" : undefined}
-          className={`flex h-12 items-center justify-between gap-2 rounded-full px-3 text-base no-underline ${p.id === projectId ? "bg-indigo-tint font-bold text-indigo-dark hover:text-indigo-dark" : "font-semibold text-ink hover:bg-paper hover:text-ink"}`}
-        >
-          <span className="truncate">{p.name}</span>
-          {p.id === projectId ? <TickIcon /> : null}
-        </Link>
-      ))}
-      {!company.projects.length ? <p className="px-3 py-2 text-sm text-muted">No projects yet.</p> : null}
-      {company.role === "admin" ? (
-        <Link href={`/projects/new?company=${company.id}`} onClick={onPick} className="flex h-12 items-center gap-2.5 rounded-full px-3 text-[15px] font-bold text-indigo no-underline hover:bg-paper hover:text-indigo-dark">
-          <PlusSmall /> New project
-        </Link>
-      ) : null}
-    </div>
+    <Dropdown label="Company" value={current?.name ?? "Pick one"} title="Your companies">
+      {(close) => (
+        <>
+          {nav.companies.map((c) => {
+            const on = c.id === companyId;
+            const go = () => {
+              close();
+              if (on) return;
+              router.push(c.projects[0] ? `/projects/${c.projects[0].id}` : `/projects/new?company=${c.id}`);
+            };
+            return (
+              <div key={c.id} className="flex items-center gap-1">
+                <button type="button" onClick={go} aria-current={on ? "true" : undefined} className={`${rowCls(on)} min-w-0 grow text-left`}>
+                  <span className="flex min-w-0 flex-col py-1.5 leading-tight">
+                    <span className="truncate">{c.name}</span>
+                    <span className="text-xs font-semibold text-muted">
+                      {c.owner ? "You own it" : c.role === "admin" ? "Admin" : "Member"} · {c.projects.length === 1 ? "1 project" : `${c.projects.length} projects`}
+                    </span>
+                  </span>
+                  {on ? <TickIcon /> : null}
+                </button>
+                {c.role === "admin" ? (
+                  <Link href={`/team?company=${c.id}`} onClick={close} className="flex h-11 shrink-0 items-center rounded-full px-3 text-sm font-bold text-indigo no-underline hover:bg-paper hover:text-indigo-dark">
+                    Team
+                  </Link>
+                ) : null}
+              </div>
+            );
+          })}
+          <div className="mt-1 border-t border-line-soft pt-1">
+            <Link href="/companies/new" onClick={close} className={addCls}>
+              <PlusSmall /> New company
+            </Link>
+          </div>
+        </>
+      )}
+    </Dropdown>
   );
 }
 
-function UpDownIcon() {
+function ProjectMenu({ nav, companyId, projectId, projectName }: { nav: Nav; companyId: string; projectId: string | null; projectName: string | null }) {
+  const company = nav.companies.find((c) => c.id === companyId);
+  if (!company) return null;
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5E5A52" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
-      <path d="m7 9 5-5 5 5M7 15l5 5 5-5" />
+    <Dropdown label="Project" value={projectName ?? "Pick one"} title={`Projects in ${company.name}`}>
+      {(close) => (
+        <>
+          {company.projects.map((p) => (
+            <Link key={p.id} href={`/projects/${p.id}`} onClick={close} aria-current={p.id === projectId ? "page" : undefined} className={rowCls(p.id === projectId)}>
+              <span className="truncate">{p.name}</span>
+              {p.id === projectId ? <TickIcon /> : null}
+            </Link>
+          ))}
+          {!company.projects.length ? <p className="px-3 py-2 text-sm text-muted">No projects yet.</p> : null}
+          {company.role === "admin" ? (
+            <div className="mt-1 border-t border-line-soft pt-1">
+              <Link href={`/projects/new?company=${company.id}`} onClick={close} className={addCls}>
+                <PlusSmall /> New project
+              </Link>
+            </div>
+          ) : null}
+        </>
+      )}
+    </Dropdown>
+  );
+}
+
+function ChevronDown() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5E5A52" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
+      <path d="m6 9 6 6 6-6" />
     </svg>
   );
 }
