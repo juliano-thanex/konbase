@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { STANDARD_LAYERS } from "@/lib/layers";
+import { rememberProject } from "@/lib/last-project";
 import { isUsable, shapesOf, suggestName, toPage, toPdf, type Layer, type Mark, type PageViewport, type ShapeType, type Status } from "@/lib/marks";
 import { Logo } from "@/components/ui";
 import { DrawingView, type Item, type Session, type ShownMark } from "./drawing-view";
@@ -97,6 +98,9 @@ export function Workspace({ projectId, projectName, markup, previewUrl, layers: 
         : [],
     [vp, layerMarks],
   );
+
+  // Opening a drawing (even from a shared link) makes this the project Konbase opens next time.
+  useEffect(() => rememberProject(projectId), [projectId]);
 
   // Keep the address in step so a refresh or a shared link opens the same layer and mark.
   useEffect(() => {

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AccountButton } from "@/components/account-button";
 import { Logo } from "@/components/ui";
 import type { Nav } from "@/lib/nav";
+import { rememberProject } from "@/lib/last-project";
 
 type Active = "dashboard" | "markups";
 
@@ -30,9 +31,9 @@ export function AppShell({
   const company = nav.companies.find((c) => c.id === companyId) ?? null;
   const project = company?.projects.find((p) => p.id === projectId) ?? null;
   const admin = company?.role === "admin";
-  // Remember the last project so konbase.com opens straight into it next time.
+  // Remember the last project (and so its company) so konbase.com opens straight into it next time, on any device.
   useEffect(() => {
-    if (projectId) document.cookie = `kb_project=${projectId}; path=/; max-age=31536000; samesite=lax`;
+    if (projectId) rememberProject(projectId);
   }, [projectId]);
 
   const companyMenu = <CompanyMenu nav={nav} companyId={companyId} />;

@@ -93,3 +93,7 @@ For a new mark in a layer: take existing names in that layer matching "<word> <n
 - A company always keeps one admin. Leaving a company removes its projects too. Being put on a project adds the person to its company as a member.
 - `private.project_role()` is the one place access is decided; `public.my_project_role()` exposes it to the app.
 - Only project admins (and so company admins) can delete drawings, layers, marks, photos and files.
+
+## user_prefs
+
+One row per person: `last_project_id` (the project they last opened, nulled if it is deleted). Konbase opens there on any device; the `kb_project` cookie is checked first on the same device. Each person can only read and write their own row.

@@ -25,10 +25,14 @@ async function Landing() {
   const supabase = await createClient();
   // Anyone invited by email joins the company and projects the first time they land here.
   await supabase.rpc("accept_invites");
-  const [nav, jar] = await Promise.all([loadNav(supabase), cookies()]);
+  const [nav, jar, { data: prefs }] = await Promise.all([
+    loadNav(supabase),
+    cookies(),
+    supabase.from("user_prefs").select("last_project_id").maybeSingle(),
+  ]);
   const all = nav.companies.flatMap((c) => c.projects);
-  const last = jar.get("kb_project")?.value;
-  const open = all.find((p) => p.id === last) ?? all[0];
+  // This device's last project first, then the last one used on any device, then the first.
+  const open = [jar.get("kb_project")?.value, prefs?.last_project_id].map((id) => all.find((p) => p.id === id)).find(Boolean) ?? all[0];
   if (open) redirect(`/projects/${open.id}`);
 
   const adminOf = nav.companies.find((c) => c.role === "admin");
