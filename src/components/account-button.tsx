@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { RoundButton } from "@/components/ui";
 
 /** Round account button (design/phone/02-projects.html) with a small menu: who you are, sign out. */
-export function AccountButton({ email, up = false }: { email: string; up?: boolean }) {
+export function AccountButton({ email, up = false, team = false }: { email: string; up?: boolean; team?: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -33,7 +34,24 @@ export function AccountButton({ email, up = false }: { email: string; up?: boole
         <div className={`absolute z-20 w-[260px] ${up ? "bottom-[52px] left-0" : "top-[52px] right-0"} rounded-card border border-line-soft bg-cream p-4 shadow-[0_12px_32px_rgba(26,25,23,0.14)]`}>
           <p className="text-[13px] text-muted">Signed in as</p>
           <p className="mt-0.5 truncate text-[15px] font-semibold">{email}</p>
-          <form action="/auth/sign-out" method="post" className="mt-4">
+          {team ? (
+            <Link
+              href="/team"
+              onClick={() => setOpen(false)}
+              className="mt-4 flex min-h-14 items-center gap-3 rounded-[18px] border-2 border-line bg-white px-3.5 py-2 text-ink no-underline hover:border-indigo hover:text-ink"
+            >
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-indigo">
+                <circle cx="9" cy="8" r="3.5" />
+                <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
+                <path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5" />
+              </svg>
+              <span className="flex flex-col">
+                <span className="text-base font-bold">Team</span>
+                <span className="text-[13px] text-muted">Invite people, choose their projects</span>
+              </span>
+            </Link>
+          ) : null}
+          <form action="/auth/sign-out" method="post" className="mt-3">
             <button type="submit" className="flex h-tap w-full items-center justify-center rounded-full border-2 border-line text-[15px] font-semibold hover:border-indigo">
               Sign out
             </button>

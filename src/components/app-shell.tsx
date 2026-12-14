@@ -6,7 +6,7 @@ import { AccountButton } from "@/components/account-button";
 import { Logo } from "@/components/ui";
 import type { Nav, NavCompany } from "@/lib/nav";
 
-type Active = "markups" | "people" | "company";
+type Active = "markups";
 
 /**
  * The frame around the project screens: on desktop a side menu, on phones a top switcher and a bottom bar.
@@ -30,20 +30,10 @@ export function AppShell({
   const company = nav.companies.find((c) => c.id === companyId) ?? null;
   const project = company?.projects.find((p) => p.id === projectId) ?? null;
   const admin = company?.role === "admin";
-  // Markups and People open the current project, or the company's first one on the company screen.
-  const target = projectId ?? company?.projects[0]?.id ?? null;
-
   // Remember the last project so konbase.com opens straight into it next time.
   useEffect(() => {
     if (projectId) document.cookie = `kb_project=${projectId}; path=/; max-age=31536000; samesite=lax`;
   }, [projectId]);
-
-  const items: { key: Active; label: string; href: string | null; icon: (s: number) => ReactNode }[] = [
-    { key: "markups", label: "Markups", href: target ? `/projects/${target}` : null, icon: (s) => <MarkupsIcon size={s} /> },
-    { key: "people", label: "People", href: target ? `/projects/${target}/members` : null, icon: (s) => <PeopleIcon size={s} /> },
-  ];
-  if (admin) items.push({ key: "company", label: "Company", href: `/companies/${companyId}`, icon: (s) => <CompanyIcon size={s} /> });
-  const shown = items.filter((i) => i.href);
 
   return (
     <div className="flex min-h-dvh flex-1 lg:flex-row">
@@ -55,53 +45,34 @@ export function AppShell({
         </div>
         <Switcher nav={nav} companyName={company?.name ?? ""} projectName={project?.name ?? null} projectId={projectId} />
         <nav className="mt-6 flex flex-col gap-1" aria-label="Main">
-          {shown.map((i) =>
-            i.key === active ? (
-              <span key={i.key} aria-current="page" className="flex h-12 items-center gap-3 rounded-full bg-indigo-tint px-4 text-[15px] font-bold text-indigo-dark">
-                {i.icon(22)} {i.label}
-              </span>
-            ) : (
-              <Link key={i.key} href={i.href!} className="flex h-12 items-center gap-3 rounded-full px-4 text-[15px] font-semibold text-muted no-underline hover:bg-paper hover:text-ink">
-                {i.icon(22)} {i.label}
-              </Link>
-            ),
+          {projectId && active !== "markups" ? (
+            <Link href={`/projects/${projectId}`} className="flex h-12 items-center gap-3 rounded-full px-4 text-[15px] font-semibold text-muted no-underline hover:bg-paper hover:text-ink">
+              <MarkupsIcon /> Markups
+            </Link>
+          ) : (
+            <span aria-current="page" className="flex h-12 items-center gap-3 rounded-full bg-indigo-tint px-4 text-[15px] font-bold text-indigo-dark">
+              <MarkupsIcon /> Markups
+            </span>
           )}
         </nav>
         <div className="grow" />
         <div className="flex items-center gap-2.5 border-t border-line-soft px-1 pt-4">
-          <AccountButton email={nav.email} up />
+          <AccountButton email={nav.email} up team={admin} />
           <span className="truncate text-sm text-muted">{nav.email}</span>
         </div>
       </aside>
 
-      <main className="flex min-w-0 grow flex-col pb-28 lg:pb-0">
+      <main className="flex min-w-0 grow flex-col pb-10 lg:pb-0">
         {/* Phone top bar */}
         <div className="flex items-center gap-3 px-5 pt-[52px] lg:hidden">
           <div className="min-w-0 grow">
             <Switcher nav={nav} companyName={company?.name ?? ""} projectName={project?.name ?? null} projectId={projectId} compact />
           </div>
           {phoneAction}
+          <AccountButton email={nav.email} team={admin} />
         </div>
         {children}
 
-        {/* Phone bottom bar */}
-        <nav
-          aria-label="Main"
-          className="fixed inset-x-0 bottom-0 z-20 grid border-t border-line-soft bg-cream pb-[max(env(safe-area-inset-bottom),12px)] lg:hidden"
-          style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}
-        >
-          {shown.map((i) =>
-            i.key === active ? (
-              <span key={i.key} aria-current="page" className="flex h-[72px] flex-col items-center justify-center gap-1 text-sm font-bold text-indigo">
-                {i.icon(26)} {i.label}
-              </span>
-            ) : (
-              <Link key={i.key} href={i.href!} className="flex h-[72px] flex-col items-center justify-center gap-1 text-sm font-semibold text-muted no-underline hover:text-ink">
-                {i.icon(26)} {i.label}
-              </Link>
-            ),
-          )}
-        </nav>
       </main>
     </div>
   );
@@ -172,8 +143,8 @@ function CompanyGroup({ company, projectId, onPick }: { company: NavCompany; pro
       <div className="flex items-center justify-between gap-2 px-3 pt-1 pb-1.5">
         <span className="truncate text-xs font-bold tracking-[0.2px] text-muted uppercase">{company.name}</span>
         {company.role === "admin" ? (
-          <Link href={`/companies/${company.id}`} onClick={onPick} className="shrink-0 text-[13px] font-bold text-indigo no-underline hover:text-indigo-dark">
-            Manage
+          <Link href={`/team?company=${company.id}`} onClick={onPick} className="shrink-0 text-[13px] font-bold text-indigo no-underline hover:text-indigo-dark">
+            Team
           </Link>
         ) : null}
       </div>
@@ -226,24 +197,6 @@ export function MarkupsIcon({ size = 22 }: { size?: number }) {
       <path d="M12.5 21H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10l4 4v4.5" />
       <path d="M8 8h6M8 12h4" />
       <path d="m14 21 .7-2.8 5.6-5.6a1.5 1.5 0 0 1 2.1 2.1l-5.6 5.6z" />
-    </svg>
-  );
-}
-export function PeopleIcon({ size = 22 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <circle cx="9" cy="8" r="3.5" />
-      <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
-      <path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5" />
-    </svg>
-  );
-}
-export function CompanyIcon({ size = 22 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16" />
-      <path d="M15 9h3a2 2 0 0 1 2 2v10" />
-      <path d="M3 21h18M8 7h3M8 11h3M8 15h3" />
     </svg>
   );
 }
