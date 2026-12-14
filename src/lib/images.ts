@@ -2,12 +2,15 @@
 
 /**
  * Photo prep on the device: shrink to about 2000px on the long edge, read the EXIF date,
- * and stamp the bottom with where and when (location · layer · reference, date and time).
+ * and stamp the bottom with date and time, location and reference.
  */
+
+/** What goes on a photo stamp; the date and time are added from the photo. */
+export type PhotoStamp = { location: string; reference: string };
 
 export type PreparedImage = { blob: Blob; type: string; width: number | null; height: number | null; takenAt: string | null };
 
-export async function prepareImage(file: File, longEdge = 2000, stamp?: string): Promise<PreparedImage> {
+export async function prepareImage(file: File, longEdge = 2000, stamp?: PhotoStamp): Promise<PreparedImage> {
   const takenAt = await readExifDate(file).catch(() => null);
   try {
     const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
@@ -30,31 +33,35 @@ export async function prepareImage(file: File, longEdge = 2000, stamp?: string):
   }
 }
 
-/** A dark strip along the bottom: the place on the first line, date and time on the second. */
-function drawStamp(ctx: CanvasRenderingContext2D, w: number, h: number, title: string, at: Date) {
-  const size = Math.max(14, Math.round(Math.min(w, h) * 0.034));
+/** A dark strip along the bottom, three rows: date and time, location, reference. */
+function drawStamp(ctx: CanvasRenderingContext2D, w: number, h: number, stamp: PhotoStamp, at: Date) {
+  const size = Math.max(14, Math.round(Math.min(w, h) * 0.032));
   const pad = Math.round(size * 0.75);
   const gap = Math.round(size * 0.35);
-  const band = size * 2 + gap + pad * 2;
   const font = '"Helvetica Neue", Helvetica, Arial, sans-serif';
   const when = `${at.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}, ${at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
+  const rows = [
+    { text: when, weight: 500 },
+    { text: stamp.location, weight: 500 },
+    { text: stamp.reference, weight: 800 },
+  ].filter((r) => r.text);
+  const band = rows.length * size + (rows.length - 1) * gap + pad * 2;
 
   ctx.fillStyle = "rgba(20, 20, 18, 0.62)";
   ctx.fillRect(0, h - band, w, band);
   ctx.fillStyle = "#FFFFFF";
   ctx.textBaseline = "top";
-
-  // Shorten the first line with an ellipsis if it does not fit.
-  ctx.font = `700 ${size}px ${font}`;
   const max = w - pad * 2;
-  let line = title;
-  if (ctx.measureText(line).width > max) {
-    while (line.length > 1 && ctx.measureText(`${line}…`).width > max) line = line.slice(0, -1);
-    line = `${line.trimEnd()}…`;
-  }
-  ctx.fillText(line, pad, h - band + pad);
-  ctx.font = `500 ${size}px ${font}`;
-  ctx.fillText(when, pad, h - band + pad + size + gap);
+  rows.forEach((r, i) => {
+    ctx.font = `${r.weight} ${size}px ${font}`;
+    // Shorten with an ellipsis if it does not fit.
+    let line = r.text;
+    if (ctx.measureText(line).width > max) {
+      while (line.length > 1 && ctx.measureText(`${line}…`).width > max) line = line.slice(0, -1);
+      line = `${line.trimEnd()}…`;
+    }
+    ctx.fillText(line, pad, h - band + pad + i * (size + gap));
+  });
 }
 
 /** DateTimeOriginal from a JPEG's EXIF block, as an ISO string (device local time). */

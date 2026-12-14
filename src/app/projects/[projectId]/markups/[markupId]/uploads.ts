@@ -1,6 +1,6 @@
 "use client";
 
-import { prepareImage } from "@/lib/images";
+import { prepareImage, type PhotoStamp } from "@/lib/images";
 import { enqueue, type QueueItem } from "@/lib/upload-queue";
 import { extOf } from "@/lib/storage";
 
@@ -14,8 +14,8 @@ export type PendingDoc = { key: string; file: File; name: string };
 export const pendingPhotos = (list: FileList | null): PendingPhoto[] =>
   [...(list ?? [])].map((file) => ({ key: crypto.randomUUID(), url: URL.createObjectURL(file), file }));
 
-/** The words stamped on each photo: Block A Level 2 · Columns · Column 4. */
-export const stampText = (location: string, layer: string, reference: string) => [location, layer, reference].filter(Boolean).join(" · ");
+/** The stamp on each photo: date and time, then Block A Level 2, then Column 4. */
+export const photoStamp = (location: string, reference: string): PhotoStamp => ({ location, reference });
 
 export const pendingDocs = (list: FileList | null): PendingDoc[] => [...(list ?? [])].map((file) => ({ key: crypto.randomUUID(), file, name: "" }));
 
@@ -24,7 +24,7 @@ export async function queueUploads(
   where: { projectId: string; markupId: string; markId: string },
   photos: PendingPhoto[],
   docs: PendingDoc[],
-  stamp?: string,
+  stamp?: PhotoStamp,
 ) {
   const { projectId, markupId, markId } = where;
   const items: QueueItem[] = [];
