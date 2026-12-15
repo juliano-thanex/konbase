@@ -16,7 +16,12 @@ export const pendingPhotos = (list: FileList | null): PendingPhoto[] =>
 
 /** The stamp on each photo: date and time, then Block A Level 2, then Column 4. */
 /** site: "Project name · address", the first row of the stamp. */
-export const photoStamp = (site: string, location: string, reference: string): PhotoStamp => ({ site, location, reference });
+/** Stamp rows: site, date and time, "Location · Layer", reference. */
+export const photoStamp = (site: string, location: string, layer: string, reference: string): PhotoStamp => ({
+  site,
+  location: [location.trim(), layer.trim()].filter(Boolean).join(" · "),
+  reference,
+});
 
 export const pendingDocs = (list: FileList | null): PendingDoc[] => [...(list ?? [])].map((file) => ({ key: crypto.randomUUID(), file, name: "" }));
 

@@ -101,7 +101,7 @@ export function MarkSheet({
     if (!picked.length) return;
     setError(null);
     try {
-      await queueUploads(where, picked, [], photoStamp(site, location, mark.name));
+      await queueUploads(where, picked, [], photoStamp(site, location, layerName, mark.name));
     } catch {
       setError("Could not add the photo. Try again.");
     } finally {

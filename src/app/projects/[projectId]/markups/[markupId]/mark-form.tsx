@@ -130,7 +130,7 @@ export function MarkForm({ projectId, markupId, layerName, site, location, sugge
             .single(),
         );
       } else return;
-      await queueUploads({ projectId, markupId, markId: mark.id }, photos, docs, photoStamp(site, location, mark.name));
+      await queueUploads({ projectId, markupId, markId: mark.id }, photos, docs, photoStamp(site, location, layerName, mark.name));
       onSaved(mark);
     } catch (e) {
       setSaving(false);
@@ -195,7 +195,7 @@ export function MarkForm({ projectId, markupId, layerName, site, location, sugge
   const photoStep = (
     <>
       <span className="text-lg font-extrabold">Photos of {clean(name)}</span>
-      <span className="mt-0.5 text-[14px] text-muted">Take them now, or skip and add them later. Each photo is stamped with the date and time, {location} and {clean(name)}.</span>
+      <span className="mt-0.5 text-[14px] text-muted">Take them now, or skip and add them later. Each photo is stamped with the date and time, {location} · {layerName} and {clean(name)}.</span>
       <div className="mt-3 grid grid-cols-2 gap-2.5">
         <button type="button" onClick={() => camera.current?.click()} className="flex h-btn items-center justify-center gap-2 rounded-full bg-ink text-base font-bold text-white">
           <CameraIcon /> Take photo
