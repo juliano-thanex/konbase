@@ -9,7 +9,7 @@ import { canvasToBlob, openPdf, pageSize, renderPageToCanvas } from "@/lib/pdf";
 import { DEFAULT_LAYERS, STANDARD_LAYERS } from "@/lib/layers";
 import { ButtonDots } from "@/components/loading-logo";
 import { CloseLink, ErrorText, btnPrimary, btnSecondary, chipClass, inputClass } from "@/components/ui";
-import { folderOptions, folderPath, type Tree } from "@/lib/tree";
+import { folderOptions, folderPath, referenceFor, type Tree } from "@/lib/tree";
 
 const MAX_PDF_BYTES = 100 * 1024 * 1024; // matches the drawings bucket limit
 const PREVIEW_LONG_EDGE = 1600;
@@ -28,7 +28,7 @@ export type Revision = { markupId: string; reference: string; pageWidth: number;
 
 const EMPTY_TREE: Tree = { folders: [], drawings: [] };
 
-export function AddDrawingForm({ projectId, recentReferences, revision, tree: initialTree = EMPTY_TREE, initialFolderId = null }: { projectId: string; recentReferences: string[]; revision?: Revision; tree?: Tree; initialFolderId?: string | null }) {
+export function AddDrawingForm({ projectId, revision, tree: initialTree = EMPTY_TREE, initialFolderId = null }: { projectId: string; recentReferences: string[]; revision?: Revision; tree?: Tree; initialFolderId?: string | null }) {
   const router = useRouter();
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -38,7 +38,7 @@ export function AddDrawingForm({ projectId, recentReferences, revision, tree: in
   const [thumbs, setThumbs] = useState<Record<number, string>>({});
   const [dragging, setDragging] = useState(false);
 
-  const [reference, setReference] = useState("");
+  const [drawingName, setDrawingName] = useState("");
   const [layers, setLayers] = useState<string[]>(DEFAULT_LAYERS);
   const [customLayers, setCustomLayers] = useState<string[]>([]);
   const [addingOwn, setAddingOwn] = useState(false);
@@ -48,18 +48,14 @@ export function AddDrawingForm({ projectId, recentReferences, revision, tree: in
   const [error, setError] = useState<string | null>(null);
   const [sizeOk, setSizeOk] = useState(false);
 
-  // Folders: where the drawing goes in the list (Block > Level). The location follows the folder until typed.
+  // Location: the folder the drawing goes in (Block > Level). That path is what photos are stamped with,
+  // plus the drawing's own name if it is given one (like DR-101 in Drainage).
   const [tree, setTree] = useState(initialTree);
   const [folderId, setFolderId] = useState<string | null>(initialFolderId);
+  const [picking, setPicking] = useState(!initialFolderId);
   const [newFolder, setNewFolder] = useState<string | null>(null);
-  const typedRef = useRef(false);
-  const pathName = (id: string | null, t: Tree = tree) => folderPath(t, id).map((f) => f.name).join(" - ");
+  const reference = referenceFor(tree, folderId, drawingName);
   const [savedDrawing, setSavedDrawing] = useState<null | { id: string; reference: string; layers: number }>(null);
-
-  function pickFolder(id: string | null, t: Tree = tree) {
-    setFolderId(id);
-    if (!typedRef.current) setReference(pathName(id, t));
-  }
 
   async function addFolder() {
     const name = (newFolder ?? "").trim().replace(/\s+/g, " ");
@@ -67,11 +63,10 @@ export function AddDrawingForm({ projectId, recentReferences, revision, tree: in
     setError(null);
     const id = crypto.randomUUID();
     const { error: e } = await createClient().from("folders").insert({ id, project_id: projectId, parent_id: folderId, name });
-    if (e) return setError(e.code === "23505" ? `There is already a folder called ${name} there.` : "Could not add the folder. Check your signal and try again.");
-    const t = { ...tree, folders: [...tree.folders, { id, parentId: folderId, name, sort: 0 }] };
-    setTree(t);
+    if (e) return setError(e.code === "23505" ? `There is already a location called ${name} there.` : "Could not add the location. Check your signal and try again.");
+    setTree({ ...tree, folders: [...tree.folders, { id, parentId: folderId, name, sort: 0 }] });
     setNewFolder(null);
-    pickFolder(id, t);
+    setFolderId(id);
   }
 
   // Coming back to this page after a drawing was saved starts a fresh form (the page can be kept in memory).
@@ -92,20 +87,10 @@ export function AddDrawingForm({ projectId, recentReferences, revision, tree: in
     setSaving(null);
     setError(null);
     setSavedDrawing(null);
-    typedRef.current = false;
-    setReference(pathName(folderId));
+    setDrawingName("");
     setLayers(DEFAULT_LAYERS);
   }
 
-  // The location starts as the folder's path when opened from a folder.
-  const startedRef = useRef(false);
-  useEffect(() => {
-    if (startedRef.current || !initialFolderId) return;
-    startedRef.current = true;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- first fill only
-    setReference(pathName(initialFolderId));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   // Render small page thumbnails one by one, newest file only.
   const thumbRun = useRef(0);
@@ -189,7 +174,7 @@ export function AddDrawingForm({ projectId, recentReferences, revision, tree: in
     setError(null);
     if (!loaded) return setError("Pick the drawing PDF first.");
     if (revision) return saveRevision(revision, loaded);
-    if (!reference.trim()) return setError("Say where this drawing is, like Block A Level 2 or Drainage sheet 1.");
+    if (!reference) return setError("Pick where this drawing goes, like A1 then Level 7. Or give it a name.");
     if (layers.length === 0) return setError("Pick at least one layer to mark.");
 
     const supabase = createClient();
@@ -210,7 +195,7 @@ export function AddDrawingForm({ projectId, recentReferences, revision, tree: in
       const { error: markupError } = await supabase.from("markups").insert({
         id: markupId,
         project_id: projectId,
-        reference: reference.trim(),
+        reference,
         pdf_path: pdfPath,
         page_number: pageNumber,
         page_width: size.width,
@@ -232,7 +217,7 @@ export function AddDrawingForm({ projectId, recentReferences, revision, tree: in
 
       savedRef.current = true;
       setSaving(null);
-      setSavedDrawing({ id: markupId, reference: reference.trim(), layers: rows.length });
+      setSavedDrawing({ id: markupId, reference, layers: rows.length });
       router.refresh();
     } catch {
       await supabase.storage.from("drawings").remove([pdfPath, previewPath]).catch(() => {});
@@ -278,7 +263,6 @@ export function AddDrawingForm({ projectId, recentReferences, revision, tree: in
   }
 
   const allLayers = [...STANDARD_LAYERS, ...customLayers];
-  const suggestions = recentReferences.filter((r) => r !== reference.trim()).slice(0, 3);
 
   if (savedDrawing) {
     return (
@@ -416,70 +400,92 @@ export function AddDrawingForm({ projectId, recentReferences, revision, tree: in
 
       {revision ? null : (
       <>
-      <label htmlFor="dfolder" className="mt-[22px] text-lg font-extrabold lg:text-[17px]">Folder</label>
-      <span className="mt-1 text-sm text-muted">Where it goes in the list, like A1, then Level 7.</span>
-      <div className="mt-2 flex items-center gap-2">
-        <select
-          id="dfolder"
-          value={folderId ?? ""}
-          onChange={(e) => pickFolder(e.target.value || null)}
-          className={`${inputClass} h-[56px] min-w-0 grow appearance-none text-base font-bold`}
-        >
-          <option value="">Not in a folder</option>
-          {folderOptions(tree).map((f) => (
-            <option key={f.id} value={f.id}>{f.label}</option>
-          ))}
-        </select>
-      </div>
-      {newFolder === null ? (
-        <button type="button" onClick={() => setNewFolder("")} className="mt-1 h-11 self-start text-[15px] font-bold text-indigo hover:text-indigo-dark">
-          + New folder{folderId ? ` inside ${folderPath(tree, folderId).slice(-1)[0]?.name ?? ""}` : ""}
+      <span className="mt-[22px] text-lg font-extrabold lg:text-[17px]">Location</span>
+      <span className="mt-1 text-sm text-muted">Where it goes under Markups, like A1, then Level 7.</span>
+      <div className="mt-2 overflow-hidden rounded-[22px] border-2 border-line bg-white">
+        <button type="button" onClick={() => setPicking((o) => !o)} aria-expanded={picking} className="flex min-h-[60px] w-full items-center gap-3 px-4 text-left">
+          <FolderGlyph />
+          <span className="flex min-w-0 grow flex-wrap items-center gap-x-1.5 text-[17px] font-extrabold">
+            {folderId ? (
+              folderPath(tree, folderId).map((f, i, a) => (
+                <span key={f.id} className="flex items-center gap-1.5">
+                  <span className={i === a.length - 1 ? "text-ink" : "text-muted"}>{f.name}</span>
+                  {i < a.length - 1 ? <span className="text-muted">›</span> : null}
+                </span>
+              ))
+            ) : (
+              <span className="text-muted">Pick a location</span>
+            )}
+          </span>
+          <span className="shrink-0 text-[15px] font-bold text-indigo">{picking ? "Done" : "Change"}</span>
         </button>
-      ) : (
-        <div className="mt-2 flex items-center gap-2">
-          <input
-            autoFocus
-            aria-label="New folder name"
-            placeholder={folderId ? "Like Level 7" : "Like Block A"}
-            maxLength={60}
-            value={newFolder}
-            onChange={(e) => setNewFolder(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") { e.preventDefault(); void addFolder(); }
-              if (e.key === "Escape") setNewFolder(null);
-            }}
-            className={`${inputClass} h-12 min-w-0 grow text-base font-bold`}
-          />
-          <button type="button" onClick={addFolder} className="h-12 shrink-0 rounded-full bg-indigo px-5 text-base font-bold text-white">Add</button>
-        </div>
-      )}
-
-      <label htmlFor="dref" className="mt-[22px] text-lg font-extrabold lg:text-[17px]">Location</label>
-      <span className="mt-1 text-sm text-muted">The name stamped on photos. Marks with the same reference are told apart by it.</span>
-      <input
-        id="dref"
-        autoComplete="off"
-        placeholder="e.g. Block A Level 2, or Drainage sheet 1"
-        className={`${inputClass} mt-2 h-[60px] text-lg font-bold lg:h-14 lg:text-[17px]`}
-        value={reference}
-        onChange={(e) => { typedRef.current = true; setReference(e.target.value); }}
-      />
-      {suggestions.length ? (
-        <>
-          <span className="mt-2 text-sm text-muted">Used before, tap to reuse:</span>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {suggestions.map((r) => (
-              <button
-                key={r}
-                type="button"
-                onClick={() => { typedRef.current = true; setReference(r); }}
-                className="h-10 rounded-full border-2 border-line bg-cream px-3.5 text-sm font-bold hover:border-indigo"
-              >
-                {r}
+        {picking ? (
+          <div className="border-t-2 border-line-soft p-1.5" role="radiogroup" aria-label="Location">
+            <div className="max-h-[320px] overflow-y-auto">
+              {folderOptions(tree).map((f) => {
+                const on = f.id === folderId;
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    aria-label={f.label}
+                    onClick={() => { setFolderId(f.id); setPicking(false); setNewFolder(null); }}
+                    className={`flex h-12 w-full items-center gap-2.5 rounded-xl pr-3 text-left text-base ${on ? "bg-indigo font-extrabold text-white" : "font-bold text-ink hover:bg-paper"}`}
+                    style={{ paddingLeft: 12 + f.depth * 22 }}
+                  >
+                    <FolderGlyph on={on} />
+                    <span className="min-w-0 grow truncate">{f.name}</span>
+                    {on ? <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg> : null}
+                  </button>
+                );
+              })}
+              {!tree.folders.length ? <p className="px-3 py-2 text-[15px] text-muted">No locations yet. Add the first one, like A1.</p> : null}
+            </div>
+            {newFolder === null ? (
+              <button type="button" onClick={() => setNewFolder("")} className="flex h-12 w-full items-center gap-2 rounded-xl px-3 text-left text-[15px] font-bold text-indigo hover:bg-paper">
+                <span className="text-lg leading-none">+</span> New location{folderId ? ` inside ${folderPath(tree, folderId).slice(-1)[0]?.name ?? ""}` : ""}
               </button>
-            ))}
+            ) : (
+              <div className="flex items-center gap-2 p-1.5">
+                <input
+                  autoFocus
+                  aria-label="New location name"
+                  placeholder={folderId ? "Like Level 2" : "Like A1 or Drainage"}
+                  maxLength={60}
+                  value={newFolder}
+                  onChange={(e) => setNewFolder(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") { e.preventDefault(); void addFolder(); }
+                    if (e.key === "Escape") setNewFolder(null);
+                  }}
+                  className={`${inputClass} h-12 min-w-0 grow text-base font-bold`}
+                />
+                <button type="button" onClick={addFolder} className="h-12 shrink-0 rounded-full bg-indigo px-5 text-base font-bold text-white">Add</button>
+              </div>
+            )}
           </div>
-        </>
+        ) : null}
+      </div>
+
+      <label htmlFor="dname" className="mt-[22px] text-lg font-extrabold lg:text-[17px]">
+        Drawing name <span className="font-semibold text-muted">(if it needs one)</span>
+      </label>
+      <span className="mt-1 text-sm text-muted">Leave it empty when the location says it all. Use it for sheets, like DR-101.</span>
+      <input
+        id="dname"
+        autoComplete="off"
+        maxLength={60}
+        placeholder={folderId ? "Leave empty, or like DR-101" : "Like Level 2 or DR-101"}
+        className={`${inputClass} mt-2 h-14 text-[17px] font-bold`}
+        value={drawingName}
+        onChange={(e) => setDrawingName(e.target.value)}
+      />
+      {reference ? (
+        <span className="mt-2 text-sm text-muted">
+          Photos will say: <b className="font-bold text-ink">{reference}</b>
+        </span>
       ) : null}
 
       <span className="mt-6 text-lg font-extrabold lg:text-[17px]">Layers on this drawing</span>
@@ -539,5 +545,13 @@ export function AddDrawingForm({ projectId, recentReferences, revision, tree: in
         </button>
       </div>
     </form>
+  );
+}
+
+function FolderGlyph({ on }: { on?: boolean }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill={on ? "rgba(255,255,255,0.25)" : "#E7E7FB"} stroke={on ? "#fff" : "#4B4FD6"} strokeWidth="2" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
+      <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z" />
+    </svg>
   );
 }

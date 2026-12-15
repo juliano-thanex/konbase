@@ -8,6 +8,7 @@ import { rememberProject } from "@/lib/last-project";
 import { LINE_WIDTHS, bbox, isUsable, shapesOf, suggestName, toPage, toPdf, type Layer, type Mark, type PageViewport, type ShapeType, type Status } from "@/lib/marks";
 import { drawingTrail, type Tree } from "@/lib/tree";
 import { DrawingTree } from "@/components/drawing-tree";
+import { ProjectSideNav } from "@/components/app-shell";
 import { Logo } from "@/components/ui";
 import { DrawingView, type Item, type Session, type ShownMark } from "./drawing-view";
 import { MarkForm } from "./mark-form";
@@ -589,7 +590,7 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
           <Link href={back} aria-label="Back to markups" className="flex size-11 items-center justify-center rounded-full border-2 border-line text-ink hover:border-indigo">
             <BackIcon />
           </Link>
-          <button type="button" aria-label={sideOpen ? "Hide the drawings list" : "Show the drawings list"} aria-pressed={sideOpen} onClick={() => setSideOpen((o) => !o)} className="flex size-11 items-center justify-center rounded-full border-2 border-line text-ink hover:border-indigo">
+          <button type="button" aria-label={sideOpen ? "Hide the side menu" : "Show the side menu"} aria-pressed={sideOpen} onClick={() => setSideOpen((o) => !o)} className="flex size-11 items-center justify-center rounded-full border-2 border-line text-ink hover:border-indigo">
             <SideIcon />
           </button>
           <div className="mr-auto flex min-w-0 flex-col">
@@ -612,9 +613,18 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
         </header>
         <div className="flex min-h-0 flex-1">
           {sideOpen ? (
-            <aside aria-label="Drawings" className="w-[290px] shrink-0 overflow-y-auto border-r border-line-soft bg-cream p-2">
-              <p className="px-2 pt-2 pb-1 text-xs font-extrabold tracking-[0.5px] text-muted uppercase">Drawings</p>
-              {treeEl()}
+            <aside aria-label="Locations" className="w-[320px] shrink-0 overflow-y-auto border-r border-line-soft bg-cream px-3 py-5">
+              <ProjectSideNav
+                projectId={projectId}
+                active="drawing"
+                tree={liveTree}
+                onTree={setTree}
+                current={{ markupId: markup.id, layerId: layer.id }}
+                onPickLayer={pickLayer}
+                onAddLayer={() => setAddingLayer(true)}
+                canEdit={canEdit}
+                isAdmin={isAdmin}
+              />
             </aside>
           ) : null}
           <div className="relative min-h-0 min-w-0 flex-1">{drawingView}</div>
@@ -780,9 +790,9 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
       {treeOpen ? (
         <div className="fixed inset-0 z-40">
           <div className="absolute inset-0 bg-ink/35" aria-hidden="true" onClick={() => setTreeOpen(false)} />
-          <nav aria-label="Drawings" className={`absolute inset-y-0 left-0 flex w-[min(360px,88vw)] flex-col rounded-r-[26px] bg-cream shadow-[8px_0_30px_rgba(26,25,23,0.2)] ${topPad}`}>
+          <nav aria-label="Locations" className={`absolute inset-y-0 left-0 flex w-[min(360px,88vw)] flex-col rounded-r-[26px] bg-cream shadow-[8px_0_30px_rgba(26,25,23,0.2)] ${topPad}`}>
             <div className="flex items-center justify-between px-4 pb-1">
-              <span className="text-lg font-extrabold">Drawings</span>
+              <span className="text-lg font-extrabold">Locations</span>
               <button type="button" aria-label="Close" onClick={() => setTreeOpen(false)} className="flex size-11 items-center justify-center rounded-full">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
                   <path d="M6 6l12 12M18 6 6 18" />

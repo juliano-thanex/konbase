@@ -93,7 +93,7 @@ function FirstDrawing({ projectId, canEdit }: { projectId: string; canEdit: bool
 }
 
 /** Dashboard: totals and the latest marks across every drawing, newest first. */
-export function DashboardView({ nav, companyId, projectId, cards, feed, canEdit }: HomeProps) {
+export function DashboardView({ nav, companyId, projectId, cards, feed, tree, canEdit, isAdmin }: HomeProps) {
   const [more, setMore] = useState(false);
   const { markHref, statusPill, thumb, feedMeta } = useParts(projectId);
   const totals = cards.reduce((t, c) => ({ done: t.done + c.done, ip: t.ip + c.inProgress }), { done: 0, ip: 0 });
@@ -103,7 +103,7 @@ export function DashboardView({ nav, companyId, projectId, cards, feed, canEdit 
   );
 
   return (
-    <AppShell nav={nav} companyId={companyId} projectId={projectId} active="dashboard">
+    <AppShell nav={nav} companyId={companyId} projectId={projectId} active="dashboard" tree={tree} canEdit={canEdit} isAdmin={isAdmin}>
       <div className="flex w-full flex-col px-5 pb-16 lg:mx-auto lg:max-w-[1180px] lg:px-10 lg:pt-9 lg:pb-12">
         <h1 className="mt-[22px] text-[32px] font-extrabold tracking-[-0.8px] lg:mt-0 lg:text-[34px]">Dashboard</h1>
 
@@ -176,16 +176,16 @@ export function MarkupsView({ nav, companyId, projectId, cards, tree: initialTre
   const [tree, setTree] = useState(initialTree);
 
   return (
-    <AppShell nav={nav} companyId={companyId} projectId={projectId} active="markups">
+    <AppShell nav={nav} companyId={companyId} projectId={projectId} active="markups" tree={initialTree} canEdit={canEdit} isAdmin={isAdmin}>
       <div className="flex w-full flex-col px-5 pb-16 lg:mx-auto lg:max-w-[760px] lg:px-10 lg:pt-9 lg:pb-12">
         <div className="mt-[22px] flex flex-wrap items-center gap-3.5 lg:mt-0">
           <h1 className="mr-auto text-[32px] font-extrabold tracking-[-0.8px] lg:text-[34px]">Markups</h1>
           {canEdit ? <AddDrawingLink projectId={projectId} cls="hidden h-12 px-5 text-base lg:flex" /> : null}
         </div>
-        <p className="mt-1 text-[15px] text-muted">Open a block, then a level, then tap the layer you want.</p>
+        <p className="mt-1 text-[15px] text-muted">Open a location, like a block, then a level, then tap the layer you want. Use the dots on a location to upload a drawing there.</p>
 
         {cards.length ? (
-          <label className="mt-4 flex h-[52px] items-center gap-2.5 rounded-full border-2 border-line bg-white pr-1 pl-4 focus-within:border-indigo">
+          <label className="mt-4 flex lg:hidden h-[52px] items-center gap-2.5 rounded-full border-2 border-line bg-white pr-1 pl-4 focus-within:border-indigo">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5E5A52" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
               <circle cx="11" cy="11" r="7" />
               <path d="m20 20-4-4" />
@@ -211,9 +211,19 @@ export function MarkupsView({ nav, companyId, projectId, cards, tree: initialTre
 
         {!cards.length && !tree.folders.length ? <FirstDrawing projectId={projectId} canEdit={canEdit} /> : null}
 
-        <div className="mt-4 rounded-[22px] border border-line-soft bg-cream p-2">
+        <div className="mt-4 rounded-[22px] border border-line-soft bg-cream p-2 lg:hidden">
           <DrawingTree projectId={projectId} tree={tree} onTree={setTree} canEdit={canEdit} isAdmin={isAdmin} query={q} roomy />
         </div>
+        {cards.length || tree.folders.length ? (
+          <div className="mt-6 hidden items-center gap-4 rounded-[22px] border border-line-soft bg-cream p-6 lg:flex">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#4B4FD6" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
+            <p className="text-base text-muted">
+              <b className="font-bold text-ink">Your locations are on the left, under Markups.</b> Open one and pick a layer. To add a drawing, use the dots on the location it belongs to.
+            </p>
+          </div>
+        ) : null}
 
         {canEdit ? <AddDrawingLink projectId={projectId} cls="mt-4 h-btn w-full text-lg lg:hidden" /> : null}
       </div>

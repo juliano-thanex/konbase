@@ -8,6 +8,8 @@ import { Logo } from "@/components/ui";
 import type { Nav } from "@/lib/nav";
 import { rememberProject } from "@/lib/last-project";
 import { NameGate } from "@/components/name-gate";
+import { DrawingTree } from "@/components/drawing-tree";
+import type { Tree } from "@/lib/tree";
 
 type Active = "dashboard" | "markups";
 
@@ -21,12 +23,19 @@ export function AppShell({
   companyId,
   projectId,
   active,
+  tree,
+  canEdit = false,
+  isAdmin = false,
   children,
 }: {
   nav: Nav;
   companyId: string;
   projectId: string | null;
   active: Active;
+  /** The project's locations, shown under Markups in the side menu on desktop. */
+  tree?: Tree;
+  canEdit?: boolean;
+  isAdmin?: boolean;
   children: ReactNode;
 }) {
   const company = nav.companies.find((c) => c.id === companyId) ?? null;
@@ -74,6 +83,11 @@ export function AppShell({
 
       <div className="flex flex-1 lg:flex-row">
         {projectId ? (
+          tree ? (
+            <aside className="sticky top-[72px] hidden h-[calc(100dvh-72px)] w-[320px] shrink-0 overflow-y-auto border-r border-line-soft bg-cream px-3 py-5 lg:block">
+              <ProjectSideNav projectId={projectId} active={active} tree={tree} canEdit={canEdit} isAdmin={isAdmin} />
+            </aside>
+          ) : (
           <aside className="sticky top-[72px] hidden h-[calc(100dvh-72px)] w-[232px] shrink-0 border-r border-line-soft bg-cream px-3 py-6 lg:block">
             <nav className="flex flex-col gap-1" aria-label="Main">
               {PAGES.map((pg) =>
@@ -89,6 +103,7 @@ export function AppShell({
               )}
             </nav>
           </aside>
+          )
         ) : null}
 
         <main className="flex min-w-0 grow flex-col pb-10 lg:pb-0">
@@ -288,5 +303,63 @@ export function MarkupsIcon({ size = 22 }: { size?: number }) {
       <path d="M8 8h6M8 12h4" />
       <path d="m14 21 .7-2.8 5.6-5.6a1.5 1.5 0 0 1 2.1 2.1l-5.6 5.6z" />
     </svg>
+  );
+}
+
+type SideNavProps = {
+  projectId: string;
+  active: Active | "drawing";
+  tree: Tree;
+  onTree?: (t: Tree) => void;
+  current?: { markupId: string; layerId: string } | null;
+  onPickLayer?: (layerId: string) => void;
+  onAddLayer?: () => void;
+  onNavigate?: () => void;
+  canEdit: boolean;
+  isAdmin: boolean;
+};
+
+/**
+ * The project side menu: Dashboard, then Markups with every location under it
+ * (Block > Level > layers). The open layer and the way down to it are highlighted.
+ */
+export function ProjectSideNav({ projectId, active, tree, onTree, current, onPickLayer, onAddLayer, onNavigate, canEdit, isAdmin }: SideNavProps) {
+  const [own, setOwn] = useState(tree);
+  const t = onTree ? tree : own;
+  const [q, setQ] = useState("");
+  const row = (on: boolean) =>
+    `flex h-12 items-center gap-3 rounded-full px-4 text-[15px] no-underline ${on ? "bg-indigo-tint font-bold text-indigo-dark hover:text-indigo-dark" : "font-semibold text-muted hover:bg-paper hover:text-ink"}`;
+  return (
+    <nav className="flex flex-col gap-1" aria-label="Main">
+      <Link href={`/projects/${projectId}`} onClick={onNavigate} aria-current={active === "dashboard" ? "page" : undefined} className={row(active === "dashboard")}>
+        <DashboardIcon /> Dashboard
+      </Link>
+      <Link href={`/projects/${projectId}/markups`} onClick={onNavigate} aria-current={active === "markups" ? "page" : undefined} className={row(active === "markups")}>
+        <MarkupsIcon /> Markups
+      </Link>
+      <div className="mt-1 ml-3 flex flex-col border-l-2 border-line-soft pl-2">
+        {t.drawings.length > 6 ? (
+          <label className="mb-1 flex h-11 items-center gap-2 rounded-full border-2 border-line bg-white pr-1 pl-3 focus-within:border-indigo">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5E5A52" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-4-4" />
+            </svg>
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search locations" placeholder="Search, like A1 level 7" className="min-w-0 grow bg-transparent text-[15px] outline-none [&::-webkit-search-cancel-button]:hidden" />
+          </label>
+        ) : null}
+        <DrawingTree
+          projectId={projectId}
+          tree={t}
+          onTree={onTree ?? setOwn}
+          current={current}
+          onPickLayer={onPickLayer}
+          onAddLayer={onAddLayer}
+          onNavigate={onNavigate}
+          canEdit={canEdit}
+          isAdmin={isAdmin}
+          query={q}
+        />
+      </div>
+    </nav>
   );
 }

@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { deleteDrawing, deleteLayer } from "@/lib/remove";
 import { ButtonDots } from "@/components/loading-logo";
 import { ErrorText } from "@/components/ui";
-import { folderOptions, type Tree } from "@/lib/tree";
+import { folderOptions, ownName, referenceFor, type Tree } from "@/lib/tree";
 
 type L = { id: string; name: string };
 type Confirm = null | { kind: "drawing" } | { kind: "layer"; layer: L };
@@ -33,7 +33,8 @@ export function DrawingSettings({
   onClose: () => void;
 }) {
   const router = useRouter();
-  const [ref, setRef] = useState(reference);
+  const me = tree.drawings.find((d) => d.id === markupId);
+  const [ref, setRef] = useState(me ? ownName(tree, me) : reference);
   const [editing, setEditing] = useState<string | null>(null);
   const [layerName, setLayerName] = useState("");
   const [confirm, setConfirm] = useState<Confirm>(null);
@@ -52,8 +53,9 @@ export function DrawingSettings({
   const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
   async function rename() {
-    const clean = ref.trim().replace(/\s+/g, " ");
-    if (!clean || clean === reference) return;
+    const clean = referenceFor(tree, currentFolder, ref);
+    if (!clean) return setError("Give it a name, or move it into a location first.");
+    if (clean === reference) return;
     setBusy("rename");
     setError(null);
     const { data, error: e } = await createClient().from("markups").update({ reference: clean }).eq("id", markupId).select("id");
@@ -68,10 +70,13 @@ export function DrawingSettings({
     if (to === currentFolder) return;
     setBusy("move");
     setError(null);
-    const { data, error: e } = await createClient().from("markups").update({ folder_id: to }).eq("id", markupId).select("id");
+    const next = referenceFor(tree, to, ref);
+    if (!next) return setError("Give it a name before taking it out of every location.");
+    const { data, error: e } = await createClient().from("markups").update({ folder_id: to, reference: next }).eq("id", markupId).select("id");
     setBusy(null);
     if (e || !data?.length) return setError("Could not move the drawing. Check your signal and try again.");
     onMoved(to);
+    onRenamed(next);
   }
 
   async function renameLayer(l: L) {
@@ -154,28 +159,28 @@ export function DrawingSettings({
         ) : (
           <>
             <section className="mt-5">
-              <label htmlFor="drawing-location" className="text-[17px] font-extrabold">Location</label>
-              <p className="text-[14px] text-muted">Photos already taken keep the name stamped on them.</p>
-              <div className="mt-2 flex items-center gap-2">
-                <input id="drawing-location" value={ref} maxLength={80} onChange={(e) => setRef(e.target.value)} onKeyDown={(e) => e.key === "Enter" && rename()} className={field} />
-                <button type="button" onClick={rename} disabled={!!busy || !ref.trim() || ref.trim() === reference} className={small}>
-                  {busy === "rename" ? "Saving" : "Save"}
-                </button>
-              </div>
-            </section>
-
-            <section className="mt-6">
-              <label htmlFor="drawing-folder" className="text-[17px] font-extrabold">Folder</label>
-              <p className="text-[14px] text-muted">Where it sits in the list, like A1 › Level 7.</p>
+              <label htmlFor="drawing-folder" className="text-[17px] font-extrabold">Location</label>
+              <p className="text-[14px] text-muted">Where it sits under Markups, like A1 › Level 7.</p>
               <div className="mt-2 flex items-center gap-2">
                 <select id="drawing-folder" value={folder} onChange={(e) => setFolder(e.target.value)} className={`${field} appearance-none`}>
-                  <option value="">Not in a folder</option>
+                  <option value="">No location</option>
                   {folderOptions(tree).map((f) => (
                     <option key={f.id} value={f.id}>{f.label}</option>
                   ))}
                 </select>
                 <button type="button" onClick={move} disabled={!!busy || (folder || null) === currentFolder} className={small}>
                   {busy === "move" ? "Moving" : "Move"}
+                </button>
+              </div>
+            </section>
+
+            <section className="mt-6">
+              <label htmlFor="drawing-location" className="text-[17px] font-extrabold">Drawing name</label>
+              <p className="text-[14px] text-muted">Leave it empty when the location says it all. Photos already taken keep their old stamp.</p>
+              <div className="mt-2 flex items-center gap-2">
+                <input id="drawing-location" value={ref} maxLength={60} placeholder="Like DR-101" onChange={(e) => setRef(e.target.value)} onKeyDown={(e) => e.key === "Enter" && rename()} className={field} />
+                <button type="button" onClick={rename} disabled={!!busy || referenceFor(tree, currentFolder, ref) === reference} className={small}>
+                  {busy === "rename" ? "Saving" : "Save"}
                 </button>
               </div>
             </section>

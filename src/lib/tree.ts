@@ -48,27 +48,51 @@ export function folderCount(tree: Tree, folderId: string): { done: number; total
   return t;
 }
 
-/** A folder that holds just one drawing and nothing else shows that drawing's layers straight under it. */
-export function soleDrawing(tree: Tree, folderId: string): TreeDrawing | null {
-  if (subFolders(tree, folderId).length) return null;
-  const ds = drawingsIn(tree, folderId);
-  return ds.length === 1 ? ds[0] : null;
+/** The folder names above a drawing, joined the way they are stamped: "A1 - Level 7". */
+export const pathText = (tree: Tree, folderId: string | null) => folderPath(tree, folderId).map((f) => f.name).join(" - ");
+
+/**
+ * A drawing's own name, on top of its folders. Empty when the folders already say where it is
+ * (its layers then sit straight under the folder). The stored reference is the folders plus this name.
+ */
+export function ownName(tree: Tree, d: TreeDrawing): string {
+  const path = pathText(tree, d.folderId);
+  const ref = d.reference.trim();
+  if (!path) return ref;
+  const lo = ref.toLowerCase(), p = path.toLowerCase();
+  if (lo === p) return "";
+  if (lo.startsWith(p + " - ")) return ref.slice(path.length + 3).trim();
+  return ref;
 }
 
-/** Names to show for a drawing: its folders, then (if it differs) its own location. */
+/** The reference (stamped on photos) for a drawing named `name` in a folder. */
+export const referenceFor = (tree: Tree, folderId: string | null, name: string) =>
+  [pathText(tree, folderId), name.trim().replace(/\s+/g, " ")].filter(Boolean).join(" - ");
+
+/** Names to show for a drawing: its folders, then its own name if it has one. */
 export function drawingTrail(tree: Tree, d: TreeDrawing): string[] {
-  const names = folderPath(tree, d.folderId).map((f) => f.name);
-  const joined = names.join(" - ").toLowerCase();
-  return joined && joined === d.reference.toLowerCase() ? names : [...names, d.reference].filter((n, i, a) => a.indexOf(n) === i);
+  const own = ownName(tree, d);
+  return [...folderPath(tree, d.folderId).map((f) => f.name), ...(own ? [own] : [])];
+}
+
+/**
+ * A folder's drawings: the ones with no name of their own put their layers straight under the folder
+ * (two drawings on one level, Slabs on one and Walls on the other, read as one list); named ones show by name.
+ */
+export function folderDrawings(tree: Tree, folderId: string | null): { inline: TreeDrawing[]; named: { d: TreeDrawing; label: string }[] } {
+  const ds = drawingsIn(tree, folderId);
+  const inline = folderId ? ds.filter((d) => !ownName(tree, d)) : [];
+  const named = ds.filter((d) => !inline.includes(d)).map((d) => ({ d, label: ownName(tree, d) || d.reference }));
+  return { inline, named };
 }
 
 /** Every folder in tree order, each with its full path, for a "which folder" picker. */
-export function folderOptions(tree: Tree): { id: string; label: string; depth: number }[] {
-  const out: { id: string; label: string; depth: number }[] = [];
+export function folderOptions(tree: Tree): { id: string; name: string; label: string; depth: number }[] {
+  const out: { id: string; name: string; label: string; depth: number }[] = [];
   const walk = (parentId: string | null, trail: string[]) => {
     for (const f of subFolders(tree, parentId)) {
       const path = [...trail, f.name];
-      out.push({ id: f.id, label: path.join(" › "), depth: trail.length });
+      out.push({ id: f.id, name: f.name, label: path.join(" › "), depth: trail.length });
       walk(f.id, path);
     }
   };

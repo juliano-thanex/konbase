@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { drawingCount, drawingsIn, folderCount, folderPath, soleDrawing, subFolders, type Tree, type TreeDrawing, type TreeFolder, type TreeLayer } from "@/lib/tree";
+import { drawingCount, drawingsIn, folderCount, folderDrawings, folderPath, subFolders, type Tree, type TreeDrawing, type TreeFolder, type TreeLayer } from "@/lib/tree";
 
 type Props = {
   projectId: string;
@@ -115,10 +115,13 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onA
     onTree?.({ ...tree, folders: tree.folders.filter((x) => x.id !== f.id) });
   }
 
-  const pad = (depth: number) => ({ paddingLeft: 6 + depth * 18 });
+  const pad = (depth: number) => ({ paddingLeft: 6 + depth * (roomy ? 18 : 14) });
+  // The way down to the open layer is tinted, the layer itself filled, so you always see where you are.
+  const openDrawing = current ? tree.drawings.find((d) => d.id === current.markupId) ?? null : null;
+  const onPath = new Set(openDrawing ? folderPath(tree, openDrawing.folderId).map((f) => f.id) : []);
   const rowH = roomy ? "min-h-[52px]" : "min-h-11";
 
-  function layerRow(d: TreeDrawing, l: TreeLayer, depth: number) {
+  function layerRow(d: TreeDrawing, l: TreeLayer, depth: number, sheet?: string) {
     const on = current?.markupId === d.id && current.layerId === l.id;
     const here = current?.markupId === d.id && !!onPickLayer;
     const dot = l.total === 0 ? "bg-[#CFC8B8]" : l.done === l.total ? "bg-green" : "bg-orange";
@@ -138,7 +141,10 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onA
         style={pad(depth)}
       >
         <span className={`ml-1.5 size-2.5 shrink-0 rounded-full ${on ? "bg-white" : dot}`} />
-        <span className={`min-w-0 grow truncate ${roomy ? "text-base" : "text-[15px]"} ${on ? "font-extrabold" : "font-semibold"}`}>{l.name}</span>
+        <span className={`min-w-0 grow truncate ${roomy ? "text-base" : "text-[15px]"} ${on ? "font-extrabold" : "font-semibold"}`}>
+          {l.name}
+          {sheet ? <span className={`ml-1.5 text-xs font-bold ${on ? "text-white/75" : "text-muted"}`}>{sheet}</span> : null}
+        </span>
         <span className={`shrink-0 text-xs font-bold tabular-nums ${on ? "text-white/80" : "text-muted"}`}>{l.total ? `${l.done}/${l.total}` : "0"}</span>
       </Link>
     );
@@ -153,16 +159,27 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onA
     );
   }
 
-  function drawingRows(d: TreeDrawing, depth: number) {
+  /** Layers of every unnamed drawing in a folder as one list; each opens its own drawing. A name used twice says which sheet. */
+  function inlineLayers(ds: TreeDrawing[], depth: number) {
+    if (!ds.length) return null;
+    const seen = new Map<string, number>();
+    ds.forEach((d) => d.layers.forEach((l) => seen.set(l.name.toLowerCase(), (seen.get(l.name.toLowerCase()) ?? 0) + 1)));
+    return ds.flatMap((d, i) => [
+      ...d.layers.map((l) => layerRow(d, l, depth, ds.length > 1 && (seen.get(l.name.toLowerCase()) ?? 0) > 1 ? `sheet ${i + 1}` : undefined)),
+      addLayerRow(d, depth),
+    ]);
+  }
+
+  function drawingRows(d: TreeDrawing, depth: number, label: string) {
     const c = drawingCount(d);
     const o = isOpen(d.id);
     const here = current?.markupId === d.id;
     return (
       <div key={d.id}>
-        <button type="button" onClick={() => toggle(d.id)} aria-expanded={o} className={`flex ${rowH} w-full items-center gap-2 rounded-xl pr-3 text-left hover:bg-paper ${here ? "text-indigo-dark" : "text-ink"}`} style={pad(depth)}>
+        <button type="button" onClick={() => toggle(d.id)} aria-expanded={o} className={`flex ${rowH} w-full items-center gap-2 rounded-xl pr-3 text-left ${here ? "bg-indigo-tint text-indigo-dark" : "text-ink hover:bg-paper"}`} style={pad(depth)}>
           <Chevron open={o} />
           <SheetIcon />
-          <span className={`min-w-0 grow truncate ${roomy ? "text-[17px]" : "text-[15px]"} font-bold`}>{d.reference}</span>
+          <span className={`min-w-0 grow truncate ${roomy ? "text-[17px]" : "text-[15px]"} font-bold`}>{label}</span>
           <Count done={c.done} total={c.total} />
         </button>
         {o ? (
@@ -177,16 +194,17 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onA
 
   function folderRows(f: TreeFolder, depth: number): ReactNode {
     const o = isOpen(f.id);
-    const only = soleDrawing(shownTree, f.id);
+    const { inline, named } = folderDrawings(shownTree, f.id);
+    const subs = subFolders(shownTree, f.id);
     const c = folderCount(shownTree, f.id);
-    const here = !!current && folderPath(tree, tree.drawings.find((d) => d.id === current.markupId)?.folderId ?? null).some((x) => x.id === f.id);
+    const here = onPath.has(f.id);
     return (
       <div key={f.id}>
         <div className="group flex items-center">
           {renaming === f.id ? (
             <NameInput initial={f.name} label="Folder name" onDone={(n) => rename(f, n)} style={pad(depth)} />
           ) : (
-            <button type="button" onClick={() => toggle(f.id)} aria-expanded={o} className={`flex ${rowH} min-w-0 grow items-center gap-2 rounded-xl pr-2 text-left hover:bg-paper ${here ? "text-indigo-dark" : "text-ink"}`} style={pad(depth)}>
+            <button type="button" onClick={() => toggle(f.id)} aria-expanded={o} className={`flex ${rowH} min-w-0 grow items-center gap-2 rounded-xl pr-2 text-left ${here ? "bg-indigo-tint text-indigo-dark" : "text-ink hover:bg-paper"}`} style={pad(depth)}>
               <Chevron open={o} />
               <FolderIcon open={o} />
               <span className={`min-w-0 grow truncate ${roomy ? "text-[17px]" : "text-[15px]"} font-extrabold`}>{f.name}</span>
@@ -201,23 +219,26 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onA
         </div>
         {menu === f.id ? (
           <div className="my-1 flex flex-wrap gap-1.5 pr-2" style={{ paddingLeft: 6 + (depth + 1) * 18 }}>
+            <Link href={`/projects/${projectId}/add-drawing?folder=${f.id}`} onClick={() => { setMenu(null); onNavigate?.(); }} className={`${menuCls} border-indigo bg-indigo text-white hover:text-white`}>Upload a drawing here</Link>
             <MenuBtn onClick={() => { setMenu(null); setAdding(f.id); if (!open.has(f.id)) toggle(f.id); }}>New folder inside</MenuBtn>
-            <Link href={`/projects/${projectId}/add-drawing?folder=${f.id}`} onClick={() => { setMenu(null); onNavigate?.(); }} className={menuCls}>Add a drawing here</Link>
             {isAdmin ? <MenuBtn onClick={() => { setMenu(null); setRenaming(f.id); }}>Rename</MenuBtn> : null}
             {isAdmin ? <MenuBtn danger onClick={() => remove(f)}>Delete</MenuBtn> : null}
           </div>
         ) : null}
         {o ? (
           <div>
-            {only
-              ? [...only.layers.map((l) => layerRow(only, l, depth + 1)), addLayerRow(only, depth + 1)]
-              : [
-                  ...subFolders(shownTree, f.id).map((s) => folderRows(s, depth + 1)),
-                  ...drawingsIn(shownTree, f.id).map((d) => drawingRows(d, depth + 1)),
-                ]}
+            {inlineLayers(inline, depth + 1)}
+            {subs.map((s) => folderRows(s, depth + 1))}
+            {named.map(({ d, label }) => drawingRows(d, depth + 1, label))}
             {adding === f.id ? <NameInput initial="" label="New folder name" placeholder="Folder name, like Level 2" onDone={(n) => addFolder(f.id, n)} style={pad(depth + 1)} /> : null}
-            {!only && !subFolders(shownTree, f.id).length && !drawingsIn(shownTree, f.id).length && adding !== f.id ? (
-              <p className="py-2 text-sm text-muted" style={pad(depth + 1)}>Empty. Use the dots to add a folder or a drawing.</p>
+            {!inline.length && !subs.length && !named.length && adding !== f.id ? (
+              canEdit ? (
+                <Link href={`/projects/${projectId}/add-drawing?folder=${f.id}`} onClick={onNavigate} className={`flex ${rowH} items-center gap-2 rounded-xl pr-3 text-[15px] font-bold text-indigo no-underline hover:bg-paper`} style={pad(depth + 1)}>
+                  <span className="ml-1 text-lg leading-none">+</span> Upload a drawing here
+                </Link>
+              ) : (
+                <p className="py-2 text-sm text-muted" style={pad(depth + 1)}>Nothing here yet.</p>
+              )
             ) : null}
           </div>
         ) : null}
@@ -226,13 +247,13 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onA
   }
 
   const top = subFolders(shownTree, null);
-  const loose = drawingsIn(shownTree, null);
+  const loose = folderDrawings(shownTree, null).named;
 
   return (
     <div className="flex flex-col">
       {top.map((f) => folderRows(f, 0))}
-      {loose.map((d) => drawingRows(d, 0))}
-      {adding === null ? <NameInput initial="" label="New folder name" placeholder="Folder name, like Block A" onDone={(n) => addFolder(null, n)} style={pad(0)} /> : null}
+      {loose.map(({ d, label }) => drawingRows(d, 0, label))}
+      {adding === null ? <NameInput initial="" label="New folder name" placeholder="Like Block A1 or Drainage" onDone={(n) => addFolder(null, n)} style={pad(0)} /> : null}
       {searching && !shownTree.drawings.length ? <p className="px-2 py-3 text-[15px] text-muted">Nothing matches &ldquo;{query.trim()}&rdquo;.</p> : null}
       {error ? (
         <p role="alert" className="mt-2 rounded-2xl bg-orange-tint px-3 py-2 text-sm font-semibold text-orange-dark">

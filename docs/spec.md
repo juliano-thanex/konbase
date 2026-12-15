@@ -73,3 +73,10 @@ Project > Markup (an uploaded drawing page with the user's own free-text referen
 - **Tools:** Box, Shape, Line, Pen, Text. Line is a highlighter polyline with Thin, Medium or Thick. Corner dots are small, with a bigger invisible grab area and a magnifier under the finger.
 - **Phones:** the drawing fills the screen. Small floating controls (back, breadcrumb, menu, status, Mark) hide with a tap on empty drawing. Drawing mode shows a slim tool dock. Naming a mark uses a sheet that keeps the drawing visible, zoomed to the new mark (beside it in landscape).
 - **Camera:** stays open until Done. Shows the mark and location at the top and the photo count top right, thumbnails along the bottom. A note can go on each photo; it clears after each photo unless "Keep for the next photos" is on. The note is stamped on the photo under the location. If the live camera is blocked, the phone's own camera is used.
+
+### Locations change (16 Dec 2026, later)
+
+- Folders are the **locations** (Location > sub-location > layers). There is no separate Location field: a drawing's stamp is its location path ("A1 - Level 7"), plus a drawing name only if it needs one (like DR-101 in Drainage).
+- On desktop the locations sit under Markups in the side menu on every project screen, including the drawing screen. The open location is tinted and the open layer filled, so you always see where you are.
+- Upload a drawing from a location's dots ("Upload a drawing here"). The form shows the location with a Change picker laid out like the side menu.
+- Drawings with no name of their own put their layers straight under their location. Two drawings on one level read as one list of layers (Slabs and Columns from drawing 1, Walls and Stairs from drawing 2); each layer opens its own drawing. A layer name used on both says which sheet.
