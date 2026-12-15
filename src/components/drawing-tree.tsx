@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { LocationDrawings } from "@/components/location-drawings";
 import { drawingCount, drawingsIn, folderCount, folderDrawings, folderPath, moveTargets, subFolders, type Tree, type TreeDrawing, type TreeFolder, type TreeLayer } from "@/lib/tree";
 
 type Props = {
@@ -13,8 +14,11 @@ type Props = {
   current?: { markupId: string; layerId: string } | null;
   /** A layer of the open drawing was picked: switch in place instead of loading the page again. */
   onPickLayer?: (layerId: string) => void;
-  /** Add a layer to the open drawing. */
-  onAddLayer?: () => void;
+  /** A drawing's layers were changed (or it was deleted) from a location's Manage panel. */
+  onDrawingChanged?: (markupId: string, deleted: boolean) => void;
+  /** Show the box to name a new top-level folder (opened from the Markups dots). */
+  topAdd?: boolean;
+  onTopAddDone?: () => void;
   /** Any link was followed (a sheet closes). */
   onNavigate?: () => void;
   canEdit: boolean;
@@ -31,12 +35,13 @@ const openKey = (projectId: string) => `kb:tree-open:${projectId}`;
  * The drawings as a tree: folders (Block > Level) open to show their drawings, drawings open to show
  * their layers. Tap a layer to open it. A folder with one drawing shows its layers straight under it.
  */
-export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onAddLayer, onNavigate, canEdit, isAdmin, query = "", roomy }: Props) {
+export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onDrawingChanged, topAdd, onTopAddDone, onNavigate, canEdit, isAdmin, query = "", roomy }: Props) {
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [adding, setAdding] = useState<string | null | undefined>(undefined); // folder id, null for the top, undefined when closed
   const [menu, setMenu] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
+  const [managing, setManaging] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Remember what was opened out, and always open the way down to the current drawing.
@@ -86,7 +91,11 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onA
 
   async function addFolder(parentId: string | null, raw: string) {
     const name = raw.trim().replace(/\s+/g, " ");
-    if (!name) return setAdding(undefined);
+    if (!name) {
+      setAdding(undefined);
+      if (parentId === null) onTopAddDone?.();
+      return;
+    }
     setError(null);
     const id = crypto.randomUUID();
     const sort = Math.max(-1, ...subFolders(tree, parentId).map((f) => f.sort)) + 1;
@@ -94,6 +103,7 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onA
     if (e) return setError(e.code === "23505" ? `There is already a folder called ${name} here.` : "Could not add the folder. Check your signal and try again.");
     onTree?.({ ...tree, folders: [...tree.folders, { id, parentId, name, sort }] });
     setAdding(undefined);
+    if (parentId === null) onTopAddDone?.();
     if (parentId && !open.has(parentId)) toggle(parentId);
   }
 
@@ -162,14 +172,7 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onA
     );
   }
 
-  function addLayerRow(d: TreeDrawing, depth: number) {
-    if (!onAddLayer || !canEdit || current?.markupId !== d.id) return null;
-    return (
-      <button key="add-layer" type="button" onClick={onAddLayer} className={`flex ${rowH} w-full items-center gap-2.5 rounded-xl pr-3 text-left text-[15px] font-bold text-indigo hover:bg-paper`} style={pad(depth)}>
-        <span className="ml-0.5 text-lg leading-none">+</span> Add a layer
-      </button>
-    );
-  }
+
 
   /** Layers of every unnamed drawing in a folder as one list; each opens its own drawing. A name used twice says which sheet. */
   function inlineLayers(ds: TreeDrawing[], depth: number) {
@@ -178,7 +181,6 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onA
     ds.forEach((d) => d.layers.forEach((l) => seen.set(l.name.toLowerCase(), (seen.get(l.name.toLowerCase()) ?? 0) + 1)));
     return ds.flatMap((d, i) => [
       ...d.layers.map((l) => layerRow(d, l, depth, ds.length > 1 && (seen.get(l.name.toLowerCase()) ?? 0) > 1 ? `sheet ${i + 1}` : undefined)),
-      addLayerRow(d, depth),
     ]);
   }
 
@@ -197,7 +199,6 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onA
         {o ? (
           <div>
             {d.layers.map((l) => layerRow(d, l, depth + 1))}
-            {addLayerRow(d, depth + 1)}
           </div>
         ) : null}
       </div>
@@ -232,8 +233,13 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onA
         {menu === f.id ? (
           <div className="my-1 mr-2 grid grid-cols-3 gap-1.5" style={{ marginLeft: 6 + (depth + 1) * (roomy ? 18 : 14) }}>
             <Link href={`/projects/${projectId}/add-drawing?folder=${f.id}`} onClick={() => { setMenu(null); onNavigate?.(); }} aria-label={`Upload a drawing to ${f.name}`} className={`${tileBase} border-indigo bg-indigo text-white hover:bg-indigo-dark hover:text-white`}>
-              <TileIcon d="M12 16V4M7 9l5-5 5 5M5 20h14" /> Drawing
+              <TileIcon d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M12 11v6M9 14h6" /> Drawing
             </Link>
+            {drawingsIn(tree, f.id).length ? (
+              <button type="button" aria-label={`Manage the drawings and layers in ${f.name}`} onClick={() => { setMenu(null); setManaging(f.id); }} className={tile}>
+                <TileIcon d="M4 6h16M4 12h16M4 18h10" /> Manage
+              </button>
+            ) : null}
             <button type="button" aria-label={`New folder inside ${f.name}`} onClick={() => { setMenu(null); setAdding(f.id); if (!open.has(f.id)) toggle(f.id); }} className={tile}>
               <TileIcon d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5zM12 11v6M9 14h6" /> Folder
             </button>
@@ -277,13 +283,7 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onA
             {named.map(({ d, label }) => drawingRows(d, depth + 1, label))}
             {adding === f.id ? <NameInput initial="" label="New folder name" placeholder="Folder name, like Level 2" onDone={(n) => addFolder(f.id, n)} style={pad(depth + 1)} /> : null}
             {!inline.length && !subs.length && !named.length && adding !== f.id ? (
-              canEdit ? (
-                <Link href={`/projects/${projectId}/add-drawing?folder=${f.id}`} onClick={onNavigate} className={`flex ${rowH} items-center gap-2 rounded-xl pr-3 text-[15px] font-bold text-indigo no-underline hover:bg-paper`} style={pad(depth + 1)}>
-                  <span className="ml-1 text-lg leading-none">+</span> Drawing
-                </Link>
-              ) : (
-                <p className="py-2 text-sm text-muted" style={pad(depth + 1)}>Nothing here yet.</p>
-              )
+              <p className="py-2 text-sm text-muted" style={pad(depth + 1)}>Empty</p>
             ) : null}
           </div>
         ) : null}
@@ -298,17 +298,24 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onA
     <div className="flex flex-col">
       {top.map((f) => folderRows(f, 0))}
       {loose.map(({ d, label }) => drawingRows(d, 0, label))}
-      {adding === null ? <NameInput initial="" label="New folder name" placeholder="Like Block A1 or Drainage" onDone={(n) => addFolder(null, n)} style={pad(0)} /> : null}
+      {adding === null || topAdd ? <NameInput initial="" label="New folder name" placeholder="Like Block A1 or Drainage" onDone={(n) => addFolder(null, n)} style={pad(0)} /> : null}
       {searching && !shownTree.drawings.length ? <p className="px-2 py-3 text-[15px] text-muted">Nothing matches &ldquo;{query.trim()}&rdquo;.</p> : null}
       {error ? (
         <p role="alert" className="mt-2 rounded-2xl bg-orange-tint px-3 py-2 text-sm font-semibold text-orange-dark">
           {error}
         </p>
       ) : null}
-      {canEdit && !searching && adding !== null ? (
-        <button type="button" onClick={() => setAdding(null)} className={`mt-1 flex ${rowH} items-center gap-2 rounded-xl px-2 text-left text-[15px] font-bold text-indigo hover:bg-paper`}>
-          <span className="text-lg leading-none">+</span> Folder
-        </button>
+      {managing ? (
+        <LocationDrawings
+          projectId={projectId}
+          folderId={managing}
+          tree={tree}
+          onTree={onTree}
+          canEdit={canEdit}
+          isAdmin={isAdmin}
+          onChanged={onDrawingChanged}
+          onClose={() => setManaging(null)}
+        />
       ) : null}
     </div>
   );

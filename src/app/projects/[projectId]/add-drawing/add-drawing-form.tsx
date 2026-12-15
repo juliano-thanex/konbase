@@ -79,9 +79,7 @@ export function AddDrawingForm({ projectId, revision, tree: initialTree = EMPTY_
   useEffect(() => {
     if (!savedRef.current) return;
     savedRef.current = false;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset when the page is shown again
     startAgain();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function startAgain() {

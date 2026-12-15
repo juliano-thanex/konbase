@@ -1,9 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
-import { ChevronRight, PlusIcon } from "@/components/ui";
 import type { Nav } from "@/lib/nav";
 import { dayMonth } from "@/lib/marks";
 import type { Tree } from "@/lib/tree";
@@ -73,19 +72,12 @@ function useParts(projectId: string) {
   return { markHref, statusPill, thumb, feedMeta, bar, preview };
 }
 
-function AddDrawingLink({ projectId, cls }: { projectId: string; cls: string }) {
-  return (
-    <Link href={`/projects/${projectId}/add-drawing`} className={`flex items-center justify-center gap-2 rounded-full bg-indigo font-bold text-white no-underline hover:bg-indigo-dark hover:text-white ${cls}`}>
-      <PlusIcon /> Add drawing
-    </Link>
-  );
-}
 
 function FirstDrawing({ projectId, canEdit }: { projectId: string; canEdit: boolean }) {
   return canEdit ? (
-    <Link href={`/projects/${projectId}/add-drawing`} className="mt-6 flex flex-col items-center gap-2 rounded-card-lg border-2 border-dashed border-[#C9C2B2] bg-cream px-6 py-10 text-center text-ink no-underline hover:border-indigo hover:text-ink">
+    <Link href={`/projects/${projectId}/markups`} className="mt-6 flex flex-col items-center gap-2 rounded-card-lg border-2 border-dashed border-[#C9C2B2] bg-cream px-6 py-10 text-center text-ink no-underline hover:border-indigo hover:text-ink">
       <span className="text-lg font-extrabold">Add your first drawing</span>
-      <span className="text-[15px] text-muted">Upload the PDF, say where it is, and start marking progress.</span>
+      <span className="text-[15px] text-muted">In Markups, make a folder for the location, like A1. Then use its dots to upload the drawing.</span>
     </Link>
   ) : (
     <p className="mt-6 text-[15px] text-muted">No drawings on this project yet.</p>
@@ -174,14 +166,29 @@ export function DashboardView({ nav, companyId, projectId, cards, feed, tree, ca
 export function MarkupsView({ nav, companyId, projectId, cards, tree: initialTree, canEdit, isAdmin }: HomeProps) {
   const [q, setQ] = useState("");
   const [tree, setTree] = useState(initialTree);
+  const [topMenu, setTopMenu] = useState(false);
+  const [topAdd, setTopAdd] = useState(false);
 
   return (
     <AppShell nav={nav} companyId={companyId} projectId={projectId} active="markups" tree={initialTree} canEdit={canEdit} isAdmin={isAdmin}>
       <div className="flex w-full flex-col px-5 pb-16 lg:mx-auto lg:max-w-[760px] lg:px-10 lg:pt-9 lg:pb-12">
         <div className="mt-[22px] flex flex-wrap items-center gap-3.5 lg:mt-0">
           <h1 className="mr-auto text-[32px] font-extrabold tracking-[-0.8px] lg:text-[34px]">Markups</h1>
+          {canEdit ? (
+            <button type="button" aria-label="More for Markups" aria-expanded={topMenu} onClick={() => setTopMenu((o) => !o)} className="flex size-12 items-center justify-center rounded-full border-2 border-line bg-white text-ink lg:hidden">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
+            </button>
+          ) : null}
         </div>
-        <p className="mt-1 text-[15px] text-muted">Open a location, like a block, then a level, then tap the layer you want. Upload a drawing with the dots on any location.</p>
+        {topMenu ? (
+          <div className="mt-3 grid grid-cols-3 gap-1.5 lg:hidden">
+            <button type="button" onClick={() => { setTopMenu(false); setTopAdd(true); }} aria-label="New top folder, like a block" className="flex h-[58px] flex-col items-center justify-center gap-1 rounded-2xl border-2 border-line bg-white text-[13px] font-bold text-ink">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5zM12 11v6M9 14h6" /></svg>
+              Folder
+            </button>
+          </div>
+        ) : null}
+        <p className="mt-1 text-[15px] text-muted">Open a location, then tap a layer. Use the dots for everything else.</p>
 
         {cards.length ? (
           <label className="mt-4 flex lg:hidden h-[52px] items-center gap-2.5 rounded-full border-2 border-line bg-white pr-1 pl-4 focus-within:border-indigo">
@@ -209,11 +216,11 @@ export function MarkupsView({ nav, companyId, projectId, cards, tree: initialTre
         ) : null}
 
         {!cards.length && !tree.folders.length ? (
-          <p className="mt-4 text-[15px] text-muted">{canEdit ? "Start with a location, like A1 or Drainage. Then use its dots to upload a drawing." : "No drawings on this project yet."}</p>
+          <p className="mt-4 text-[15px] text-muted">{canEdit ? "Use the dots to make your first folder, like A1 or Drainage. Then use its dots to upload a drawing." : "No drawings on this project yet."}</p>
         ) : null}
 
         <div className="mt-4 rounded-[22px] border border-line-soft bg-cream p-2 lg:hidden">
-          <DrawingTree projectId={projectId} tree={tree} onTree={setTree} canEdit={canEdit} isAdmin={isAdmin} query={q} roomy />
+          <DrawingTree projectId={projectId} tree={tree} onTree={setTree} canEdit={canEdit} isAdmin={isAdmin} query={q} roomy topAdd={topAdd} onTopAddDone={() => setTopAdd(false)} />
         </div>
         {cards.length || tree.folders.length ? (
           <div className="mt-6 hidden items-center gap-4 rounded-[22px] border border-line-soft bg-cream p-6 lg:flex">
@@ -221,7 +228,7 @@ export function MarkupsView({ nav, companyId, projectId, cards, tree: initialTre
               <path d="M15 18l-6-6 6-6" />
             </svg>
             <p className="text-base text-muted">
-              <b className="font-bold text-ink">Your locations are on the left, under Markups.</b> Open one and pick a layer. To upload a drawing, use the dots on the location it belongs to.
+              <b className="font-bold text-ink">Your locations are on the left, under Markups.</b> Open one and tap a layer. Use a location&apos;s dots to upload a drawing or manage its drawings and layers.
             </p>
           </div>
         ) : null}
@@ -231,14 +238,6 @@ export function MarkupsView({ nav, companyId, projectId, cards, tree: initialTre
   );
 }
 
-function PinIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4B4FD6" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
-      <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" />
-      <circle cx="12" cy="9.5" r="2.5" />
-    </svg>
-  );
-}
 
 function Stat({ value, label, cls = "" }: { value: string; label: string; cls?: string }) {
   return (

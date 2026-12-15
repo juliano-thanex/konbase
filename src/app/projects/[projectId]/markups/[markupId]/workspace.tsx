@@ -2,14 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { STANDARD_LAYERS } from "@/lib/layers";
 import { rememberProject } from "@/lib/last-project";
 import { LINE_WIDTHS, bbox, isUsable, shapesOf, suggestName, toPage, toPdf, type Layer, type Mark, type PageViewport, type ShapeType, type Status } from "@/lib/marks";
-import { drawingTrail, takenLayerNames, type Tree } from "@/lib/tree";
+import { drawingTrail, type Tree } from "@/lib/tree";
 import { DrawingTree } from "@/components/drawing-tree";
 import { ProjectSideNav } from "@/components/app-shell";
-import { Logo } from "@/components/ui";
 import { DrawingView, type Item, type Session, type ShownMark } from "./drawing-view";
 import { MarkForm } from "./mark-form";
 import { MarkSheet } from "./mark-sheet";
@@ -86,21 +85,16 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
   const [history, setHistory] = useState<Session[]>([]);
   const [savingShape, setSavingShape] = useState(false);
   const [vp, setVp] = useState<PageViewport | null>(null);
-  const [addingLayer, setAddingLayer] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   // Download: null = closed, "choose" = pick what, or straight to one mark.
   const [download, setDownload] = useState<null | "choose" | ExportScope>(null);
 
   const layer = layers.find((l) => l.id === layerId) ?? layers[0];
   const session: Session = history.length ? history[history.length - 1] : [];
+  const router = useRouter();
   const keep = usable(session);
   const layerMarks = useMemo(() => marks.filter((m) => m.layer_id === layer?.id), [marks, layer?.id]);
   const selected = selectedId ? marks.find((m) => m.id === selectedId) ?? null : null;
-  const counts = useMemo(() => {
-    const c = new Map<string, number>();
-    for (const m of marks) c.set(m.layer_id, (c.get(m.layer_id) ?? 0) + 1);
-    return c;
-  }, [marks]);
   const done = layerMarks.filter((m) => m.status === "done").length;
   const inProgress = layerMarks.length - done;
   const suggested = suggestName(layer?.name ?? "", layerMarks.map((m) => m.name));
@@ -403,6 +397,16 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
         onDownload={() => setDownload({ kind: "mark", markId: selected.id })}
       />
     ) : null;
+  // This drawing's layers were changed from a location's Manage panel: load it again (or leave if deleted).
+  const drawingChanged = (id: string, deleted: boolean) => {
+    if (id === markup.id && deleted) {
+      router.replace(back);
+      router.refresh();
+      return;
+    }
+    if (id !== markup.id) return;
+    window.location.reload();
+  };
   const treeEl = (onDone?: () => void) => (
     <DrawingTree
       projectId={projectId}
@@ -410,7 +414,7 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
       onTree={setTree}
       current={{ markupId: markup.id, layerId: layer.id }}
       onPickLayer={(id) => { pickLayer(id); onDone?.(); }}
-      onAddLayer={() => { onDone?.(); setAddingLayer(true); }}
+      onDrawingChanged={drawingChanged}
       onNavigate={onDone}
       canEdit={canEdit}
       isAdmin={isAdmin}
@@ -491,19 +495,6 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
             if (layerId === id) setLayerId(rest[0]?.id ?? "");
           }}
           onClose={() => setSettings(false)}
-        />
-      ) : null}
-      {addingLayer ? (
-        <AddLayerDialog
-          markupId={markup.id}
-          existing={layers}
-          taken={takenLayerNames(liveTree, liveTree.drawings.find((d) => d.id === markup.id)?.folderId ?? null, markup.id)}
-          onClose={() => setAddingLayer(false)}
-          onAdded={(l) => {
-            setLayers((ls) => [...ls, l]);
-            setAddingLayer(false);
-            pickLayer(l.id);
-          }}
         />
       ) : null}
       {notice ? (
@@ -622,7 +613,7 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
                 onTree={setTree}
                 current={{ markupId: markup.id, layerId: layer.id }}
                 onPickLayer={pickLayer}
-                onAddLayer={() => setAddingLayer(true)}
+                onDrawingChanged={drawingChanged}
                 canEdit={canEdit}
                 isAdmin={isAdmin}
               />
@@ -845,53 +836,6 @@ function BackIcon() {
   );
 }
 
-function AddLayerDialog({ markupId, existing, taken, onClose, onAdded }: { markupId: string; existing: Layer[]; taken: Set<string>; onClose: () => void; onAdded: (l: Layer) => void }) {
-  const [name, setName] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const have = new Set([...existing.map((l) => l.name.toLowerCase()), ...taken]);
-  const offers = STANDARD_LAYERS.filter((n) => !have.has(n.toLowerCase()));
-
-  async function add(raw: string) {
-    const n = raw.trim().replace(/\s+/g, " ");
-    if (!n) return setError("Type a name for the layer.");
-    if (have.has(n.toLowerCase())) return setError(`${n} is already a layer in this location. Pick another name.`);
-    setBusy(true);
-    setError(null);
-    const sort = Math.max(-1, ...existing.map((l) => l.sort_order)) + 1;
-    const { data, error: e } = await createClient().from("layers").insert({ markup_id: markupId, name: n, sort_order: sort }).select("id, name, sort_order").single();
-    setBusy(false);
-    if (e || !data) return setError(e?.code === "23505" ? `${n} is already a layer in this location. Pick another name.` : "Could not add the layer. Check your signal and try again.");
-    onAdded(data as Layer);
-  }
-
-  return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 lg:items-center" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label="Add a layer" onClick={(e) => e.stopPropagation()} className="w-full max-w-[480px] rounded-t-[28px] bg-paper p-5 pb-[max(env(safe-area-inset-bottom),24px)] lg:rounded-[28px] lg:p-7">
-        <h2 className="text-2xl font-extrabold tracking-[-0.5px]">Add a layer</h2>
-        {offers.length ? (
-          <div className="mt-4 flex flex-wrap gap-2">
-            {offers.map((n) => (
-              <button key={n} type="button" disabled={busy} onClick={() => add(n)} className="h-12 rounded-full border-2 border-line bg-cream px-[18px] text-base font-bold hover:border-indigo">
-                {n}
-              </button>
-            ))}
-          </div>
-        ) : null}
-        <span className="mt-5 block text-sm font-bold">Or your own</span>
-        <form
-          className="mt-2 flex gap-2"
-          onSubmit={(e) => { e.preventDefault(); void add(name); }}
-        >
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="Layer name" aria-label="Layer name" className="h-14 min-w-0 grow rounded-full border-2 border-line bg-white px-5 text-[17px] outline-none focus:border-indigo" />
-          <button type="submit" disabled={busy} className="h-14 rounded-full bg-indigo px-6 text-base font-bold text-white disabled:opacity-60">Add</button>
-        </form>
-        {error ? <p role="alert" className="mt-3 text-[15px] text-orange-dark">{error}</p> : null}
-        <button type="button" onClick={onClose} className="mt-4 h-12 w-full rounded-full text-base font-bold text-muted hover:text-ink">Cancel</button>
-      </div>
-    </div>
-  );
-}
 
 function EditIcon() {
   return (
