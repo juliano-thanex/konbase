@@ -1,0 +1,314 @@
+"use client";
+
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
+import { drawingCount, drawingsIn, folderCount, folderPath, soleDrawing, subFolders, type Tree, type TreeDrawing, type TreeFolder, type TreeLayer } from "@/lib/tree";
+
+type Props = {
+  projectId: string;
+  tree: Tree;
+  onTree?: (t: Tree) => void;
+  /** The drawing and layer open now, highlighted and opened out. */
+  current?: { markupId: string; layerId: string } | null;
+  /** A layer of the open drawing was picked: switch in place instead of loading the page again. */
+  onPickLayer?: (layerId: string) => void;
+  /** Add a layer to the open drawing. */
+  onAddLayer?: () => void;
+  /** Any link was followed (a sheet closes). */
+  onNavigate?: () => void;
+  canEdit: boolean;
+  isAdmin: boolean;
+  /** Words to look for in folder names and locations. */
+  query?: string;
+  /** Bigger rows for the Markups page. */
+  roomy?: boolean;
+};
+
+const openKey = (projectId: string) => `kb:tree-open:${projectId}`;
+
+/**
+ * The drawings as a tree: folders (Block > Level) open to show their drawings, drawings open to show
+ * their layers. Tap a layer to open it. A folder with one drawing shows its layers straight under it.
+ */
+export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onAddLayer, onNavigate, canEdit, isAdmin, query = "", roomy }: Props) {
+  const [open, setOpen] = useState<Set<string>>(() => new Set());
+  const [adding, setAdding] = useState<string | null | undefined>(undefined); // folder id, null for the top, undefined when closed
+  const [menu, setMenu] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // Remember what was opened out, and always open the way down to the current drawing.
+  useEffect(() => {
+    let saved: string[] = [];
+    try {
+      saved = JSON.parse(localStorage.getItem(openKey(projectId)) ?? "[]");
+    } catch {}
+    const next = new Set(saved);
+    const d = current ? tree.drawings.find((x) => x.id === current.markupId) : null;
+    if (d) {
+      folderPath(tree, d.folderId).forEach((f) => next.add(f.id));
+      next.add(d.id);
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from this device
+    setOpen(next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId, current?.markupId]);
+
+  const toggle = (id: string) =>
+    setOpen((o) => {
+      const n = new Set(o);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      try {
+        localStorage.setItem(openKey(projectId), JSON.stringify([...n]));
+      } catch {}
+      return n;
+    });
+
+  // Searching: keep drawings whose folders and location hold every word, and everything above them.
+  const q = query.trim().toLowerCase();
+  const words = q.split(/\s+/).filter(Boolean);
+  const shownTree = useMemo<Tree>(() => {
+    const words = q.split(/\s+/).filter(Boolean);
+    if (!words.length) return tree;
+    const drawings = tree.drawings.filter((d) => {
+      const hay = [...folderPath(tree, d.folderId).map((f) => f.name), d.reference].join(" ").toLowerCase();
+      return words.every((w) => hay.includes(w));
+    });
+    const keep = new Set<string>();
+    drawings.forEach((d) => folderPath(tree, d.folderId).forEach((f) => keep.add(f.id)));
+    return { folders: tree.folders.filter((f) => keep.has(f.id)), drawings };
+  }, [tree, q]);
+  const searching = words.length > 0;
+  const isOpen = (id: string) => searching || open.has(id);
+
+  async function addFolder(parentId: string | null, raw: string) {
+    const name = raw.trim().replace(/\s+/g, " ");
+    if (!name) return setAdding(undefined);
+    setError(null);
+    const id = crypto.randomUUID();
+    const sort = Math.max(-1, ...subFolders(tree, parentId).map((f) => f.sort)) + 1;
+    const { error: e } = await createClient().from("folders").insert({ id, project_id: projectId, parent_id: parentId, name, sort_order: sort });
+    if (e) return setError(e.code === "23505" ? `There is already a folder called ${name} here.` : "Could not add the folder. Check your signal and try again.");
+    onTree?.({ ...tree, folders: [...tree.folders, { id, parentId, name, sort }] });
+    setAdding(undefined);
+    if (parentId && !open.has(parentId)) toggle(parentId);
+  }
+
+  async function rename(f: TreeFolder, raw: string) {
+    const name = raw.trim().replace(/\s+/g, " ");
+    setRenaming(null);
+    if (!name || name === f.name) return;
+    setError(null);
+    const { data, error: e } = await createClient().from("folders").update({ name }).eq("id", f.id).select("id");
+    if (e || !data?.length) return setError(e?.code === "23505" ? `There is already a folder called ${name} here.` : "Could not rename the folder. Try again.");
+    onTree?.({ ...tree, folders: tree.folders.map((x) => (x.id === f.id ? { ...x, name } : x)) });
+  }
+
+  async function remove(f: TreeFolder) {
+    setMenu(null);
+    if (subFolders(tree, f.id).length || drawingsIn(tree, f.id).length) return setError(`${f.name} is not empty. Move or delete what is inside first.`);
+    setError(null);
+    const { data, error: e } = await createClient().from("folders").delete().eq("id", f.id).select("id");
+    if (e || !data?.length) return setError("Could not delete the folder. Try again.");
+    onTree?.({ ...tree, folders: tree.folders.filter((x) => x.id !== f.id) });
+  }
+
+  const pad = (depth: number) => ({ paddingLeft: 6 + depth * 18 });
+  const rowH = roomy ? "min-h-[52px]" : "min-h-11";
+
+  function layerRow(d: TreeDrawing, l: TreeLayer, depth: number) {
+    const on = current?.markupId === d.id && current.layerId === l.id;
+    const here = current?.markupId === d.id && !!onPickLayer;
+    const dot = l.total === 0 ? "bg-[#CFC8B8]" : l.done === l.total ? "bg-green" : "bg-orange";
+    return (
+      <Link
+        key={l.id}
+        href={`/projects/${projectId}/markups/${d.id}?layer=${l.id}`}
+        onClick={(e) => {
+          if (here) {
+            e.preventDefault();
+            onPickLayer?.(l.id);
+          }
+          onNavigate?.();
+        }}
+        aria-current={on ? "page" : undefined}
+        className={`flex ${rowH} items-center gap-2.5 rounded-xl pr-3 no-underline ${on ? "bg-indigo text-white hover:text-white" : "text-ink hover:bg-paper hover:text-ink"}`}
+        style={pad(depth)}
+      >
+        <span className={`ml-1.5 size-2.5 shrink-0 rounded-full ${on ? "bg-white" : dot}`} />
+        <span className={`min-w-0 grow truncate ${roomy ? "text-base" : "text-[15px]"} ${on ? "font-extrabold" : "font-semibold"}`}>{l.name}</span>
+        <span className={`shrink-0 text-xs font-bold tabular-nums ${on ? "text-white/80" : "text-muted"}`}>{l.total ? `${l.done}/${l.total}` : "0"}</span>
+      </Link>
+    );
+  }
+
+  function addLayerRow(d: TreeDrawing, depth: number) {
+    if (!onAddLayer || !canEdit || current?.markupId !== d.id) return null;
+    return (
+      <button key="add-layer" type="button" onClick={onAddLayer} className={`flex ${rowH} w-full items-center gap-2.5 rounded-xl pr-3 text-left text-[15px] font-bold text-indigo hover:bg-paper`} style={pad(depth)}>
+        <span className="ml-0.5 text-lg leading-none">+</span> Add a layer
+      </button>
+    );
+  }
+
+  function drawingRows(d: TreeDrawing, depth: number) {
+    const c = drawingCount(d);
+    const o = isOpen(d.id);
+    const here = current?.markupId === d.id;
+    return (
+      <div key={d.id}>
+        <button type="button" onClick={() => toggle(d.id)} aria-expanded={o} className={`flex ${rowH} w-full items-center gap-2 rounded-xl pr-3 text-left hover:bg-paper ${here ? "text-indigo-dark" : "text-ink"}`} style={pad(depth)}>
+          <Chevron open={o} />
+          <SheetIcon />
+          <span className={`min-w-0 grow truncate ${roomy ? "text-[17px]" : "text-[15px]"} font-bold`}>{d.reference}</span>
+          <Count done={c.done} total={c.total} />
+        </button>
+        {o ? (
+          <div>
+            {d.layers.map((l) => layerRow(d, l, depth + 1))}
+            {addLayerRow(d, depth + 1)}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  function folderRows(f: TreeFolder, depth: number): ReactNode {
+    const o = isOpen(f.id);
+    const only = soleDrawing(shownTree, f.id);
+    const c = folderCount(shownTree, f.id);
+    const here = !!current && folderPath(tree, tree.drawings.find((d) => d.id === current.markupId)?.folderId ?? null).some((x) => x.id === f.id);
+    return (
+      <div key={f.id}>
+        <div className="group flex items-center">
+          {renaming === f.id ? (
+            <NameInput initial={f.name} label="Folder name" onDone={(n) => rename(f, n)} style={pad(depth)} />
+          ) : (
+            <button type="button" onClick={() => toggle(f.id)} aria-expanded={o} className={`flex ${rowH} min-w-0 grow items-center gap-2 rounded-xl pr-2 text-left hover:bg-paper ${here ? "text-indigo-dark" : "text-ink"}`} style={pad(depth)}>
+              <Chevron open={o} />
+              <FolderIcon open={o} />
+              <span className={`min-w-0 grow truncate ${roomy ? "text-[17px]" : "text-[15px]"} font-extrabold`}>{f.name}</span>
+              <Count done={c.done} total={c.total} />
+            </button>
+          )}
+          {canEdit && !searching ? (
+            <button type="button" aria-label={`More for ${f.name}`} aria-expanded={menu === f.id} onClick={() => setMenu(menu === f.id ? null : f.id)} className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-paper hover:text-ink">
+              <DotsIcon />
+            </button>
+          ) : null}
+        </div>
+        {menu === f.id ? (
+          <div className="my-1 flex flex-wrap gap-1.5 pr-2" style={{ paddingLeft: 6 + (depth + 1) * 18 }}>
+            <MenuBtn onClick={() => { setMenu(null); setAdding(f.id); if (!open.has(f.id)) toggle(f.id); }}>New folder inside</MenuBtn>
+            <Link href={`/projects/${projectId}/add-drawing?folder=${f.id}`} onClick={() => { setMenu(null); onNavigate?.(); }} className={menuCls}>Add a drawing here</Link>
+            {isAdmin ? <MenuBtn onClick={() => { setMenu(null); setRenaming(f.id); }}>Rename</MenuBtn> : null}
+            {isAdmin ? <MenuBtn danger onClick={() => remove(f)}>Delete</MenuBtn> : null}
+          </div>
+        ) : null}
+        {o ? (
+          <div>
+            {only
+              ? [...only.layers.map((l) => layerRow(only, l, depth + 1)), addLayerRow(only, depth + 1)]
+              : [
+                  ...subFolders(shownTree, f.id).map((s) => folderRows(s, depth + 1)),
+                  ...drawingsIn(shownTree, f.id).map((d) => drawingRows(d, depth + 1)),
+                ]}
+            {adding === f.id ? <NameInput initial="" label="New folder name" placeholder="Folder name, like Level 2" onDone={(n) => addFolder(f.id, n)} style={pad(depth + 1)} /> : null}
+            {!only && !subFolders(shownTree, f.id).length && !drawingsIn(shownTree, f.id).length && adding !== f.id ? (
+              <p className="py-2 text-sm text-muted" style={pad(depth + 1)}>Empty. Use the dots to add a folder or a drawing.</p>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  const top = subFolders(shownTree, null);
+  const loose = drawingsIn(shownTree, null);
+
+  return (
+    <div className="flex flex-col">
+      {top.map((f) => folderRows(f, 0))}
+      {loose.map((d) => drawingRows(d, 0))}
+      {adding === null ? <NameInput initial="" label="New folder name" placeholder="Folder name, like Block A" onDone={(n) => addFolder(null, n)} style={pad(0)} /> : null}
+      {searching && !shownTree.drawings.length ? <p className="px-2 py-3 text-[15px] text-muted">Nothing matches &ldquo;{query.trim()}&rdquo;.</p> : null}
+      {error ? (
+        <p role="alert" className="mt-2 rounded-2xl bg-orange-tint px-3 py-2 text-sm font-semibold text-orange-dark">
+          {error}
+        </p>
+      ) : null}
+      {canEdit && !searching && adding !== null ? (
+        <button type="button" onClick={() => setAdding(null)} className={`mt-1 flex ${rowH} items-center gap-2 rounded-xl px-2 text-left text-[15px] font-bold text-indigo hover:bg-paper`}>
+          <span className="text-lg leading-none">+</span> New folder
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+const menuCls = "flex h-11 items-center rounded-full border-2 border-line bg-white px-3.5 text-sm font-bold text-ink no-underline hover:border-indigo hover:text-ink";
+function MenuBtn({ children, onClick, danger }: { children: ReactNode; onClick: () => void; danger?: boolean }) {
+  return (
+    <button type="button" onClick={onClick} className={`${menuCls} ${danger ? "border-[#E9B4AD] text-[#B4372A]" : ""}`}>
+      {children}
+    </button>
+  );
+}
+
+function NameInput({ initial, label, placeholder, onDone, style }: { initial: string; label: string; placeholder?: string; onDone: (name: string) => void; style?: React.CSSProperties }) {
+  const [v, setV] = useState(initial);
+  return (
+    <form className="flex grow items-center gap-1.5 py-1 pr-1" style={style} onSubmit={(e) => { e.preventDefault(); onDone(v); }}>
+      <input
+        autoFocus
+        aria-label={label}
+        placeholder={placeholder}
+        value={v}
+        maxLength={60}
+        onChange={(e) => setV(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Escape") onDone(initial); }}
+        className="h-11 min-w-0 grow rounded-full border-2 border-indigo bg-white px-4 text-[15px] font-bold outline-none"
+      />
+      <button type="submit" className="h-11 shrink-0 rounded-full bg-indigo px-4 text-sm font-bold text-white">Save</button>
+    </form>
+  );
+}
+
+function Count({ done, total }: { done: number; total: number }) {
+  if (!total) return null;
+  return <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-extrabold tabular-nums ${done === total ? "bg-green-tint text-green-dark" : "bg-[#ECE7DC] text-muted"}`}>{done}/{total}</span>;
+}
+
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`shrink-0 text-muted transition-transform ${open ? "rotate-90" : ""}`}>
+      <path d="m9 6 6 6-6 6" />
+    </svg>
+  );
+}
+function FolderIcon({ open }: { open: boolean }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill={open ? "#E7E7FB" : "none"} stroke="#4B4FD6" strokeWidth="2" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
+      <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z" />
+    </svg>
+  );
+}
+function SheetIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-muted">
+      <path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z" />
+      <path d="M14 3v5h5" />
+    </svg>
+  );
+}
+function DotsIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <circle cx="5" cy="12" r="2" />
+      <circle cx="12" cy="12" r="2" />
+      <circle cx="19" cy="12" r="2" />
+    </svg>
+  );
+}

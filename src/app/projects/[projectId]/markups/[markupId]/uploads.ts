@@ -7,7 +7,7 @@ import { extOf } from "@/lib/storage";
 /** Suggested document names (CLAUDE.md). */
 export const DOC_NAMES = ["QA form", "Cube results", "Delivery ticket"];
 
-export type PendingPhoto = { key: string; url: string; file: File };
+export type PendingPhoto = { key: string; url: string; file: File; note?: string | null };
 export type PendingDoc = { key: string; file: File; name: string };
 
 /** Picked photos with a preview straight away. They are shrunk and stamped when saved, with the final reference. */
@@ -35,7 +35,8 @@ export async function queueUploads(
   const { projectId, markupId, markId } = where;
   const items: QueueItem[] = [];
   for (const p of photos) {
-    const img = await prepareImage(p.file, 2000, stamp);
+    const note = p.note?.trim() || null;
+    const img = await prepareImage(p.file, 2000, stamp ? { ...stamp, note } : undefined);
     const id = crypto.randomUUID();
     const path = `${projectId}/${markupId}/${markId}/${id}.${img.type === "image/jpeg" ? "jpg" : extOf("", img.type)}`;
     items.push({

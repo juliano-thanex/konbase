@@ -6,6 +6,8 @@ import { AppShell } from "@/components/app-shell";
 import { ChevronRight, PlusIcon } from "@/components/ui";
 import type { Nav } from "@/lib/nav";
 import { dayMonth } from "@/lib/marks";
+import type { Tree } from "@/lib/tree";
+import { DrawingTree } from "@/components/drawing-tree";
 
 export type MarkupCard = { id: string; reference: string; layers: string[]; done: number; inProgress: number; previewUrl: string | null };
 export type FeedItem = {
@@ -16,7 +18,7 @@ export type FeedItem = {
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-type HomeProps = { nav: Nav; companyId: string; projectId: string; cards: MarkupCard[]; feed: FeedItem[]; canEdit: boolean };
+type HomeProps = { nav: Nav; companyId: string; projectId: string; cards: MarkupCard[]; feed: FeedItem[]; tree: Tree; canEdit: boolean; isAdmin: boolean };
 
 /** Shared bits for the Dashboard and the Markups list. */
 function useParts(projectId: string) {
@@ -168,28 +170,22 @@ export function DashboardView({ nav, companyId, projectId, cards, feed, canEdit 
   );
 }
 
-/** Markups: just the drawings, each with its location big and clear. */
-export function MarkupsView({ nav, companyId, projectId, cards, canEdit }: HomeProps) {
+/** Markups: the drawings as a tree, Block > Level > layers. Tap a layer to open it. */
+export function MarkupsView({ nav, companyId, projectId, cards, tree: initialTree, canEdit, isAdmin }: HomeProps) {
   const [q, setQ] = useState("");
-  const { bar, preview } = useParts(projectId);
-  const query = q.trim().toLowerCase();
-  // Every word must appear somewhere in the location, in any order: "level 2 block a" finds "Block A Level 2".
-  const shown = useMemo(() => {
-    const words = query.split(/\s+/).filter(Boolean);
-    return words.length ? cards.filter((c) => words.every((w) => c.reference.toLowerCase().includes(w))) : cards;
-  }, [cards, query]);
+  const [tree, setTree] = useState(initialTree);
 
   return (
     <AppShell nav={nav} companyId={companyId} projectId={projectId} active="markups">
-      <div className="flex w-full flex-col px-5 pb-16 lg:mx-auto lg:max-w-[1180px] lg:px-10 lg:pt-9 lg:pb-12">
+      <div className="flex w-full flex-col px-5 pb-16 lg:mx-auto lg:max-w-[760px] lg:px-10 lg:pt-9 lg:pb-12">
         <div className="mt-[22px] flex flex-wrap items-center gap-3.5 lg:mt-0">
           <h1 className="mr-auto text-[32px] font-extrabold tracking-[-0.8px] lg:text-[34px]">Markups</h1>
           {canEdit ? <AddDrawingLink projectId={projectId} cls="hidden h-12 px-5 text-base lg:flex" /> : null}
         </div>
-        <p className="mt-1 text-[15px] text-muted">Your drawings. Tap one to open it.</p>
+        <p className="mt-1 text-[15px] text-muted">Open a block, then a level, then tap the layer you want.</p>
 
         {cards.length ? (
-          <label className="mt-4 flex h-[52px] items-center gap-2.5 rounded-full border-2 border-line bg-white pr-1 pl-4 focus-within:border-indigo lg:w-96">
+          <label className="mt-4 flex h-[52px] items-center gap-2.5 rounded-full border-2 border-line bg-white pr-1 pl-4 focus-within:border-indigo">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5E5A52" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
               <circle cx="11" cy="11" r="7" />
               <path d="m20 20-4-4" />
@@ -199,8 +195,8 @@ export function MarkupsView({ nav, companyId, projectId, cards, canEdit }: HomeP
               enterKeyHint="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              aria-label="Search by location"
-              placeholder="Search by location"
+              aria-label="Search by block, level or location"
+              placeholder="Search, like A1 level 7"
               className="min-w-0 grow bg-transparent text-base outline-none [&::-webkit-search-cancel-button]:hidden"
             />
             {q ? (
@@ -213,29 +209,13 @@ export function MarkupsView({ nav, companyId, projectId, cards, canEdit }: HomeP
           </label>
         ) : null}
 
-        {!cards.length ? <FirstDrawing projectId={projectId} canEdit={canEdit} /> : null}
-        {query && !shown.length ? <p className="mt-3 text-[15px] text-muted">No locations match &ldquo;{q.trim()}&rdquo;.</p> : null}
+        {!cards.length && !tree.folders.length ? <FirstDrawing projectId={projectId} canEdit={canEdit} /> : null}
 
-        <div className="mt-4 flex flex-col gap-2.5 lg:grid lg:grid-cols-[repeat(auto-fill,minmax(280px,1fr))] lg:gap-4">
-          {shown.map((c) => (
-            <Link key={c.id} href={`/projects/${projectId}/markups/${c.id}`} className="flex items-center gap-3.5 rounded-[20px] border border-line-soft bg-cream px-3 py-3 text-ink no-underline hover:border-indigo hover:text-ink lg:flex-col lg:items-stretch lg:gap-3 lg:rounded-[22px] lg:p-3.5">
-              {preview(c, "size-[76px] shrink-0 rounded-[14px] lg:h-[150px] lg:w-full")}
-              <span className="flex min-w-0 grow flex-col gap-1">
-                <span className="flex items-center gap-1.5">
-                  <PinIcon />
-                  <span className="truncate text-[20px] leading-tight font-extrabold">{c.reference}</span>
-                </span>
-                <span className="truncate text-sm text-muted">{c.layers.join(" · ")}</span>
-                {bar(c)}
-              </span>
-              <span className="lg:hidden">
-                <ChevronRight />
-              </span>
-            </Link>
-          ))}
+        <div className="mt-4 rounded-[22px] border border-line-soft bg-cream p-2">
+          <DrawingTree projectId={projectId} tree={tree} onTree={setTree} canEdit={canEdit} isAdmin={isAdmin} query={q} roomy />
         </div>
 
-        {canEdit && cards.length ? <AddDrawingLink projectId={projectId} cls="mt-4 h-btn w-full text-lg lg:hidden" /> : null}
+        {canEdit ? <AddDrawingLink projectId={projectId} cls="mt-4 h-btn w-full text-lg lg:hidden" /> : null}
       </div>
     </AppShell>
   );

@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { deleteDrawing, deleteLayer } from "@/lib/remove";
 import { ButtonDots } from "@/components/loading-logo";
 import { ErrorText } from "@/components/ui";
+import { folderOptions, type Tree } from "@/lib/tree";
 
 type L = { id: string; name: string };
 type Confirm = null | { kind: "drawing" } | { kind: "layer"; layer: L };
@@ -17,13 +18,15 @@ const small = "h-11 shrink-0 rounded-full border-2 border-line bg-white px-4 tex
 
 /** Admins only: rename the drawing and its layers, upload a new revision, delete layers or the whole drawing. */
 export function DrawingSettings({
-  projectId, markupId, reference, layers, marks, onRenamed, onLayerRenamed, onLayerDeleted, onClose,
+  projectId, markupId, reference, layers, marks, tree, onMoved, onRenamed, onLayerRenamed, onLayerDeleted, onClose,
 }: {
   projectId: string;
   markupId: string;
   reference: string;
   layers: L[];
   marks: { id: string; layer_id: string }[];
+  tree: Tree;
+  onMoved: (folderId: string | null) => void;
   onRenamed: (reference: string) => void;
   onLayerRenamed: (id: string, name: string) => void;
   onLayerDeleted: (id: string) => void;
@@ -36,6 +39,8 @@ export function DrawingSettings({
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const currentFolder = tree.drawings.find((d) => d.id === markupId)?.folderId ?? null;
+  const [folder, setFolder] = useState<string>(currentFolder ?? "");
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && !busy && onClose();
@@ -56,6 +61,17 @@ export function DrawingSettings({
     if (e || !data?.length) return setError("Could not rename the drawing. Check your signal and try again.");
     onRenamed(clean);
     router.refresh();
+  }
+
+  async function move() {
+    const to = folder || null;
+    if (to === currentFolder) return;
+    setBusy("move");
+    setError(null);
+    const { data, error: e } = await createClient().from("markups").update({ folder_id: to }).eq("id", markupId).select("id");
+    setBusy(null);
+    if (e || !data?.length) return setError("Could not move the drawing. Check your signal and try again.");
+    onMoved(to);
   }
 
   async function renameLayer(l: L) {
@@ -144,6 +160,22 @@ export function DrawingSettings({
                 <input id="drawing-location" value={ref} maxLength={80} onChange={(e) => setRef(e.target.value)} onKeyDown={(e) => e.key === "Enter" && rename()} className={field} />
                 <button type="button" onClick={rename} disabled={!!busy || !ref.trim() || ref.trim() === reference} className={small}>
                   {busy === "rename" ? "Saving" : "Save"}
+                </button>
+              </div>
+            </section>
+
+            <section className="mt-6">
+              <label htmlFor="drawing-folder" className="text-[17px] font-extrabold">Folder</label>
+              <p className="text-[14px] text-muted">Where it sits in the list, like A1 › Level 7.</p>
+              <div className="mt-2 flex items-center gap-2">
+                <select id="drawing-folder" value={folder} onChange={(e) => setFolder(e.target.value)} className={`${field} appearance-none`}>
+                  <option value="">Not in a folder</option>
+                  {folderOptions(tree).map((f) => (
+                    <option key={f.id} value={f.id}>{f.label}</option>
+                  ))}
+                </select>
+                <button type="button" onClick={move} disabled={!!busy || (folder || null) === currentFolder} className={small}>
+                  {busy === "move" ? "Moving" : "Move"}
                 </button>
               </div>
             </section>

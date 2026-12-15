@@ -15,7 +15,15 @@ export type ShapeType = "box" | "square" | "circle" | "shape" | "line" | "polyli
 export type Status = "in_progress" | "done";
 export type Pt = [number, number];
 /** One drawn shape. A mark can hold many (several boxes for one pour, a line plus a note). */
-export type Shape = { type: ShapeType; points: Pt[]; text?: string | null };
+export type Shape = { type: ShapeType; points: Pt[]; text?: string | null; width?: number };
+
+/** Line and pen thickness, in page units, as a share of the page's long edge (16 Dec 2026). */
+export const LINE_WIDTHS = [
+  { id: "thin", label: "Thin", k: 1 / 500 },
+  { id: "medium", label: "Medium", k: 1 / 220 },
+  { id: "thick", label: "Thick", k: 1 / 90 },
+] as const;
+export const defaultLineWidth = (longEdge: number) => longEdge * LINE_WIDTHS[1].k;
 /** New marks save `shapes`; the first marks saved `points` for a single shape. */
 export type Geometry = { shapes?: Shape[]; points?: Pt[] };
 

@@ -64,3 +64,12 @@ Project > Markup (an uploaded drawing page with the user's own free-text referen
 - Every delete asks first in red ("It cannot be undone. Download it first if you need a copy.") and removes the stored photos and files too.
 - Can mark and Can view never see these buttons, and the database refuses them anyway.
 
+
+## Folders, drawing screen and camera (16 Dec 2026)
+
+- **Folder tree.** Markups is a tree, not cards: folders (like Block A1, then Level 7) hold drawings, and each drawing's layers (Slabs, Columns...) sit under it with a done/total count. A folder with one drawing shows its layers straight away. Search filters by block, level or location. Anyone who can edit adds folders; admins rename, move and delete them (only when empty). The same tree is the side bar on the drawing screen (desktop) and a drawer on phones, so the current layer is always shown and switching is one tap.
+- **Add a drawing** picks a folder (or makes a new one). The location follows the folder path until typed over. After saving, a "Drawing saved" screen offers Open the drawing or Add another drawing, and the form always starts empty again.
+- **Labels** sit in the middle of each mark at the drawing's own text size and stay that size as you zoom; small or crowded labels hide until you zoom in. Each area has a coloured edge (orange dashed for in progress, green solid for done) inside a thin white line, so touching pours stay apart.
+- **Tools:** Box, Shape, Line, Pen, Text. Line is a highlighter polyline with Thin, Medium or Thick. Corner dots are small, with a bigger invisible grab area and a magnifier under the finger.
+- **Phones:** the drawing fills the screen. Small floating controls (back, breadcrumb, menu, status, Mark) hide with a tap on empty drawing. Drawing mode shows a slim tool dock. Naming a mark uses a sheet that keeps the drawing visible, zoomed to the new mark (beside it in landscape).
+- **Camera:** stays open until Done. Shows the mark and location at the top and the photo count top right, thumbnails along the bottom. A note can go on each photo; it clears after each photo unless "Keep for the next photos" is on. The note is stamped on the photo under the location. If the live camera is blocked, the phone's own camera is used.

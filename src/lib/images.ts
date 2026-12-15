@@ -6,7 +6,7 @@
  */
 
 /** What goes on a photo stamp; the date and time are added from the photo. */
-export type PhotoStamp = { site?: string; location: string; reference: string };
+export type PhotoStamp = { site?: string; location: string; reference: string; note?: string | null };
 
 export type PreparedImage = { blob: Blob; type: string; width: number | null; height: number | null; takenAt: string | null };
 
@@ -33,7 +33,7 @@ export async function prepareImage(file: File, longEdge = 2000, stamp?: PhotoSta
   }
 }
 
-/** A dark strip along the bottom: project and address, date and time, location, reference, with the Konbase logo bottom right. */
+/** A dark strip along the bottom: project and address, date and time, location, the photo's note, reference, with the Konbase logo bottom right. */
 function drawStamp(ctx: CanvasRenderingContext2D, w: number, h: number, stamp: PhotoStamp, at: Date) {
   const size = Math.max(14, Math.round(Math.min(w, h) * 0.032));
   const pad = Math.round(size * 0.75);
@@ -44,6 +44,7 @@ function drawStamp(ctx: CanvasRenderingContext2D, w: number, h: number, stamp: P
     { text: stamp.site ?? "", weight: 700 },
     { text: when, weight: 500 },
     { text: stamp.location, weight: 500 },
+    { text: stamp.note?.trim() ? `Note: ${stamp.note.trim()}` : "", weight: 600 },
     { text: stamp.reference, weight: 800 },
   ].filter((r) => r.text);
   const band = rows.length * size + (rows.length - 1) * gap + pad * 2;

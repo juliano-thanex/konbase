@@ -4,11 +4,11 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Pointer
 import type { PDFPageProxy } from "pdfjs-dist";
 import { openPdf } from "@/lib/pdf";
 import { fetchDrawing } from "@/lib/storage";
-import { bbox, isUsable, shortDate, squareFrom, type PageViewport, type Pt, type ShapeType, type Status } from "@/lib/marks";
+import { bbox, defaultLineWidth, isUsable, squareFrom, type PageViewport, type Pt, type ShapeType, type Status } from "@/lib/marks";
 import { LoadingLogo } from "@/components/loading-logo";
 
 /** One shape on screen, points in page units (pdf.js viewport at scale 1). */
-export type Item = { type: ShapeType; pts: Pt[]; closed?: boolean; text?: string | null };
+export type Item = { type: ShapeType; pts: Pt[]; closed?: boolean; text?: string | null; width?: number };
 
 /** A mark ready to draw. */
 export type ShownMark = { id: string; name: string; status: Status; date: string | null; items: Item[] };
@@ -40,10 +40,23 @@ type Props = {
   onViewport?: (vp: PageViewport) => void;
   hint?: ReactNode;
   desktopControls?: boolean;
+  /** Thickness for new lines and pen strokes, in page units. */
+  lineWidth?: number;
+  /** Show the session but do not change it (naming a new mark): pan and zoom only. */
+  locked?: boolean;
+  /** Zoom to this part of the page (page units) whenever `key` changes, keeping `bottom` px free for a sheet. */
+  focus?: { key: string; rect: { x1: number; y1: number; w: number; h: number }; bottom?: number; right?: number } | null;
+  /** Tap on an empty part of the drawing when nothing is selected (phones hide or show the controls). */
+  onEmptyTap?: () => void;
+  /** Space taken by floating controls, so the hint and zoom buttons sit clear of them. */
+  insets?: { top?: number; bottom?: number };
 };
 
 export function DrawingView(props: Props) {
-  const { pdfPath, pageNumber, pageW, pageH, previewUrl, marks, selectedId, focusId, mode, tool = "box", session = EMPTY, onSession, hideId, onSelect, onViewport, hint, desktopControls } = props;
+  const { pdfPath, pageNumber, pageW, pageH, previewUrl, marks, selectedId, focusId, tool = "box", session = EMPTY, onSession, hideId, onSelect, onViewport, hint, desktopControls, locked, focus, onEmptyTap, insets } = props;
+  // A locked session is shown like a drawing in progress, but fingers only pan and zoom.
+  const mode = locked ? "view" : props.mode;
+  const lineWidth = props.lineWidth ?? defaultLineWidth(Math.max(pageW, pageH));
 
   const box = useRef<HTMLDivElement>(null);
   const baseHost = useRef<HTMLDivElement>(null);
@@ -62,6 +75,9 @@ export function DrawingView(props: Props) {
   // While a finger is down the session is drawn from `live`; it is handed back on release.
   const [live, setLive] = useState<Session | null>(null);
   const shownSession = live ?? session;
+  // A magnified view above the finger while dragging a corner or drawing, so the point is not hidden.
+  const [loupe, setLoupe] = useState<{ x: number; y: number; pt: Pt } | null>(null);
+  const loupeCanvas = useRef<HTMLCanvasElement>(null);
 
   // ---- size and fit ----
   const fitView = useCallback(
@@ -101,6 +117,22 @@ export function DrawingView(props: Props) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- zooming to a mark once the box size is known
     setView(fitView(size.w, size.h, rect));
   }, [focusId, marks, size, fitView, pageW, pageH]);
+
+  // Zoom to the shape being named, above the sheet.
+  const focusKey = focus?.key ?? null;
+  useEffect(() => {
+    if (!focus || !size.w) return;
+    const { rect, bottom = 0, right = 0 } = focus;
+    const h = Math.max(120, size.h - bottom);
+    const w = Math.max(120, size.w - right);
+    const minSide = Math.max(pageW, pageH) / 14;
+    const r = { x1: rect.x1 - Math.max(0, minSide - rect.w) / 2, y1: rect.y1 - Math.max(0, minSide - rect.h) / 2, w: Math.max(rect.w, minSide), h: Math.max(rect.h, minSide) };
+    const v = fitView(w, h, r);
+    touched.current = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- zooming once the sheet size is known
+    setView(v);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusKey, size.w, size.h]);
 
   // ---- load and render the PDF page ----
   useEffect(() => {
@@ -231,6 +263,7 @@ export function DrawingView(props: Props) {
         let anchor: Pt | null = null;
         if (it.type === "box" || it.type === "square") anchor = corners(it.pts)[(index + 2) % 4];
         gesture.current = { kind: "handle", item, index, anchor, moved: false };
+        if (e.pointerType !== "mouse") setLoupe({ x: p.x, y: p.y, pt: toPagePt(e.clientX, e.clientY) });
         return;
       }
     }
@@ -240,7 +273,8 @@ export function DrawingView(props: Props) {
     }
     const start = toPagePt(e.clientX, e.clientY);
     gesture.current = { kind: "draw", start, sx: p.x, sy: p.y, moved: false };
-    if (tool === "pen") setLive([...session, { type: "pen", pts: [start] }]);
+    if (tool === "pen") setLive([...session, { type: "pen", pts: [start], width: lineWidth }]);
+    if (e.pointerType !== "mouse") setLoupe({ x: p.x, y: p.y, pt: start });
   }
 
   function onPointerMove(e: RPointerEvent) {
@@ -273,21 +307,23 @@ export function DrawingView(props: Props) {
       g.moved = true;
       if (tool === "pen") {
         setLive((cur) => {
-          const list = cur ?? [...session, { type: "pen", pts: [g.start] }];
+          const list = cur ?? [...session, { type: "pen", pts: [g.start], width: lineWidth }];
           const pen = list[list.length - 1];
           const last = pen.pts[pen.pts.length - 1];
           if (Math.hypot(pt[0] - last[0], pt[1] - last[1]) * (viewRef.current?.s ?? 1) < 2) return list;
-          return [...list.slice(0, -1), { type: "pen", pts: [...pen.pts, pt] }];
+          return [...list.slice(0, -1), { ...pen, pts: [...pen.pts, pt] }];
         });
       } else {
         const end = tool === "square" ? squareFrom(g.start, pt) : pt;
         setLive([...session, { type: tool, pts: [g.start, end] }]);
       }
+      if (e.pointerType !== "mouse") setLoupe({ x: p.x, y: p.y, pt });
       return;
     }
     if (g.kind === "handle") {
       g.moved = true;
       setLive(session.map((it, k) => (k === g.item ? moveHandle(it, g.index, pt, g.anchor) : it)));
+      if (e.pointerType !== "mouse") setLoupe({ x: p.x, y: p.y, pt });
     }
   }
 
@@ -304,12 +340,14 @@ export function DrawingView(props: Props) {
       return;
     }
     gesture.current = null;
+    setLoupe(null);
     if (!g) return;
 
     if (g.kind === "pan") {
-      if (!g.moved) {
+      if (!g.moved && props.mode === "view") {
         const id = g.target?.closest?.("[data-mark-id]")?.getAttribute("data-mark-id") ?? null;
-        onSelect?.(id);
+        if (!id && !selectedId) onEmptyTap?.();
+        else onSelect?.(id);
       }
       return;
     }
@@ -331,7 +369,7 @@ export function DrawingView(props: Props) {
           if (dist < 22) return onSession?.([...session.slice(0, -1), { ...last, closed: true }]);
           return onSession?.([...session.slice(0, -1), { ...last, pts: [...last.pts, pt] }]);
         }
-        return onSession?.([...session, { type: "polyline", pts: [pt] }]);
+        return onSession?.([...session, { type: "polyline", pts: [pt], width: lineWidth }]);
       }
       // Shape: add a corner, or close when the first dot is tapped again.
       if (last?.type === "shape" && !last.closed) {
@@ -397,6 +435,28 @@ export function DrawingView(props: Props) {
   const v = view;
   const scr = (pts: Pt[]): Pt[] => (v ? pts.map(([x, y]) => [x * v.s + v.tx, y * v.s + v.ty]) : []);
   const drawing = mode === "draw";
+  const showSession = drawing || !!locked;
+  const visible = marks.filter((m) => !(showSession && m.id === hideId));
+  const longEdge = Math.max(pageW, pageH);
+
+  // Draw the magnifier from the rendered page.
+  useEffect(() => {
+    const c = loupeCanvas.current;
+    const base = baseHost.current?.firstElementChild as HTMLCanvasElement | null;
+    if (!loupe || !c || !base || !viewRef.current) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const size = LOUPE * dpr;
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext("2d");
+    if (!ctx) return;
+    const zoom = viewRef.current.s * 2.2; // screen px per page unit inside the loupe
+    const span = LOUPE / zoom; // page units across
+    const k = base.width / pageW; // canvas px per page unit
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, size, size);
+    ctx.drawImage(base, (loupe.pt[0] - span / 2) * k, (loupe.pt[1] - span / 2) * k, span * k, span * k, 0, 0, size, size);
+  }, [loupe, pageW]);
 
   return (
     <div
@@ -425,14 +485,14 @@ export function DrawingView(props: Props) {
 
       {v ? (
         <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
-          {marks.filter((m) => !(drawing && m.id === hideId)).map((m) =>
+          {visible.map((m) =>
             m.items.map((it, k) => (
-              <MarkShape key={`${m.id}-${k}`} type={it.type} pts={scr(it.pts)} status={m.status} id={drawing ? undefined : m.id} selected={m.id === selectedId} faded={drawing} />
+              <MarkShape key={`${m.id}-${k}`} uid={`${m.id}-${k}`} type={it.type} pts={scr(it.pts)} width={(it.width ?? defaultLineWidth(longEdge)) * v.s} status={m.status} id={showSession ? undefined : m.id} selected={m.id === selectedId} faded={showSession} />
             )),
           )}
-          {drawing
+          {showSession
             ? shownSession.map((it, k) => (
-                <MarkShape key={`s-${k}`} type={it.type} pts={scr(it.pts)} status="in_progress" draft open={it.type === "shape" && !it.closed} />
+                <MarkShape key={`s-${k}`} uid={`s-${k}`} type={it.type} pts={scr(it.pts)} width={(it.width ?? lineWidth) * v.s} status="in_progress" draft open={(it.type === "shape" || it.type === "polyline") && !it.closed} />
               ))
             : null}
           {drawing && !live
@@ -440,11 +500,16 @@ export function DrawingView(props: Props) {
                 handlePoints(it).map((p, i) => {
                   const [[x, y]] = scr([p]);
                   const openEnd = k === session.length - 1 && !it.closed;
-                  const first =
+                  const finish =
                     (it.type === "shape" && i === 0 && openEnd && it.pts.length >= 3) ||
                     (it.type === "polyline" && i === it.pts.length - 1 && openEnd && it.pts.length >= 2);
                   return (
-                    <circle key={`h-${k}-${i}`} data-handle={`${k}:${i}`} cx={x} cy={y} r={first ? 12 : 9} fill={first ? "#4B4FD6" : "#FFFFFF"} stroke="#1A1917" strokeWidth={3} className="pointer-events-auto cursor-move" />
+                    <g key={`h-${k}-${i}`}>
+                      {finish ? <circle cx={x} cy={y} r={13} fill="none" stroke="#4B4FD6" strokeWidth={2} opacity={0.5} className="animate-pulse" /> : null}
+                      <circle cx={x} cy={y} r={finish ? 7 : 5.5} fill={finish ? "#4B4FD6" : "#FFFFFF"} stroke={finish ? "#FFFFFF" : "#4B4FD6"} strokeWidth={2.5} />
+                      {/* A bigger invisible target, so a finger can grab the small dot. */}
+                      <circle data-handle={`${k}:${i}`} cx={x} cy={y} r={20} fill="transparent" className="pointer-events-auto cursor-move" />
+                    </g>
                   );
                 }),
               )
@@ -454,53 +519,45 @@ export function DrawingView(props: Props) {
 
       {v
         ? (() => {
-            const plan = planLabels(marks.filter((m) => !(drawing && m.id === hideId)), scr, selectedId);
-            return marks
-            .filter((m) => !(drawing && m.id === hideId))
-            .map((m) => {
-              const level = plan.get(m.id) ?? null;
+            const plan = planLabels(visible, scr, selectedId, longEdge / 95, v.s);
+            return visible.map((m) => {
+              const spot = plan.get(m.id);
               const sel = m.id === selectedId;
-              const ring = sel ? "border-indigo ring-2 ring-indigo" : "border-ink";
-              const clickable = drawing ? "pointer-events-none opacity-60" : "cursor-pointer";
-              const notes = m.items.filter((it) => it.type === "text" && it.text);
+              const clickable = showSession ? "pointer-events-none opacity-60" : "cursor-pointer";
               const firstShape = m.items.find((it) => it.type !== "text");
-              const tick = m.status === "done" ? <Tick /> : null;
+              const notes = m.items.filter((it) => it.type === "text" && it.text);
+              const edge = sel ? "#4B4FD6" : STYLE[m.status].edge;
               return (
                 <span key={m.id}>
-                  {(firstShape && !level ? [] : notes).map((it, k) => {
+                  {/* Notes show with the label (or alone when the mark is only a note). */}
+                  {(firstShape && !spot ? [] : notes).map((it, k) => {
                     const [[x, y]] = scr(it.pts);
                     return (
-                      <span key={k} data-mark-id={m.id} role="button" aria-label={`${m.name}: ${it.text}`} className={`absolute flex items-center gap-0.5 rounded-lg border-2 bg-white px-1.5 py-0.5 text-xs font-extrabold whitespace-nowrap text-ink lg:px-2 lg:py-1 lg:text-sm ${ring} ${clickable}`} style={{ left: x, top: y }}>
+                      <span key={k} data-mark-id={m.id} role="button" aria-label={`${m.name}: ${it.text}`} className={`absolute flex items-center gap-0.5 rounded-lg border-2 bg-white px-1.5 py-0.5 text-xs font-extrabold whitespace-nowrap text-ink lg:px-2 lg:py-1 lg:text-sm ${sel ? "border-indigo" : "border-ink"} ${clickable}`} style={{ left: x, top: y }}>
                         {it.text}
-                        {!firstShape && k === 0 ? tick : null}
+                        {!firstShape && k === 0 && m.status === "done" ? <Tick size={11} /> : null}
                       </span>
                     );
                   })}
-                  {firstShape && level
-                    ? (() => {
-                        const [[x, y]] = scr([labelAnchor(firstShape.type, firstShape.pts)]);
-                        return (
-                          <span
-                            data-mark-id={m.id}
-                            role="button"
-                            aria-label={`${m.name}, ${m.status === "done" ? "done" : "in progress"}`}
-                            className={`absolute flex items-center gap-1 rounded-lg border-2 bg-white px-1.5 py-0.5 text-[11px] leading-tight font-extrabold whitespace-nowrap text-ink lg:px-2 lg:py-1 lg:text-sm ${ring} ${clickable}`}
-                            style={{ left: x + 4, top: y + 4 }}
-                          >
-                            {m.name}
-                            {m.date && level === "full" ? <span className="font-semibold text-muted">{shortDate(m.date)}</span> : null}
-                            {tick}
-                          </span>
-                        );
-                      })()
-                    : null}
+                  {firstShape && spot ? (
+                    <span
+                      data-mark-id={m.id}
+                      role="button"
+                      aria-label={`${m.name}, ${m.status === "done" ? "done" : "in progress"}`}
+                      className={`absolute flex -translate-x-1/2 -translate-y-1/2 items-center rounded-full bg-white/90 leading-none font-extrabold whitespace-nowrap text-ink shadow-[0_1px_3px_rgba(26,25,23,0.25)] ${clickable}`}
+                      style={{ left: spot.x, top: spot.y, fontSize: spot.fs, padding: `${spot.fs * 0.22}px ${spot.fs * 0.5}px`, gap: spot.fs * 0.25, border: `${Math.max(1.5, spot.fs * 0.1)}px solid ${edge}` }}
+                    >
+                      {m.name}
+                      {m.status === "done" ? <Tick size={Math.round(spot.fs * 0.85)} /> : null}
+                    </span>
+                  ) : null}
                 </span>
               );
             });
           })()
         : null}
 
-      {v && drawing
+      {v && showSession
         ? shownSession.map((it, k) => {
             if (it.type !== "text" || !it.pts[0]) return null;
             const [[x, y]] = scr(it.pts);
@@ -512,22 +569,32 @@ export function DrawingView(props: Props) {
           })
         : null}
 
+      {loupe ? (
+        <div
+          className="pointer-events-none absolute z-10 overflow-hidden rounded-full border-[3px] border-white bg-white shadow-[0_6px_20px_rgba(26,25,23,0.35)]"
+          style={{ width: LOUPE, height: LOUPE, left: Math.min(Math.max(8, loupe.x - LOUPE / 2), size.w - LOUPE - 8), top: loupe.y - LOUPE - 56 < 8 ? loupe.y + 56 : loupe.y - LOUPE - 56 }}
+        >
+          <canvas ref={loupeCanvas} className="size-full" />
+          <span className="absolute top-1/2 left-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-indigo bg-white/60" />
+        </div>
+      ) : null}
+
       {!loaded && !failed ? (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
           {previewUrl ? (
-            <span className="absolute top-3 right-3 rounded-full bg-ink/80 px-3 py-1.5 text-[13px] font-semibold text-white">Loading the drawing</span>
+            <span className="absolute right-3 rounded-full bg-ink/80 px-3 py-1.5 text-[13px] font-semibold text-white" style={{ top: (insets?.top ?? 0) + 12 }}>Loading the drawing</span>
           ) : (
             <LoadingLogo size={72} label="Loading the drawing" />
           )}
         </div>
       ) : null}
       {failed ? (
-        <div className="absolute inset-x-4 top-4 rounded-card border border-orange bg-orange-tint px-4 py-3 text-[15px] text-orange-dark">
+        <div className="absolute inset-x-4 rounded-card border border-orange bg-orange-tint px-4 py-3 text-[15px] text-orange-dark" style={{ top: (insets?.top ?? 0) + 16 }}>
           Could not open the full drawing. Check your signal. You can still see the preview.
         </div>
       ) : null}
 
-      <div className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-2 lg:bottom-5 lg:left-5">
+      <div className="pointer-events-none absolute left-3 flex items-center gap-2 lg:left-5" style={{ bottom: (insets?.bottom ?? 0) + (desktopControls ? 20 : 12) }}>
         {desktopControls ? (
           <span className="pointer-events-auto hidden gap-2 lg:flex">
             <ZoomBtn label="Zoom in" onClick={() => zoomAt(size.w / 2, size.h / 2, 1.4)}>+</ZoomBtn>
@@ -548,6 +615,8 @@ export function DrawingView(props: Props) {
   );
 }
 
+const LOUPE = 120;
+
 function ZoomBtn({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
   return (
     <button
@@ -559,14 +628,6 @@ function ZoomBtn({ label, onClick, children }: { label: string; onClick: () => v
     >
       {children}
     </button>
-  );
-}
-
-function Tick() {
-  return (
-    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#2E9D5B" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-label="Done">
-      <path d="M5 12l5 5L20 7" />
-    </svg>
   );
 }
 
@@ -609,71 +670,113 @@ function moveHandle(d: Item, i: number, p: Pt, anchor: Pt | null): Item {
   }
 }
 
-function labelAnchor(type: ShapeType, pts: Pt[]): Pt {
-  if (type === "circle" && pts.length === 2) {
-    const r = Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]);
-    return [pts[0][0] - r * 0.7, pts[0][1] - r * 0.7];
+/** Where a mark's label sits: the middle of its biggest shape (the middle of the path for lines). */
+function labelSpot(type: ShapeType, pts: Pt[]): Pt {
+  if (type === "circle" && pts.length === 2) return pts[0];
+  if ((type === "line" || type === "polyline" || type === "arrow" || type === "pen") && pts.length >= 2) {
+    let total = 0;
+    for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    let walked = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const seg = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      if (walked + seg >= total / 2 && seg > 0) {
+        const t = (total / 2 - walked) / seg;
+        return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t];
+      }
+      walked += seg;
+    }
+    return pts[0];
   }
-  if (type === "line" || type === "polyline" || type === "arrow" || type === "pen" || type === "text") return pts[0];
+  if (type === "shape" && pts.length >= 3) {
+    // Centre of the area, so odd shapes still get the label inside them.
+    let a = 0, cx = 0, cy = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const [x1, y1] = pts[i], [x2, y2] = pts[(i + 1) % pts.length];
+      const f = x1 * y2 - x2 * y1;
+      a += f; cx += (x1 + x2) * f; cy += (y1 + y2) * f;
+    }
+    if (Math.abs(a) > 1e-6) return [cx / (3 * a), cy / (3 * a)];
+  }
   const b = bbox(pts);
-  return [b.x1, b.y1];
+  return [b.x1 + b.w / 2, b.y1 + b.h / 2];
 }
 
+const shapeSize = (type: ShapeType, pts: Pt[]) => {
+  if (type === "circle" && pts.length === 2) return Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]) * 2;
+  const b = bbox(pts);
+  return Math.max(b.w, b.h);
+};
+
 /**
- * Which marks get a label, and how much of it. The mark itself always shows; the label is extra.
- * A label shows only when the mark is big enough on screen to carry it, and never on top of another
- * label (bigger marks win). Zoom in to see the rest. The selected mark always keeps its full label.
+ * Labels sit in the middle of their mark at one steady size, tied to the drawing like its own text
+ * (about 1/95 of the page's long edge), so they grow and shrink with zoom. Too small to read: hidden.
+ * Labels never cover each other; bigger marks win. The selected mark always shows its label.
  */
 function planLabels(
-  marks: { id: string; name: string; date: string | null; status: Status; items: { type: ShapeType; pts: Pt[] }[] }[],
+  marks: { id: string; name: string; status: Status; items: { type: ShapeType; pts: Pt[] }[] }[],
   scr: (pts: Pt[]) => Pt[],
   selectedId: string | null | undefined,
-): Map<string, "full" | "name" | null> {
-  const big = typeof window !== "undefined" && window.innerWidth >= 1024;
-  const charW = big ? 8.6 : 7;
-  const h = big ? 30 : 24;
-  const out = new Map<string, "full" | "name" | null>();
-  const cands: { id: string; size: number; x: number; y: number; name: number; date: number; sel: boolean }[] = [];
+  pageFont: number,
+  scale: number,
+): Map<string, { x: number; y: number; fs: number }> {
+  const base = Math.min(30, pageFont * scale);
+  const out = new Map<string, { x: number; y: number; fs: number }>();
+  const cands: { id: string; size: number; x: number; y: number; fs: number; w: number; h: number; sel: boolean }[] = [];
   for (const m of marks) {
     const shapes = m.items.filter((it) => it.type !== "text" && it.pts.length);
     if (!shapes.length) continue;
-    const pts = scr(shapes.flatMap((it) => it.pts));
-    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
-    const size = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-    const first = shapes[0];
-    const [[x, y]] = scr([labelAnchor(first.type, first.pts)]);
-    const tick = m.status === "done" ? 16 : 0;
-    cands.push({ id: m.id, size, x: x + 4, y: y + 4, name: m.name.length * charW + 20 + tick, date: m.date ? 6 * charW : 0, sel: m.id === selectedId });
+    const sel = m.id === selectedId;
+    const fs = sel ? Math.max(13, base) : base;
+    if (fs < 9) continue;
+    const biggest = shapes.reduce((a, b) => (shapeSize(b.type, b.pts) > shapeSize(a.type, a.pts) ? b : a));
+    const [[x, y]] = scr([labelSpot(biggest.type, biggest.pts)]);
+    const w = (m.name.length * 0.62 + 1.1 + (m.status === "done" ? 1.1 : 0)) * fs;
+    cands.push({ id: m.id, size: shapeSize(biggest.type, biggest.pts), x, y, fs, w, h: fs * 1.5, sel });
   }
   cands.sort((a, b) => Number(b.sel) - Number(a.sel) || b.size - a.size);
-  const taken: [number, number, number, number][] = [];
-  const free = (x: number, y: number, w: number) => !taken.some(([ax, ay, aw, ah]) => x < ax + aw + 4 && x + w + 4 > ax && y < ay + ah + 2 && y + h + 2 > ay);
+  const taken: { x: number; y: number; w: number; h: number }[] = [];
   for (const c of cands) {
-    let level: "full" | "name" | null = c.sel || c.size >= c.name + c.date + 24 ? "full" : c.size >= Math.max(40, c.name * 0.8) ? "name" : null;
-    if (level === "full" && !c.sel && !free(c.x, c.y, c.name + c.date)) level = "name";
-    if (level === "name" && !c.sel && !free(c.x, c.y, c.name)) level = null;
-    if (level) taken.push([c.x, c.y, level === "full" ? c.name + c.date : c.name, h]);
-    out.set(c.id, level);
+    const hit = taken.some((t) => Math.abs(c.x - t.x) * 2 < c.w + t.w + 4 && Math.abs(c.y - t.y) * 2 < c.h + t.h + 2);
+    if (hit && !c.sel) continue;
+    taken.push(c);
+    out.set(c.id, { x: c.x, y: c.y, fs: c.fs });
   }
   return out;
 }
 
+/** Status colours (CLAUDE.md): orange in progress (dashed edge), green done (solid edge). */
 const STYLE = {
-  in_progress: { fill: "rgba(240,138,62,0.5)", stroke: "#1A1917", dash: "6 4", line: "#D9701F", lineDash: "10 6" },
-  done: { fill: "rgba(46,157,91,0.42)", stroke: "rgba(26,25,23,0.55)", dash: undefined, line: "#2E9D5B", lineDash: undefined },
+  in_progress: { fill: "rgba(240,138,62,0.5)", edge: "#C45A12", dash: "9 6", line: "#E07A2A" },
+  done: { fill: "rgba(46,157,91,0.42)", edge: "#17703D", dash: undefined, line: "#2E9D5B" },
 } as const;
 
-function MarkShape({ type, pts, status, id, selected, faded, draft, open }: { type: ShapeType; pts: Pt[]; status: Status; id?: string; selected?: boolean; faded?: boolean; draft?: boolean; open?: boolean }) {
+function pathOf(type: ShapeType, pts: Pt[], open?: boolean) {
+  if ((type === "box" || type === "square") && pts.length === 2) {
+    const b = bbox(pts);
+    return `M${b.x1} ${b.y1}H${b.x2}V${b.y2}H${b.x1}Z`;
+  }
+  if (type === "circle" && pts.length === 2) {
+    const [cx, cy] = pts[0];
+    const r = Math.hypot(pts[1][0] - cx, pts[1][1] - cy);
+    return `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0Z`;
+  }
+  return pts.map(([x, y], i) => `${i ? "L" : "M"}${x} ${y}`).join(" ") + (open ? "" : " Z");
+}
+
+/**
+ * One shape. Areas get a coloured edge drawn just inside their outline, with a thin white line on the
+ * outline itself, so two pours side by side each keep their own edge. Lines and pen are highlighter
+ * strokes at their own thickness.
+ */
+function MarkShape({ uid, type, pts, width, status, id, selected, faded, draft, open }: { uid: string; type: ShapeType; pts: Pt[]; width: number; status: Status; id?: string; selected?: boolean; faded?: boolean; draft?: boolean; open?: boolean }) {
   if (!pts.length || type === "text") return null;
   const st = STYLE[status];
   const hit = id ? { "data-mark-id": id, className: "pointer-events-auto cursor-pointer" } : {};
   const opacity = faded ? 0.45 : 1;
-  const sw = selected ? 3.5 : draft ? 3 : 2;
-  const stroke = selected ? "#4B4FD6" : st.stroke;
-  const dash = draft ? "8 5" : st.dash;
 
   if (type === "line" || type === "polyline" || type === "arrow" || type === "pen") {
     const d = pts.map(([x, y], i) => `${i ? "L" : "M"}${x} ${y}`).join(" ");
+    const sw = Math.max(3, width);
     const color = selected ? "#4B4FD6" : st.line;
     let head: string | null = null;
     if (type === "arrow" && pts.length >= 2) {
@@ -683,21 +786,36 @@ function MarkShape({ type, pts, status, id, selected, faded, draft, open }: { ty
     }
     return (
       <g opacity={opacity}>
-        {id ? <path d={d} {...hit} stroke="transparent" strokeWidth={24} fill="none" /> : null}
-        <path d={d} stroke={color} strokeWidth={5} strokeDasharray={type === "pen" ? undefined : st.lineDash} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        {id ? <path d={d} {...hit} stroke="transparent" strokeWidth={Math.max(24, sw + 10)} fill="none" strokeLinecap="round" strokeLinejoin="round" /> : null}
+        <path d={d} stroke={color} strokeOpacity={0.62} strokeWidth={sw} strokeDasharray={draft ? "8 5" : undefined} fill="none" strokeLinecap="round" strokeLinejoin="round" />
         {head ? <path d={head} stroke={color} strokeWidth={5} fill="none" strokeLinecap="round" strokeLinejoin="round" /> : null}
       </g>
     );
   }
-  if (type === "circle" && pts.length === 2) {
-    const r = Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]);
-    return <circle cx={pts[0][0]} cy={pts[0][1]} r={r} fill={st.fill} stroke={stroke} strokeWidth={sw} strokeDasharray={dash} opacity={opacity} {...hit} />;
+
+  const d = pathOf(type, pts, open);
+  if (open || pts.length < 3 && type === "shape") {
+    return <path d={d} fill="none" stroke="#4B4FD6" strokeWidth={2.5} strokeDasharray="8 5" strokeLinejoin="round" opacity={opacity} />;
   }
-  if ((type === "box" || type === "square") && pts.length === 2) {
-    const b = bbox(pts);
-    return <rect x={b.x1} y={b.y1} width={b.w} height={b.h} fill={st.fill} stroke={stroke} strokeWidth={sw} strokeDasharray={dash} opacity={opacity} {...hit} />;
-  }
-  // shape (area)
-  const d = pts.map(([x, y], i) => `${i ? "L" : "M"}${x} ${y}`).join(" ") + (open ? "" : " Z");
-  return <path d={d} fill={pts.length >= 3 ? st.fill : "none"} stroke={stroke} strokeWidth={sw} strokeDasharray={dash} strokeLinejoin="round" opacity={opacity} {...hit} />;
+  const clip = `clip-${uid.replace(/[^a-zA-Z0-9-]/g, "")}`;
+  const edge = selected ? "#4B4FD6" : draft ? "#4B4FD6" : st.edge;
+  const band = selected ? 9 : 6; // twice the visible width, half is clipped away
+  return (
+    <g opacity={opacity}>
+      <clipPath id={clip}>
+        <path d={d} />
+      </clipPath>
+      <path d={d} fill={st.fill} {...hit} />
+      <path d={d} fill="none" stroke={edge} strokeWidth={band} strokeDasharray={draft ? "8 5" : st.dash} clipPath={`url(#${clip})`} strokeLinejoin="round" />
+      <path d={d} fill="none" stroke="#FFFFFF" strokeWidth={1.25} strokeLinejoin="round" />
+    </g>
+  );
+}
+
+function Tick({ size = 11 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="#2E9D5B" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-label="Done" className="shrink-0">
+      <path d="M5 12l5 5L20 7" />
+    </svg>
+  );
 }

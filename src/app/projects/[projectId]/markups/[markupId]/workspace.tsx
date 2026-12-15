@@ -5,7 +5,9 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { STANDARD_LAYERS } from "@/lib/layers";
 import { rememberProject } from "@/lib/last-project";
-import { isUsable, shapesOf, suggestName, toPage, toPdf, type Layer, type Mark, type PageViewport, type ShapeType, type Status } from "@/lib/marks";
+import { LINE_WIDTHS, bbox, isUsable, shapesOf, suggestName, toPage, toPdf, type Layer, type Mark, type PageViewport, type ShapeType, type Status } from "@/lib/marks";
+import { drawingTrail, type Tree } from "@/lib/tree";
+import { DrawingTree } from "@/components/drawing-tree";
 import { Logo } from "@/components/ui";
 import { DrawingView, type Item, type Session, type ShownMark } from "./drawing-view";
 import { MarkForm } from "./mark-form";
@@ -30,17 +32,20 @@ type Props = {
   canEdit: boolean;
   /** Admin (company admin or Owner): may rename, replace and delete. */
   isAdmin: boolean;
+  /** Every folder, drawing and layer in the project, for the tree on the side. */
+  tree: Tree;
 };
 
 /** Shapes worth saving: big enough, notes with words, shapes with at least three corners. */
 const usable = (session: Session) =>
   session.filter((it) => (it.type === "text" ? !!it.text?.trim() && it.pts.length === 1 : isUsable(it.type, it.pts)));
 
-// Five tools, one row. Older marks drawn with Square, Circle, Polyline or Arrow still show and can be adjusted.
+// Five tools, one row. "Line" is a highlighter line through as many points as needed, at a chosen
+// thickness. Older marks drawn with Square, Circle, straight Line or Arrow still show and can be adjusted.
 const TOOLS: { id: ShapeType; label: string; icon: string; hint: string }[] = [
-  { id: "box", label: "Box", icon: "M4 6h16v12H4z", hint: "Drag across the drawing to draw a box over the pour. Draw as many as you need." },
+  { id: "box", label: "Box", icon: "M4 6h16v12H4z", hint: "Drag across the drawing to draw a box. Draw as many as you need." },
   { id: "shape", label: "Shape", icon: "M4 18 7 5l10 3 3 10z", hint: "Tap each corner. Tap the first dot again to close." },
-  { id: "line", label: "Line", icon: "M4 20 20 4", hint: "Drag from start to end. Good for walls and pipes." },
+  { id: "polyline", label: "Line", icon: "M4 19 9 9l5 6 6-10", hint: "Tap along the wall or pipe. Tap the last dot again to finish." },
   { id: "pen", label: "Pen", icon: "M4 17c3-6 5 2 8-3s4-6 8-7", hint: "Draw freely with your finger." },
   { id: "text", label: "Text", icon: "M5 6h14M12 6v13", hint: "Tap where the note goes, then type." },
 ];
@@ -58,7 +63,7 @@ function useIsDesktop() {
   );
 }
 
-export function Workspace({ projectId, projectName, projectSite, markup, previewUrl, layers: initialLayers, marks: initialMarks, initialLayerId, initialMarkId, canEdit, isAdmin }: Props) {
+export function Workspace({ projectId, projectName, projectSite, markup, previewUrl, layers: initialLayers, marks: initialMarks, initialLayerId, initialMarkId, canEdit, isAdmin, tree: initialTree }: Props) {
   const isDesktop = useIsDesktop();
   const [layers, setLayers] = useState(initialLayers);
   const [reference, setReference] = useState(markup.reference);
@@ -68,6 +73,14 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
   const [selectedId, setSelectedId] = useState<string | null>(initialMarkId);
   const [mode, setMode] = useState<"view" | "draw" | "form" | "edit" | "redraw">("view");
   const [tool, setTool] = useState<ShapeType>("box");
+  const [widthId, setWidthId] = useState<(typeof LINE_WIDTHS)[number]["id"]>("medium");
+  const [tree, setTree] = useState(initialTree);
+  // Phones: the drawing fills the screen; a tap on an empty part hides or shows the controls.
+  const [chrome, setChrome] = useState(true);
+  const [treeOpen, setTreeOpen] = useState(false);
+  const [sideOpen, setSideOpen] = useState(true);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [sheetFull, setSheetFull] = useState(false);
   // Every change in a marking session is a step, so Undo walks back one at a time.
   const [history, setHistory] = useState<Session[]>([]);
   const [savingShape, setSavingShape] = useState(false);
@@ -101,7 +114,7 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
               name: m.name,
               status: m.status,
               date: m.pour_date,
-              items: shapesOf(m).map((sh) => ({ type: sh.type, pts: toPage(vp, sh.points), text: sh.text ?? null, closed: true })),
+              items: shapesOf(m).map((sh) => ({ type: sh.type, pts: toPage(vp, sh.points), text: sh.text ?? null, closed: true, width: sh.width })),
             }))
         : [],
     [vp, layerMarks],
@@ -144,13 +157,18 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
   /** Change the shapes of a mark that already exists: add more, move or undo. */
   function startRedraw(mark: Mark) {
     if (!vp) return;
-    const items: Item[] = shapesOf(mark).map((sh) => ({ type: sh.type, pts: toPage(vp, sh.points), text: sh.text ?? null, closed: true }));
+    const items: Item[] = shapesOf(mark).map((sh) => ({ type: sh.type, pts: toPage(vp, sh.points), text: sh.text ?? null, closed: true, width: sh.width }));
     setHistory([items]);
     setMode("redraw");
   }
 
   const toSaved = (items: Item[]) =>
-    items.map((it) => ({ type: it.type, points: toPdf(vp!, it.pts), ...(it.type === "text" ? { text: it.text?.trim() ?? "" } : {}) }));
+    items.map((it) => ({
+      type: it.type,
+      points: toPdf(vp!, it.pts),
+      ...(it.type === "text" ? { text: it.text?.trim() ?? "" } : {}),
+      ...(it.width && (it.type === "polyline" || it.type === "pen") ? { width: Math.round(it.width * 100) / 100 } : {}),
+    }));
 
   async function saveRedraw() {
     const mark = selected;
@@ -211,40 +229,52 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
         ? `${count}Add more, drag the dots to adjust, or press Done.`
         : toolDef.hint;
 
+  // The tree on the side, with this drawing's layers and counts kept up to date as marks change.
+  const liveTree = useMemo<Tree>(
+    () => ({
+      ...tree,
+      drawings: tree.drawings.map((d) =>
+        d.id !== markup.id
+          ? d
+          : {
+              ...d,
+              reference,
+              layers: layers.map((l) => {
+                const ms = marks.filter((m) => m.layer_id === l.id);
+                return { id: l.id, name: l.name, sort: l.sort_order, total: ms.length, done: ms.filter((m) => m.status === "done").length };
+              }),
+            },
+      ),
+    }),
+    [tree, layers, marks, reference, markup.id],
+  );
+
   if (!layer) {
     return <p className="p-6 text-muted">This drawing has no layers.</p>;
   }
 
-  // ---------- pieces ----------
-  const tabs = (
-    <div className="flex min-w-0 gap-2 overflow-x-auto px-4 pb-3 [scrollbar-width:none] lg:flex-wrap lg:overflow-visible lg:p-0">
-      {layers.map((l) => {
-        const on = l.id === layer.id;
-        return (
-          <button
-            key={l.id}
-            type="button"
-            aria-pressed={on}
-            onClick={() => pickLayer(l.id)}
-            className={`flex h-11 shrink-0 items-center gap-1.5 rounded-full border-2 px-3 text-sm font-bold lg:px-4 lg:text-[15px] ${on ? "border-indigo bg-indigo text-white" : "border-line bg-cream text-ink hover:border-indigo"}`}
-          >
-            {l.name}
-            <span className={`rounded-full px-1.5 py-px text-xs font-extrabold ${on ? "bg-white/25" : "bg-[#ECE7DC]"}`}>{counts.get(l.id) ?? 0}</span>
-          </button>
-        );
-      })}
-      <button
-        type="button"
-        hidden={!canEdit}
-        aria-label="Add a layer"
-        onClick={() => setAddingLayer(true)}
-        className="flex h-11 min-w-11 shrink-0 items-center justify-center rounded-full border-2 border-dashed border-[#BDB6A6] px-3 text-[15px] font-bold hover:border-indigo"
-      >
-        +<span className="hidden lg:inline">&nbsp;Layer</span>
-      </button>
-    </div>
-  );
+  const here = liveTree.drawings.find((d) => d.id === markup.id);
+  const trail = here ? drawingTrail(liveTree, here) : [reference];
+  const longEdge = Math.max(vp?.width ?? markup.page_width, vp?.height ?? markup.page_height);
+  const widthK = LINE_WIDTHS.find((w) => w.id === widthId)?.k ?? LINE_WIDTHS[1].k;
+  const lineWidth = longEdge * widthK;
+  const showWidths = tool === "polyline" || tool === "pen";
 
+  function pickWidth(id: (typeof LINE_WIDTHS)[number]["id"]) {
+    setWidthId(id);
+    // A line still being drawn takes the new thickness straight away.
+    const k = LINE_WIDTHS.find((w) => w.id === id)?.k ?? widthK;
+    if (last?.type === "polyline" && !last.closed) setHistory((h) => [...h.slice(0, -1), [...session.slice(0, -1), { ...last, width: longEdge * k }]]);
+  }
+
+  const backToView = () => {
+    if (mode === "redraw") {
+      setHistory([]);
+      setMode("view");
+    } else cancelDraw();
+  };
+
+  // ---------- pieces ----------
   const statusChips = (cls: string) => (
     <>
       <span className={`flex items-center gap-[7px] rounded-full text-sm font-bold ${cls}`}>
@@ -258,8 +288,29 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
     </>
   );
 
+  const widthRow = (
+    <div className="flex gap-1.5" role="radiogroup" aria-label="Line thickness">
+      {LINE_WIDTHS.map((w, i) => {
+        const on = w.id === widthId;
+        return (
+          <button
+            key={w.id}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => pickWidth(w.id)}
+            className={`flex h-11 grow items-center justify-center gap-2 rounded-full border-2 px-3 text-sm font-bold ${on ? "border-indigo bg-indigo-tint text-indigo-dark" : "border-line bg-cream text-ink"}`}
+          >
+            <span className="rounded-full bg-orange/70" style={{ width: 22, height: [3, 6, 11][i] }} />
+            {w.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   const toolGrid = (
-    <div className="grid grid-cols-5 gap-1.5 lg:gap-2">
+    <div className="grid grid-cols-5 gap-2">
       {TOOLS.map((t) => {
         const on = t.id === tool;
         return (
@@ -268,45 +319,42 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
             type="button"
             aria-pressed={on}
             onClick={() => setTool(t.id)}
-            className={`flex h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-[18px] border-2 lg:h-14 ${on ? "border-indigo bg-indigo text-white" : "border-line bg-cream text-ink hover:border-indigo"}`}
+            className={`flex h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-[18px] border-2 ${on ? "border-indigo bg-indigo text-white" : "border-line bg-cream text-ink hover:border-indigo"}`}
           >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d={t.icon} />
-            </svg>
-            <span className="max-w-full truncate px-0.5 text-[12px] font-bold lg:text-[13px]">{t.label}</span>
+            <ToolIcon d={t.icon} />
+            <span className="max-w-full truncate px-0.5 text-[13px] font-bold">{t.label}</span>
           </button>
         );
       })}
     </div>
   );
 
+  const noteInput =
+    last?.type === "text" && tool === "text" ? (
+      <input
+        autoFocus
+        value={last.text ?? ""}
+        placeholder="Type the note"
+        aria-label="Note text"
+        maxLength={80}
+        onChange={(e) => setHistory((h) => [...h.slice(0, -1), [...session.slice(0, -1), { ...last, text: e.target.value }]])}
+        className="h-12 min-w-0 grow rounded-full border-2 border-indigo bg-white px-4 text-base font-bold outline-none"
+      />
+    ) : null;
+
+  const undoBtn = (cls: string) => (
+    <button type="button" aria-label="Undo" onClick={undo} disabled={!canUndo} className={`flex shrink-0 items-center justify-center rounded-full disabled:opacity-35 ${cls}`}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M9 14 4 9l5-5" />
+        <path d="M4 9h10a6 6 0 0 1 0 12h-3" />
+      </svg>
+    </button>
+  );
+
   const hintRow = (
     <div className="flex items-center gap-2.5">
-      {last?.type === "text" && tool === "text" ? (
-        <input
-          autoFocus
-          value={last.text ?? ""}
-          placeholder="Type the note"
-          aria-label="Note text"
-          maxLength={80}
-          onChange={(e) => setHistory((h) => [...h.slice(0, -1), [...session.slice(0, -1), { ...last, text: e.target.value }]])}
-          className="h-12 min-w-0 grow rounded-full border-2 border-indigo bg-white px-4 text-base font-bold outline-none"
-        />
-      ) : (
-        <p className="m-0 grow text-[15px] leading-snug font-semibold">{drawHint}</p>
-      )}
-      <button
-        type="button"
-        aria-label="Undo"
-        onClick={undo}
-        disabled={!canUndo}
-        className="flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-line bg-cream disabled:opacity-40"
-      >
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1A1917" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M9 14 4 9l5-5" />
-          <path d="M4 9h10a6 6 0 0 1 0 12h-3" />
-        </svg>
-      </button>
+      {noteInput ?? <p className="m-0 grow text-[15px] leading-snug font-semibold">{drawHint}</p>}
+      {undoBtn("size-11 border-2 border-line bg-cream text-ink")}
     </div>
   );
 
@@ -320,96 +368,6 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
     : null;
 
   const back = `/projects/${projectId}/markups`;
-  const sub = `${layer.name} layer · ${done} of ${layerMarks.length} done`;
-
-  // ---------- header ----------
-  let header: React.ReactNode;
-  if (isDesktop) {
-    header = (
-      <header className="flex min-h-[76px] flex-wrap items-center gap-3.5 border-b border-line-soft bg-cream px-6 py-3.5">
-        <Link href={back} aria-label="Back to markups" className="flex size-11 items-center justify-center rounded-full border-2 border-line text-ink hover:border-indigo">
-          <BackIcon />
-        </Link>
-        <Logo size={36} />
-        <div className="mr-3 flex flex-col">
-          <span className="text-[19px] font-extrabold">{reference}</span>
-          <span className="text-[13px] text-muted">{projectName} · {sub}</span>
-        </div>
-        <div className="mr-auto">{tabs}</div>
-        {statusChips("h-10 bg-paper px-3.5")}
-        {isAdmin ? (
-          <button type="button" onClick={() => setSettings(true)} className="flex h-11 items-center gap-2 rounded-full border-2 border-line bg-white px-4 text-[15px] font-bold hover:border-indigo">
-            <EditIcon /> Edit
-          </button>
-        ) : null}
-        <button type="button" onClick={() => setDownload("choose")} className="flex h-11 items-center gap-2 rounded-full border-2 border-line bg-white px-4 text-[15px] font-bold hover:border-indigo">
-          <DownloadIcon /> Download
-        </button>
-      </header>
-    );
-  } else if (mode === "draw" || mode === "redraw") {
-    header = (
-      <div className="flex items-center gap-2.5 px-4 pt-[max(env(safe-area-inset-top),16px)] pb-3">
-        <button type="button" onClick={() => (mode === "redraw" ? (setHistory([]), setMode("view")) : cancelDraw())} className="flex h-11 items-center rounded-full border-2 border-line bg-cream px-4 text-[15px] font-bold">
-          Cancel
-        </button>
-        <div className="flex h-11 min-w-0 grow items-center justify-center gap-1.5 truncate rounded-full bg-indigo-tint px-2 text-[15px] font-bold">
-          <span className="truncate text-indigo-dark">{layer.name}</span>·<span className="truncate">{mode === "redraw" ? selected?.name : suggested}</span>
-        </div>
-        <button
-          type="button"
-          onClick={() => (mode === "redraw" ? saveRedraw() : setMode("form"))}
-          disabled={!draftReady || savingShape}
-          className="flex h-11 items-center rounded-full bg-indigo px-[18px] text-[15px] font-bold text-white disabled:opacity-40"
-        >
-          Done
-        </button>
-      </div>
-    );
-  } else if (mode === "form" || mode === "edit") {
-    header = (
-      <div className="flex items-center gap-3 px-5 pt-[max(env(safe-area-inset-top),16px)]">
-        <button
-          type="button"
-          aria-label={mode === "form" ? "Back to drawing" : "Back"}
-          onClick={() => setMode(mode === "form" ? "draw" : "view")}
-          className="flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-line bg-cream"
-        >
-          <BackIcon />
-        </button>
-        <div className="flex min-w-0 flex-col">
-          <h1 className="text-2xl font-extrabold tracking-[-0.5px]">{mode === "form" ? "New mark" : `Edit ${selected?.name ?? "mark"}`}</h1>
-          <span className="truncate text-[13px] text-muted">{reference} · {layer.name}</span>
-        </div>
-      </div>
-    );
-  } else {
-    header = (
-      <>
-        <div className="flex items-center gap-3 px-4 pt-[max(env(safe-area-inset-top),16px)] pb-2.5">
-          <Link href={back} aria-label="Back to markups" className="flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-line bg-cream text-ink">
-            <BackIcon />
-          </Link>
-          <div className="flex min-w-0 grow flex-col">
-            <span className="truncate text-xl font-extrabold">{reference}</span>
-            <span className="text-[13px] text-muted">{sub}</span>
-          </div>
-          {isAdmin ? (
-            <button type="button" aria-label="Edit drawing" onClick={() => setSettings(true)} className="flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-line bg-cream text-ink">
-              <EditIcon />
-            </button>
-          ) : null}
-          <button type="button" aria-label="Download" onClick={() => setDownload("choose")} className="flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-line bg-cream text-ink">
-            <DownloadIcon />
-          </button>
-        </div>
-        {tabs}
-      </>
-    );
-  }
-
-  // ---------- panel (phone: below the drawing; desktop: side panel) ----------
-  let panel: React.ReactNode = null;
   const formCommon = {
     projectId,
     markupId: markup.id,
@@ -420,166 +378,86 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
     takenNames: layerMarks.map((m) => m.name),
     onSaved,
   };
-  if (isDesktop) {
-    let body: React.ReactNode;
-    if (mode === "draw" || mode === "form") {
-      body = (
-        <>
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-[26px] font-extrabold tracking-[-0.5px]">New mark</h2>
-            <span className="rounded-full bg-indigo-tint px-3 py-1.5 text-sm font-bold text-indigo-dark">{layer.name}</span>
-          </div>
-          <div className="mt-4">
-            <MarkForm
-              key={`new-${layer.id}`}
-              {...formCommon}
-              create={createInput}
-              canSave={draftReady}
-              onCancel={cancelDraw}
-              top={
-                <div className="mb-5 flex flex-col gap-3 border-b border-line-soft pb-5">
-                  <span className="text-lg font-extrabold">Draw it</span>
-                  {toolGrid}
-                  {hintRow}
-                </div>
-              }
-            />
-          </div>
-        </>
-      );
-    } else if (mode === "redraw" && selected) {
-      body = (
-        <>
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-[26px] font-extrabold tracking-[-0.5px]">Change {selected.name}</h2>
-            <span className="rounded-full bg-indigo-tint px-3 py-1.5 text-sm font-bold text-indigo-dark">{layer.name}</span>
-          </div>
-          <div className="mt-4">{toolGrid}</div>
-          <div className="mt-3">{hintRow}</div>
-          <div className="mt-6 grid grid-cols-[auto_1fr] gap-2.5">
-            <button type="button" onClick={() => { setHistory([]); setMode("view"); }} className="h-[54px] rounded-full border-2 border-line bg-cream px-6 text-base font-bold hover:border-indigo">
-              Cancel
-            </button>
-            <button type="button" onClick={saveRedraw} disabled={!draftReady || savingShape} className="h-[54px] rounded-full bg-indigo text-base font-bold text-white hover:bg-indigo-dark disabled:opacity-50">
-              {savingShape ? "Saving" : "Save drawing"}
-            </button>
-          </div>
-        </>
-      );
-    } else if (mode === "edit" && selected) {
-      body = (
-        <>
-          <h2 className="mb-4 text-[26px] font-extrabold tracking-[-0.5px]">Edit {selected.name}</h2>
-          <MarkForm key={`edit-${selected.id}`} {...formCommon} edit={selected} onCancel={() => setMode("view")} />
-        </>
-      );
-    } else if (selected) {
-      body = (
-        <MarkSheet
-          key={selected.id}
-          mark={selected}
-          site={projectSite}
-          location={reference}
-          layerName={layer.name}
-          projectId={projectId}
-          markupId={markup.id}
-          compact
-          canEdit={canEdit}
-          isAdmin={isAdmin}
-          onDeleted={() => { setMarks((ms) => ms.filter((m) => m.id !== selected.id)); setSelectedId(null); }}
-          onStatus={(s) => changeStatus(selected, s)}
-          onEdit={() => setMode("edit")}
-          onRedraw={() => startRedraw(selected)}
-          onDownload={() => setDownload({ kind: "mark", markId: selected.id })}
-        />
-      );
-    } else {
-      body = (
-        <div className="flex flex-col gap-4">
-          <h2 className="text-[26px] font-extrabold tracking-[-0.5px]">{layer.name}</h2>
-          <p className="text-base leading-normal text-muted">
-            {layerMarks.length ? "Click a mark on the drawing to open it." : `No marks on ${layer.name} yet.`} New marks start orange, in progress. Switch them to green, Done, whenever you are ready.
-          </p>
-          {canEdit ? <AddMarkButton layerName={layer.name} onClick={startDraw} /> : <p className="text-[15px] text-muted">You can view this project.</p>}
-        </div>
-      );
-    }
-    panel = <aside className="w-[400px] shrink-0 overflow-y-auto border-l border-line-soft bg-paper p-6">{body}</aside>;
-  } else if (mode === "draw" || mode === "redraw") {
-    panel = (
-      <div className="flex flex-col gap-3 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),16px)]">
-        {hintRow}
-        {toolGrid}
-      </div>
-    );
-  } else if (mode === "form" || mode === "edit") {
-    panel = (
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-5 pb-[max(env(safe-area-inset-bottom),24px)]">
-        {mode === "form" ? (
-          <MarkForm key={`new-${layer.id}`} {...formCommon} create={createInput} canSave={draftReady} onCancel={cancelDraw} />
-        ) : selected ? (
-          <MarkForm key={`edit-${selected.id}`} {...formCommon} edit={selected} onCancel={() => setMode("view")} />
-        ) : null}
-      </div>
-    );
-  } else {
-    panel = (
-      <div className="flex flex-col gap-3 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),20px)]">
-        <div className="flex gap-2">{statusChips("h-9 border-2 border-line bg-cream px-3")}</div>
-        {canEdit ? <AddMarkButton layerName={layer.name} onClick={startDraw} /> : null}
-      </div>
-    );
-  }
-
-  // ---------- phone bottom sheet for an open mark ----------
-  const sheet =
-    !isDesktop && mode === "view" && selected ? (
-      <div className="fixed inset-x-0 bottom-0 z-30 flex max-h-[80dvh] flex-col rounded-t-[28px] bg-paper shadow-[0_-8px_30px_rgba(26,25,23,0.16)]">
-        <div className="flex items-center justify-between px-4 pt-2.5">
-          <span className="w-11" />
-          <span className="h-[5px] w-11 rounded-full bg-[#CFC8B8]" />
-          <button type="button" aria-label="Close" onClick={() => setSelectedId(null)} className="flex size-11 items-center justify-center rounded-full">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
-              <path d="M6 6l12 12M18 6 6 18" />
-            </svg>
-          </button>
-        </div>
-        <div className="overflow-y-auto px-5 pb-[max(env(safe-area-inset-bottom),24px)]">
-          <MarkSheet key={selected.id} mark={selected} site={projectSite} location={reference} layerName={layer.name} projectId={projectId} markupId={markup.id} canEdit={canEdit} isAdmin={isAdmin} onDeleted={() => { setMarks((ms) => ms.filter((m) => m.id !== selected.id)); setSelectedId(null); }} onStatus={(s) => changeStatus(selected, s)} onEdit={() => setMode("edit")} onRedraw={() => startRedraw(selected)} onDownload={() => setDownload({ kind: "mark", markId: selected.id })} />
-        </div>
-      </div>
+  const deleted = () => {
+    setMarks((ms) => ms.filter((m) => m.id !== selectedId));
+    setSelectedId(null);
+  };
+  const markSheet = (compact: boolean) =>
+    selected ? (
+      <MarkSheet
+        key={selected.id}
+        mark={selected}
+        site={projectSite}
+        location={reference}
+        layerName={layer.name}
+        projectId={projectId}
+        markupId={markup.id}
+        compact={compact}
+        canEdit={canEdit}
+        isAdmin={isAdmin}
+        onDeleted={deleted}
+        onStatus={(s) => changeStatus(selected, s)}
+        onEdit={() => setMode("edit")}
+        onRedraw={() => startRedraw(selected)}
+        onDownload={() => setDownload({ kind: "mark", markId: selected.id })}
+      />
     ) : null;
+  const treeEl = (onDone?: () => void) => (
+    <DrawingTree
+      projectId={projectId}
+      tree={liveTree}
+      onTree={setTree}
+      current={{ markupId: markup.id, layerId: layer.id }}
+      onPickLayer={(id) => { pickLayer(id); onDone?.(); }}
+      onAddLayer={() => { onDone?.(); setAddingLayer(true); }}
+      onNavigate={onDone}
+      canEdit={canEdit}
+      isAdmin={isAdmin}
+    />
+  );
 
-  const hideDrawing = !isDesktop && (mode === "form" || mode === "edit");
+  // Where to zoom while naming a new mark on a phone: the shapes just drawn, above the sheet.
+  const keepBox = keep.length ? bbox(keep.flatMap((i) => i.pts)) : null;
+  const sideways = typeof window !== "undefined" && window.innerWidth > window.innerHeight && window.innerHeight <= 540;
+  const formFocus =
+    !isDesktop && (mode === "form" || mode === "edit") && (mode === "form" ? keepBox : null)
+      ? {
+          key: `form-${history.length}`,
+          rect: { x1: keepBox!.x1, y1: keepBox!.y1, w: keepBox!.w, h: keepBox!.h },
+          bottom: sideways ? 0 : Math.round(window.innerHeight * 0.62),
+          right: sideways ? Math.min(440, Math.round(window.innerWidth * 0.56)) : 0,
+        }
+      : null;
 
-  return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-paper">
-      {header}
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <div className={hideDrawing ? "hidden" : "relative min-h-0 flex-1 border-y border-line-soft lg:border-y-0"}>
-          <DrawingView
-            pdfPath={markup.pdf_path}
-            pageNumber={markup.page_number}
-            pageW={markup.page_width}
-            pageH={markup.page_height}
-            previewUrl={previewUrl}
-            marks={shown}
-            selectedId={selectedId}
-            focusId={initialMarkId}
-            mode={drawing ? "draw" : "view"}
-            tool={tool}
-            session={session}
-            onSession={pushSession}
-            hideId={mode === "redraw" ? selectedId : null}
-            onSelect={(id) => { if (mode === "view") setSelectedId(id); }}
-            onViewport={setVp}
-            desktopControls
-            hint={drawing ? (isDesktop ? toolDef.hint : null) : `Only ${layer.name} shown · ${isDesktop ? "click a mark to open it" : "pinch to zoom"}`}
-          />
-        </div>
-        {panel}
-      </div>
-      {sheet}
+  const drawingView = (
+    <DrawingView
+      pdfPath={markup.pdf_path}
+      pageNumber={markup.page_number}
+      pageW={markup.page_width}
+      pageH={markup.page_height}
+      previewUrl={previewUrl}
+      marks={shown}
+      selectedId={selectedId}
+      focusId={initialMarkId}
+      mode={drawing ? "draw" : "view"}
+      locked={!isDesktop && mode === "form"}
+      focus={formFocus}
+      tool={tool}
+      lineWidth={lineWidth}
+      session={session}
+      onSession={pushSession}
+      hideId={mode === "redraw" ? selectedId : null}
+      onSelect={(id) => { if (mode === "view") setSelectedId(id); }}
+      onEmptyTap={isDesktop ? undefined : () => setChrome((c) => !c)}
+      onViewport={setVp}
+      desktopControls
+      insets={isDesktop ? undefined : { top: 64, bottom: 76 }}
+      hint={isDesktop ? (drawing ? toolDef.hint : `Only ${layer.name} shown · click a mark to open it`) : null}
+    />
+  );
+
+  const dialogs = (
+    <>
       {download ? (
         <DownloadPanel
           projectId={projectId}
@@ -600,6 +478,8 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
           reference={reference}
           layers={layers}
           marks={marks}
+          tree={liveTree}
+          onMoved={(folderId) => setTree((t) => ({ ...t, drawings: t.drawings.map((d) => (d.id === markup.id ? { ...d, folderId } : d)) }))}
           onRenamed={setReference}
           onLayerRenamed={(id, name) => setLayers((ls) => ls.map((l) => (l.id === id ? { ...l, name } : l)))}
           onLayerDeleted={(id) => {
@@ -625,12 +505,313 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
         />
       ) : null}
       {notice ? (
-        <div role="alert" className="fixed inset-x-4 bottom-24 z-40 mx-auto flex max-w-md items-center gap-3 rounded-card bg-ink px-4 py-3 text-[15px] text-white">
+        <div role="alert" className="fixed inset-x-4 bottom-24 z-50 mx-auto flex max-w-md items-center gap-3 rounded-card bg-ink px-4 py-3 text-[15px] text-white">
           <span className="grow">{notice}</span>
           <button type="button" onClick={() => setNotice(null)} className="h-10 rounded-full bg-white/15 px-4 font-bold">OK</button>
         </div>
       ) : null}
+    </>
+  );
+
+  // ---------- desktop ----------
+  if (isDesktop) {
+    let body: React.ReactNode;
+    if (mode === "draw" || mode === "form") {
+      body = (
+        <>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-[26px] font-extrabold tracking-[-0.5px]">New mark</h2>
+            <span className="rounded-full bg-indigo-tint px-3 py-1.5 text-sm font-bold text-indigo-dark">{layer.name}</span>
+          </div>
+          <div className="mt-4">
+            <MarkForm
+              key={`new-${layer.id}`}
+              {...formCommon}
+              create={createInput}
+              canSave={draftReady}
+              onCancel={cancelDraw}
+              top={
+                <div className="mb-5 flex flex-col gap-3 border-b border-line-soft pb-5">
+                  <span className="text-lg font-extrabold">Draw it</span>
+                  {toolGrid}
+                  {showWidths ? widthRow : null}
+                  {hintRow}
+                </div>
+              }
+            />
+          </div>
+        </>
+      );
+    } else if (mode === "redraw" && selected) {
+      body = (
+        <>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-[26px] font-extrabold tracking-[-0.5px]">Change {selected.name}</h2>
+            <span className="rounded-full bg-indigo-tint px-3 py-1.5 text-sm font-bold text-indigo-dark">{layer.name}</span>
+          </div>
+          <div className="mt-4">{toolGrid}</div>
+          {showWidths ? <div className="mt-3">{widthRow}</div> : null}
+          <div className="mt-3">{hintRow}</div>
+          <div className="mt-6 grid grid-cols-[auto_1fr] gap-2.5">
+            <button type="button" onClick={backToView} className="h-[54px] rounded-full border-2 border-line bg-cream px-6 text-base font-bold hover:border-indigo">
+              Cancel
+            </button>
+            <button type="button" onClick={saveRedraw} disabled={!draftReady || savingShape} className="h-[54px] rounded-full bg-indigo text-base font-bold text-white hover:bg-indigo-dark disabled:opacity-50">
+              {savingShape ? "Saving" : "Save drawing"}
+            </button>
+          </div>
+        </>
+      );
+    } else if (mode === "edit" && selected) {
+      body = (
+        <>
+          <h2 className="mb-4 text-[26px] font-extrabold tracking-[-0.5px]">Edit {selected.name}</h2>
+          <MarkForm key={`edit-${selected.id}`} {...formCommon} edit={selected} onCancel={() => setMode("view")} />
+        </>
+      );
+    } else if (selected) {
+      body = markSheet(true);
+    } else {
+      body = (
+        <div className="flex flex-col gap-4">
+          <h2 className="text-[26px] font-extrabold tracking-[-0.5px]">{layer.name}</h2>
+          <p className="text-base leading-normal text-muted">
+            {layerMarks.length ? "Click a mark on the drawing to open it." : `No marks on ${layer.name} yet.`} New marks start orange, in progress. Switch them to green, Done, whenever you are ready.
+          </p>
+          {canEdit ? <AddMarkButton layerName={layer.name} onClick={startDraw} /> : <p className="text-[15px] text-muted">You can view this project.</p>}
+        </div>
+      );
+    }
+
+    return (
+      <div className="flex h-dvh flex-col overflow-hidden bg-paper">
+        <header className="flex min-h-[76px] flex-wrap items-center gap-3.5 border-b border-line-soft bg-cream px-6 py-3.5">
+          <Link href={back} aria-label="Back to markups" className="flex size-11 items-center justify-center rounded-full border-2 border-line text-ink hover:border-indigo">
+            <BackIcon />
+          </Link>
+          <button type="button" aria-label={sideOpen ? "Hide the drawings list" : "Show the drawings list"} aria-pressed={sideOpen} onClick={() => setSideOpen((o) => !o)} className="flex size-11 items-center justify-center rounded-full border-2 border-line text-ink hover:border-indigo">
+            <SideIcon />
+          </button>
+          <div className="mr-auto flex min-w-0 flex-col">
+            <span className="flex min-w-0 items-center gap-1.5 text-[19px] font-extrabold">
+              <span className="truncate text-muted">{trail.join(" › ")}</span>
+              <span className="text-muted">›</span>
+              <span className="truncate text-ink">{layer.name}</span>
+            </span>
+            <span className="text-[13px] text-muted">{projectName} · {done} of {layerMarks.length} done</span>
+          </div>
+          {statusChips("h-10 bg-paper px-3.5")}
+          {isAdmin ? (
+            <button type="button" onClick={() => setSettings(true)} className="flex h-11 items-center gap-2 rounded-full border-2 border-line bg-white px-4 text-[15px] font-bold hover:border-indigo">
+              <EditIcon /> Edit
+            </button>
+          ) : null}
+          <button type="button" onClick={() => setDownload("choose")} className="flex h-11 items-center gap-2 rounded-full border-2 border-line bg-white px-4 text-[15px] font-bold hover:border-indigo">
+            <DownloadIcon /> Download
+          </button>
+        </header>
+        <div className="flex min-h-0 flex-1">
+          {sideOpen ? (
+            <aside aria-label="Drawings" className="w-[290px] shrink-0 overflow-y-auto border-r border-line-soft bg-cream p-2">
+              <p className="px-2 pt-2 pb-1 text-xs font-extrabold tracking-[0.5px] text-muted uppercase">Drawings</p>
+              {treeEl()}
+            </aside>
+          ) : null}
+          <div className="relative min-h-0 min-w-0 flex-1">{drawingView}</div>
+          <aside className="w-[400px] shrink-0 overflow-y-auto border-l border-line-soft bg-paper p-6">{body}</aside>
+        </div>
+        {dialogs}
+      </div>
+    );
+  }
+
+  // ---------- phone: the drawing fills the screen, controls float over it ----------
+  const float = "border border-line-soft bg-cream/95 shadow-[0_2px_12px_rgba(26,25,23,0.16)] backdrop-blur";
+  const topPad = "pt-[max(env(safe-area-inset-top),10px)]";
+  const bottomPad = "pb-[max(env(safe-area-inset-bottom),12px)]";
+  const sheetSide = "short:inset-y-0 short:right-0 short:left-auto short:max-h-none short:w-[min(440px,56vw)] short:rounded-t-none short:rounded-l-[26px]";
+  let overlay: React.ReactNode = null;
+
+  if (mode === "draw" || mode === "redraw") {
+    overlay = (
+      <>
+        <div className={`pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center gap-2 px-3 ${topPad}`}>
+          <button type="button" onClick={backToView} className={`pointer-events-auto flex h-11 items-center rounded-full px-4 text-[15px] font-bold ${float}`}>
+            Cancel
+          </button>
+          <div className={`flex h-11 min-w-0 grow items-center justify-center gap-1.5 rounded-full px-3 text-[15px] font-bold ${float}`}>
+            <span className="truncate text-indigo-dark">{layer.name}</span>·<span className="truncate">{mode === "redraw" ? selected?.name : suggested}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => (mode === "redraw" ? saveRedraw() : setMode("form"))}
+            disabled={!draftReady || savingShape}
+            className="pointer-events-auto flex h-11 items-center rounded-full bg-indigo px-5 text-[15px] font-bold text-white shadow-[0_2px_12px_rgba(75,79,214,0.35)] disabled:bg-[#A9AAE6]"
+          >
+            {mode === "redraw" ? (savingShape ? "Saving" : "Save") : "Next"}
+          </button>
+        </div>
+        {!noteInput ? (
+          <p className="pointer-events-none absolute inset-x-0 z-10 mx-auto w-fit max-w-[92%] rounded-full bg-ink/80 px-3.5 py-1.5 text-center text-[13px] leading-snug font-semibold text-white" style={{ top: "calc(max(env(safe-area-inset-top), 10px) + 54px)" }}>
+            {drawHint}
+          </p>
+        ) : null}
+        <div className={`pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-2 px-3 ${bottomPad}`}>
+          {noteInput ? <div className="pointer-events-auto flex w-full max-w-[520px]">{noteInput}</div> : null}
+          {showWidths ? <div className={`pointer-events-auto w-full max-w-[520px] rounded-full p-1 ${float}`}>{widthRow}</div> : null}
+          <div className={`pointer-events-auto flex w-full max-w-[520px] items-center gap-1 rounded-[22px] p-1.5 ${float}`}>
+            {TOOLS.map((t) => {
+              const on = t.id === tool;
+              return (
+                <button key={t.id} type="button" aria-pressed={on} onClick={() => setTool(t.id)} className={`flex h-[52px] min-w-0 grow basis-0 flex-col items-center justify-center gap-0.5 rounded-2xl ${on ? "bg-indigo text-white" : "text-ink"}`}>
+                  <ToolIcon d={t.icon} />
+                  <span className="text-[11px] font-bold">{t.label}</span>
+                </button>
+              );
+            })}
+            <span className="mx-0.5 h-8 w-px shrink-0 bg-line" />
+            {undoBtn("size-[52px] text-ink")}
+          </div>
+        </div>
+      </>
+    );
+  } else if (mode === "form" || mode === "edit") {
+    overlay = (
+      <div className={`absolute inset-x-0 bottom-0 z-20 flex max-h-[62dvh] flex-col rounded-t-[26px] bg-paper shadow-[0_-8px_30px_rgba(26,25,23,0.2)] ${sheetSide}`}>
+        <div className="flex items-center gap-3 px-4 pt-3">
+          <button type="button" aria-label={mode === "form" ? "Back to the drawing" : "Back"} onClick={() => setMode(mode === "form" ? "draw" : "view")} className="flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-line bg-cream">
+            <BackIcon />
+          </button>
+          <div className="flex min-w-0 flex-col">
+            <span className="text-xl font-extrabold tracking-[-0.4px]">{mode === "form" ? "New mark" : `Edit ${selected?.name ?? "mark"}`}</span>
+            <span className="truncate text-[13px] text-muted">{layer.name} on {trail.join(" › ")}</span>
+          </div>
+        </div>
+        <div className={`min-h-0 overflow-y-auto px-5 pt-4 ${bottomPad}`}>
+          {mode === "form" ? (
+            <MarkForm key={`new-${layer.id}`} {...formCommon} create={createInput} canSave={draftReady} onCancel={cancelDraw} />
+          ) : selected ? (
+            <MarkForm key={`edit-${selected.id}`} {...formCommon} edit={selected} onCancel={() => setMode("view")} />
+          ) : null}
+        </div>
+      </div>
+    );
+  } else if (selected) {
+    overlay = (
+      <div className={`absolute inset-x-0 bottom-0 z-20 flex flex-col rounded-t-[26px] bg-paper shadow-[0_-8px_30px_rgba(26,25,23,0.2)] ${sheetFull ? "max-h-[92dvh]" : "max-h-[48dvh]"} ${sheetSide}`}>
+        <div className="flex items-center justify-between px-3 pt-1.5">
+          <span className="w-11" />
+          <button type="button" aria-label={sheetFull ? "Show less" : "Show more"} onClick={() => setSheetFull((f) => !f)} className="flex h-11 w-24 items-center justify-center short:hidden">
+            <span className="h-[5px] w-11 rounded-full bg-[#CFC8B8]" />
+          </button>
+          <button type="button" aria-label="Close" onClick={() => { setSelectedId(null); setSheetFull(false); }} className="flex size-11 items-center justify-center rounded-full">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </div>
+        <div className={`overflow-y-auto px-5 ${bottomPad}`}>{markSheet(false)}</div>
+      </div>
+    );
+  } else if (chrome) {
+    overlay = (
+      <>
+        <div className={`pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center gap-2 px-3 ${topPad}`}>
+          <Link href={back} aria-label="Back to markups" className={`pointer-events-auto flex size-11 shrink-0 items-center justify-center rounded-full text-ink ${float}`}>
+            <BackIcon />
+          </Link>
+          <button type="button" onClick={() => setTreeOpen(true)} aria-label={`${trail.join(", ")}, ${layer.name}. Change drawing or layer`} className={`pointer-events-auto flex h-11 min-w-0 items-center gap-1.5 rounded-full pr-3 pl-4 ${float}`}>
+            <span className="truncate text-[13px] font-semibold text-muted">{trail.join(" › ")}</span>
+            <span className="text-muted">›</span>
+            <span className="shrink-0 text-[15px] font-extrabold">{layer.name}</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+          <span className="grow" />
+          <button type="button" aria-label="More" aria-expanded={moreOpen} onClick={() => setMoreOpen((o) => !o)} className={`pointer-events-auto flex size-11 shrink-0 items-center justify-center rounded-full text-ink ${float}`}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <circle cx="5" cy="12" r="2" />
+              <circle cx="12" cy="12" r="2" />
+              <circle cx="19" cy="12" r="2" />
+            </svg>
+          </button>
+        </div>
+        {moreOpen ? (
+          <>
+            <div className="absolute inset-0 z-20" aria-hidden="true" onClick={() => setMoreOpen(false)} />
+            <div role="menu" className={`absolute right-3 z-30 flex w-56 flex-col overflow-hidden rounded-[20px] p-1.5 ${float}`} style={{ top: "calc(max(env(safe-area-inset-top), 10px) + 52px)" }}>
+              {isAdmin ? (
+                <button type="button" role="menuitem" onClick={() => { setMoreOpen(false); setSettings(true); }} className="flex h-12 items-center gap-3 rounded-2xl px-3 text-left text-base font-bold hover:bg-paper">
+                  <EditIcon /> Edit drawing
+                </button>
+              ) : null}
+              <button type="button" role="menuitem" onClick={() => { setMoreOpen(false); setDownload("choose"); }} className="flex h-12 items-center gap-3 rounded-2xl px-3 text-left text-base font-bold hover:bg-paper">
+                <DownloadIcon /> Download
+              </button>
+            </div>
+          </>
+        ) : null}
+        <div className={`pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-end justify-between gap-2 px-3 ${bottomPad}`}>
+          <span className={`flex h-11 items-center gap-3 rounded-full px-4 ${float}`}>{statusChips("")}</span>
+          {canEdit ? (
+            <button type="button" onClick={startDraw} aria-label={`Add a mark to ${layer.name}`} className="pointer-events-auto flex h-14 items-center gap-2 rounded-full bg-indigo pr-6 pl-5 text-[17px] font-bold text-white shadow-[0_6px_20px_rgba(75,79,214,0.4)]">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+              Mark
+            </button>
+          ) : null}
+        </div>
+      </>
+    );
+  } else {
+    overlay = (
+      <p className={`pointer-events-none absolute inset-x-0 bottom-0 z-10 mx-auto w-fit rounded-full bg-ink/70 px-3.5 py-1.5 text-[13px] font-semibold text-white ${bottomPad}`} style={{ bottom: 12 }}>
+        Tap the drawing to show the buttons
+      </p>
+    );
+  }
+
+  return (
+    <div className="fixed inset-0 overflow-hidden bg-[#ECE8DF]">
+      <div className="absolute inset-0">{drawingView}</div>
+      {overlay}
+      {treeOpen ? (
+        <div className="fixed inset-0 z-40">
+          <div className="absolute inset-0 bg-ink/35" aria-hidden="true" onClick={() => setTreeOpen(false)} />
+          <nav aria-label="Drawings" className={`absolute inset-y-0 left-0 flex w-[min(360px,88vw)] flex-col rounded-r-[26px] bg-cream shadow-[8px_0_30px_rgba(26,25,23,0.2)] ${topPad}`}>
+            <div className="flex items-center justify-between px-4 pb-1">
+              <span className="text-lg font-extrabold">Drawings</span>
+              <button type="button" aria-label="Close" onClick={() => setTreeOpen(false)} className="flex size-11 items-center justify-center rounded-full">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </button>
+            </div>
+            <div className={`min-h-0 grow overflow-y-auto px-2 ${bottomPad}`}>{treeEl(() => setTreeOpen(false))}</div>
+          </nav>
+        </div>
+      ) : null}
+      {dialogs}
     </div>
+  );
+}
+
+function ToolIcon({ d }: { d: string }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  );
+}
+
+function SideIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="16" rx="2.5" />
+      <path d="M9 4v16" />
+    </svg>
   );
 }
 

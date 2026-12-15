@@ -129,3 +129,12 @@ Pre-launch review (15 Dec 2026, migration `20261215130000_pre_launch_hardening`)
 - `public.drawing_files(markup_id, mark_id default null)` lists the stored files under `{project}/{markup}/[{mark}/]`, admins only, so the app can remove them after deleting rows (`src/lib/remove.ts`). Rows go first; cascades remove layers, marks, photos and files.
 - Tested with a rolled-back script: 18 of 18 checks pass.
 
+
+## Folders (16 Dec 2026, migration `20261216090000_folders`)
+
+- `folders`: id, project_id, parent_id (null at the top, on delete cascade), name (1 to 60), sort_order, created_by, created_at. Names are unique per parent, ignoring case. A trigger keeps parents in the same project, stops loops and limits depth to 20. `project_id` cannot change.
+- `markups.folder_id` references folders, on delete set null.
+- RLS: members read, editors add, admins (`is_owner`) rename, move and delete.
+- View `layer_progress` (security invoker): layer_id, markup_id, project_id, done_count, total_count.
+- Mark geometry shapes can carry `width` (line thickness, PDF units) for Line and Pen.
+- Photo notes are stamped on the image only. There is no note column on `mark_photos` yet.

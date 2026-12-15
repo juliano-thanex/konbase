@@ -12,7 +12,7 @@ import { CameraIcon, DocRows, FileAddIcon, FileIcon, ImageIcon } from "./mark-fo
 import { DownloadIcon } from "./download-panel";
 import { PhotoViewer } from "./photo-viewer";
 import { pendingDocs, pendingPhotos, queueUploads, photoStamp, type PendingDoc } from "./uploads";
-import { PhotoSession } from "./photo-session";
+import { Camera, type Shot } from "./camera";
 import { deleteFile, deleteMark, deletePhoto } from "@/lib/remove";
 
 type Photo = { id: string; url: string | null; path?: string; waiting?: boolean };
@@ -61,8 +61,7 @@ export function MarkSheet({
   const [fileConfirm, setFileConfirm] = useState<string | null>(null);
   const [markConfirm, setMarkConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const camera = useRef<HTMLInputElement>(null);
-  const [shots, setShots] = useState<File[] | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const library = useRef<HTMLInputElement>(null);
   const docInput = useRef<HTMLInputElement>(null);
   const queue = useSyncExternalStore(subscribeQueue, getQueueSnapshot, getServerQueueSnapshot);
@@ -133,6 +132,19 @@ export function MarkSheet({
     } catch {
       setDeleting(false);
       setError("Could not delete the mark. Try again.");
+    }
+  }
+
+  async function addShots(shots: Shot[]) {
+    setCameraOpen(false);
+    if (!shots.length) return;
+    setError(null);
+    try {
+      await queueUploads(where, shots.map((sh) => ({ key: sh.key, url: sh.url, file: sh.file, note: sh.note })), [], photoStamp(site, location, layerName, mark.name));
+    } catch {
+      setError("Could not add the photos. Try again.");
+    } finally {
+      shots.forEach((sh) => URL.revokeObjectURL(sh.url));
     }
   }
 
@@ -243,15 +255,14 @@ export function MarkSheet({
         {canEdit ? (
           <>
             <div className="mt-3 grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => camera.current?.click()} className={`${addBtn} bg-ink text-white`}>
-                <CameraIcon /> Take photo
+              <button type="button" onClick={() => setCameraOpen(true)} className={`${addBtn} bg-ink text-white`}>
+                <CameraIcon /> Take photos
               </button>
               <button type="button" onClick={() => library.current?.click()} className={`${addBtn} border-2 border-line bg-white hover:border-indigo`}>
                 <ImageIcon /> <span className="lg:hidden">From phone</span><span className="hidden lg:inline">From computer</span>
               </button>
             </div>
-            <input ref={camera} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { const got = [...(e.target.files ?? [])]; void addPhotos(e.target.files); if (got.length) setShots((s) => [...(s ?? []), ...got]); e.target.value = ""; }} />
-      {shots ? <PhotoSession files={shots} onMore={() => camera.current?.click()} onDone={() => setShots(null)} /> : null}
+            {cameraOpen ? <Camera title={mark.name} subtitle={`${layerName} · ${location}`} onDone={(sh) => void addShots(sh)} onClose={() => setCameraOpen(false)} /> : null}
             <input ref={library} type="file" accept="image/*" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { void addPhotos(e.target.files); e.target.value = ""; }} />
           </>
         ) : null}

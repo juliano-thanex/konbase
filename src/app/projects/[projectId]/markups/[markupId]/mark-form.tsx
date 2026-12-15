@@ -9,7 +9,7 @@ import { StatusSwitch } from "./status-switch";
 import { PhotoViewer } from "./photo-viewer";
 import { DateField } from "./date-field";
 import { DOC_NAMES, pendingDocs, pendingPhotos, queueUploads, photoStamp, type PendingDoc, type PendingPhoto } from "./uploads";
-import { PhotoSession } from "./photo-session";
+import { Camera, type Shot } from "./camera";
 
 export type NewMarkInput = { layerId: string; shapeType: ShapeType; geometry: () => Geometry; labelText: string | null };
 
@@ -67,8 +67,7 @@ export function MarkForm({ projectId, markupId, layerName, site, location, sugge
   const [saving, setSaving] = useState(false);
   const [viewer, setViewer] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const camera = useRef<HTMLInputElement>(null);
-  const [shots, setShots] = useState<File[] | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const library = useRef<HTMLInputElement>(null);
   const docInput = useRef<HTMLInputElement>(null);
   const [newId] = useState(() => crypto.randomUUID());
@@ -102,7 +101,14 @@ export function MarkForm({ projectId, markupId, layerName, site, location, sugge
       const problem = checkReference();
       if (problem) return setError(problem);
     }
+    // Phones go straight into the camera after the reference: draw, name it, take the photos.
+    if (step === 0 && !photos.length && window.matchMedia("(pointer: coarse)").matches) setCameraOpen(true);
     setStep((s) => Math.min(2, s + 1));
+  }
+
+  function addShots(shots: Shot[]) {
+    setPhotos((p) => [...p, ...shots.map((sh) => ({ key: sh.key, url: sh.url, file: sh.file, note: sh.note }))]);
+    setCameraOpen(false);
   }
 
   async function save() {
@@ -195,17 +201,16 @@ export function MarkForm({ projectId, markupId, layerName, site, location, sugge
   const photoStep = (
     <>
       <span className="text-lg font-extrabold">Photos of {clean(name)}</span>
-      <span className="mt-0.5 text-[14px] text-muted">Take them now, or skip and add them later. Each photo is stamped with the date and time, {location} · {layerName} and {clean(name)}.</span>
+      <span className="mt-0.5 text-[14px] text-muted">Take them now, or skip and add them later. Each photo is stamped with the date and time, {location} · {layerName}, its note and {clean(name)}.</span>
       <div className="mt-3 grid grid-cols-2 gap-2.5">
-        <button type="button" onClick={() => camera.current?.click()} className="flex h-btn items-center justify-center gap-2 rounded-full bg-ink text-base font-bold text-white">
-          <CameraIcon /> Take photo
+        <button type="button" onClick={() => setCameraOpen(true)} className="flex h-btn items-center justify-center gap-2 rounded-full bg-ink text-base font-bold text-white">
+          <CameraIcon /> Take photos
         </button>
         <button type="button" onClick={() => library.current?.click()} className="flex h-btn items-center justify-center gap-2 rounded-full border-2 border-line bg-cream text-base font-bold hover:border-indigo">
           <ImageIcon /> <span className="lg:hidden">From phone</span><span className="hidden lg:inline">From computer</span>
         </button>
       </div>
-      <input ref={camera} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { const got = [...(e.target.files ?? [])]; const picked = pendingPhotos(e.target.files); setPhotos((p) => [...p, ...picked]); if (got.length) setShots((s) => [...(s ?? []), ...got]); e.target.value = ""; }} />
-      {shots ? <PhotoSession files={shots} onMore={() => camera.current?.click()} onDone={() => setShots(null)} /> : null}
+      {cameraOpen ? <Camera title={clean(name) || suggestedName} subtitle={`${layerName} · ${location}`} onDone={addShots} onClose={() => setCameraOpen(false)} /> : null}
       <input ref={library} type="file" accept="image/*" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { const picked = pendingPhotos(e.target.files); setPhotos((p) => [...p, ...picked]); e.target.value = ""; }} />
       {photos.length ? (
         <div className="mt-3 grid grid-cols-3 gap-2">
@@ -215,6 +220,7 @@ export function MarkForm({ projectId, markupId, layerName, site, location, sugge
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={p.url} alt="" className="size-full object-cover" />
               </button>
+              {p.note ? <span className="pointer-events-none absolute inset-x-0 bottom-0 truncate bg-ink/70 px-1.5 py-0.5 text-[11px] font-bold text-white">{p.note}</span> : null}
               <button type="button" aria-label="Remove photo" onClick={() => { URL.revokeObjectURL(p.url); setPhotos((ps) => ps.filter((x) => x.key !== p.key)); }} className="absolute top-1 right-1 flex size-8 items-center justify-center rounded-full bg-ink/80 text-white">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
               </button>

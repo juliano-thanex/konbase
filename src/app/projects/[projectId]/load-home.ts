@@ -3,11 +3,12 @@ import { myRole } from "@/lib/supabase/role";
 import { canEdit } from "@/lib/roles";
 import { loadNav, companyOf } from "@/lib/nav";
 import type { FeedItem, MarkupCard } from "./markups-home";
+import { loadTree } from "@/lib/tree-load";
 
 /** Everything the Dashboard and the Markups list show for one project. Null when the project is not found. */
 export async function loadProjectHome(projectId: string) {
   const supabase = await createClient();
-  const [{ data: project }, { data: markups }, { data: progress }, { data: latest }, nav, role] = await Promise.all([
+  const [{ data: project }, { data: markups }, { data: progress }, { data: latest }, nav, role, tree] = await Promise.all([
     supabase.from("projects").select("id, name").eq("id", projectId).maybeSingle(),
     supabase.from("markups").select("id, reference, preview_path, created_at, layers(name, sort_order)").eq("project_id", projectId).order("created_at", { ascending: false }),
     supabase.from("markup_progress").select("markup_id, done_count, in_progress_count, total_count").eq("project_id", projectId),
@@ -19,6 +20,7 @@ export async function loadProjectHome(projectId: string) {
       .limit(40),
     loadNav(supabase),
     myRole(supabase, projectId),
+    loadTree(supabase, projectId),
   ]);
 
   const company = companyOf(nav, projectId);
@@ -63,5 +65,5 @@ export async function loadProjectHome(projectId: string) {
     files: Number(k.file_count ?? 0),
   }));
 
-  return { nav, companyId: company.id, projectId, cards, feed, canEdit: canEdit(role) };
+  return { nav, companyId: company.id, projectId, cards, feed, tree, canEdit: canEdit(role), isAdmin: role === "owner" };
 }

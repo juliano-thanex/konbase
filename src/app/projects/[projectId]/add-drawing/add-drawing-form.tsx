@@ -9,6 +9,7 @@ import { canvasToBlob, openPdf, pageSize, renderPageToCanvas } from "@/lib/pdf";
 import { DEFAULT_LAYERS, STANDARD_LAYERS } from "@/lib/layers";
 import { ButtonDots } from "@/components/loading-logo";
 import { CloseLink, ErrorText, btnPrimary, btnSecondary, chipClass, inputClass } from "@/components/ui";
+import { folderOptions, folderPath, type Tree } from "@/lib/tree";
 
 const MAX_PDF_BYTES = 100 * 1024 * 1024; // matches the drawings bucket limit
 const PREVIEW_LONG_EDGE = 1600;
@@ -25,7 +26,9 @@ function pdfErrorMessage(err: unknown) {
 /** A new revision replaces the PDF of an existing drawing; marks, photos and files stay. Admins only. */
 export type Revision = { markupId: string; reference: string; pageWidth: number; pageHeight: number; oldPaths: string[] };
 
-export function AddDrawingForm({ projectId, recentReferences, revision }: { projectId: string; recentReferences: string[]; revision?: Revision }) {
+const EMPTY_TREE: Tree = { folders: [], drawings: [] };
+
+export function AddDrawingForm({ projectId, recentReferences, revision, tree: initialTree = EMPTY_TREE, initialFolderId = null }: { projectId: string; recentReferences: string[]; revision?: Revision; tree?: Tree; initialFolderId?: string | null }) {
   const router = useRouter();
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -44,6 +47,65 @@ export function AddDrawingForm({ projectId, recentReferences, revision }: { proj
   const [saving, setSaving] = useState<null | "upload" | "save">(null);
   const [error, setError] = useState<string | null>(null);
   const [sizeOk, setSizeOk] = useState(false);
+
+  // Folders: where the drawing goes in the list (Block > Level). The location follows the folder until typed.
+  const [tree, setTree] = useState(initialTree);
+  const [folderId, setFolderId] = useState<string | null>(initialFolderId);
+  const [newFolder, setNewFolder] = useState<string | null>(null);
+  const typedRef = useRef(false);
+  const pathName = (id: string | null, t: Tree = tree) => folderPath(t, id).map((f) => f.name).join(" - ");
+  const [savedDrawing, setSavedDrawing] = useState<null | { id: string; reference: string; layers: number }>(null);
+
+  function pickFolder(id: string | null, t: Tree = tree) {
+    setFolderId(id);
+    if (!typedRef.current) setReference(pathName(id, t));
+  }
+
+  async function addFolder() {
+    const name = (newFolder ?? "").trim().replace(/\s+/g, " ");
+    if (!name) return setNewFolder(null);
+    setError(null);
+    const id = crypto.randomUUID();
+    const { error: e } = await createClient().from("folders").insert({ id, project_id: projectId, parent_id: folderId, name });
+    if (e) return setError(e.code === "23505" ? `There is already a folder called ${name} there.` : "Could not add the folder. Check your signal and try again.");
+    const t = { ...tree, folders: [...tree.folders, { id, parentId: folderId, name, sort: 0 }] };
+    setTree(t);
+    setNewFolder(null);
+    pickFolder(id, t);
+  }
+
+  // Coming back to this page after a drawing was saved starts a fresh form (the page can be kept in memory).
+  const savedRef = useRef(false);
+  useEffect(() => {
+    if (!savedRef.current) return;
+    savedRef.current = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset when the page is shown again
+    startAgain();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function startAgain() {
+    thumbRun.current++;
+    setLoaded(null);
+    setThumbs({});
+    setPageNumber(1);
+    setSaving(null);
+    setError(null);
+    setSavedDrawing(null);
+    typedRef.current = false;
+    setReference(pathName(folderId));
+    setLayers(DEFAULT_LAYERS);
+  }
+
+  // The location starts as the folder's path when opened from a folder.
+  const startedRef = useRef(false);
+  useEffect(() => {
+    if (startedRef.current || !initialFolderId) return;
+    startedRef.current = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- first fill only
+    setReference(pathName(initialFolderId));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Render small page thumbnails one by one, newest file only.
   const thumbRun = useRef(0);
@@ -154,6 +216,7 @@ export function AddDrawingForm({ projectId, recentReferences, revision }: { proj
         page_width: size.width,
         page_height: size.height,
         preview_path: previewPath,
+        folder_id: folderId,
       });
       if (markupError) throw markupError;
 
@@ -167,7 +230,10 @@ export function AddDrawingForm({ projectId, recentReferences, revision }: { proj
         throw layersError;
       }
 
-      router.push(`/projects/${projectId}/markups/${markupId}`);
+      savedRef.current = true;
+      setSaving(null);
+      setSavedDrawing({ id: markupId, reference: reference.trim(), layers: rows.length });
+      router.refresh();
     } catch {
       await supabase.storage.from("drawings").remove([pdfPath, previewPath]).catch(() => {});
       setSaving(null);
@@ -213,6 +279,33 @@ export function AddDrawingForm({ projectId, recentReferences, revision }: { proj
 
   const allLayers = [...STANDARD_LAYERS, ...customLayers];
   const suggestions = recentReferences.filter((r) => r !== reference.trim()).slice(0, 3);
+
+  if (savedDrawing) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center py-10 text-center" role="status">
+        <span className="flex size-20 items-center justify-center rounded-full bg-green text-white">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M5 12l5 5L20 7" />
+          </svg>
+        </span>
+        <h1 className="mt-5 text-[28px] font-extrabold tracking-[-0.6px]">Drawing saved</h1>
+        <p className="mt-1.5 max-w-[360px] text-base text-muted">
+          <b className="font-bold text-ink">{savedDrawing.reference}</b> is uploaded with {savedDrawing.layers} {savedDrawing.layers === 1 ? "layer" : "layers"}, ready to mark up.
+        </p>
+        <div className="mt-8 flex w-full max-w-[400px] flex-col gap-2.5">
+          <button type="button" onClick={() => router.push(`/projects/${projectId}/markups/${savedDrawing.id}`)} className={btnPrimary}>
+            Open the drawing
+          </button>
+          <button type="button" onClick={startAgain} className={btnSecondary}>
+            Add another drawing
+          </button>
+          <a href={`/projects/${projectId}/markups`} className="mt-1 flex h-11 items-center justify-center text-[15px] font-bold text-muted no-underline hover:text-ink">
+            Back to Markups
+          </a>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <form onSubmit={save} className="flex flex-1 flex-col" noValidate>
@@ -323,15 +416,53 @@ export function AddDrawingForm({ projectId, recentReferences, revision }: { proj
 
       {revision ? null : (
       <>
+      <label htmlFor="dfolder" className="mt-[22px] text-lg font-extrabold lg:text-[17px]">Folder</label>
+      <span className="mt-1 text-sm text-muted">Where it goes in the list, like A1, then Level 7.</span>
+      <div className="mt-2 flex items-center gap-2">
+        <select
+          id="dfolder"
+          value={folderId ?? ""}
+          onChange={(e) => pickFolder(e.target.value || null)}
+          className={`${inputClass} h-[56px] min-w-0 grow appearance-none text-base font-bold`}
+        >
+          <option value="">Not in a folder</option>
+          {folderOptions(tree).map((f) => (
+            <option key={f.id} value={f.id}>{f.label}</option>
+          ))}
+        </select>
+      </div>
+      {newFolder === null ? (
+        <button type="button" onClick={() => setNewFolder("")} className="mt-1 h-11 self-start text-[15px] font-bold text-indigo hover:text-indigo-dark">
+          + New folder{folderId ? ` inside ${folderPath(tree, folderId).slice(-1)[0]?.name ?? ""}` : ""}
+        </button>
+      ) : (
+        <div className="mt-2 flex items-center gap-2">
+          <input
+            autoFocus
+            aria-label="New folder name"
+            placeholder={folderId ? "Like Level 7" : "Like Block A"}
+            maxLength={60}
+            value={newFolder}
+            onChange={(e) => setNewFolder(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") { e.preventDefault(); void addFolder(); }
+              if (e.key === "Escape") setNewFolder(null);
+            }}
+            className={`${inputClass} h-12 min-w-0 grow text-base font-bold`}
+          />
+          <button type="button" onClick={addFolder} className="h-12 shrink-0 rounded-full bg-indigo px-5 text-base font-bold text-white">Add</button>
+        </div>
+      )}
+
       <label htmlFor="dref" className="mt-[22px] text-lg font-extrabold lg:text-[17px]">Location</label>
-      <span className="mt-1 text-sm text-muted">Where this drawing is. Marks with the same reference are told apart by it.</span>
+      <span className="mt-1 text-sm text-muted">The name stamped on photos. Marks with the same reference are told apart by it.</span>
       <input
         id="dref"
         autoComplete="off"
         placeholder="e.g. Block A Level 2, or Drainage sheet 1"
         className={`${inputClass} mt-2 h-[60px] text-lg font-bold lg:h-14 lg:text-[17px]`}
         value={reference}
-        onChange={(e) => setReference(e.target.value)}
+        onChange={(e) => { typedRef.current = true; setReference(e.target.value); }}
       />
       {suggestions.length ? (
         <>
@@ -341,7 +472,7 @@ export function AddDrawingForm({ projectId, recentReferences, revision }: { proj
               <button
                 key={r}
                 type="button"
-                onClick={() => setReference(r)}
+                onClick={() => { typedRef.current = true; setReference(r); }}
                 className="h-10 rounded-full border-2 border-line bg-cream px-3.5 text-sm font-bold hover:border-indigo"
               >
                 {r}

@@ -1,6 +1,9 @@
 @import "tailwindcss";
 
 /* Konbase brand tokens (docs/brand.md). Light only: the app has no dark theme. */
+/* Phones turned sideways: little height, so panels go to the side. */
+@custom-variant short (@media (orientation: landscape) and (max-height: 540px));
+
 @theme {
   --color-indigo: #4b4fd6;
   --color-indigo-dark: #3a3db0;
