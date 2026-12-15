@@ -118,3 +118,4 @@ Project > Markup (an uploaded drawing page with the user's own free-text referen
 - **Manage window:** titled **Manage**, with the folder name and its full path below. On a phone it fills the screen; on a laptop it is a wide window with drawings side by side. Each drawing has **Preview**, which opens the sheet in its own window on top (pan and zoom, close to carry on managing, Open to go to it).
 - **Dashboard Latest:** one card per mark, stacked as rows with space between, newest first, on phone and laptop. Each row's picture is a crop of the drawing with the mark drawn on it, so you see where it is. Rows are easier to read than cards.
 - **Manage drawings:** listed one under another as rows, not side by side.
+- **Markups in the side menu:** tapping Markups opens and closes the folder tree (remembered on the device). It has no dots. Admins add a top folder with **+ Folder** under the last folder, on the side menu and on the phone's Markups page.

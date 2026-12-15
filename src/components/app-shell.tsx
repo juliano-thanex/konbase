@@ -8,7 +8,6 @@ import { Logo } from "@/components/ui";
 import type { Nav } from "@/lib/nav";
 import { rememberProject } from "@/lib/last-project";
 import { NameGate } from "@/components/name-gate";
-import { DotsMenu, ICONS } from "@/components/dots-menu";
 import { DrawingTree } from "@/components/drawing-tree";
 import type { Tree } from "@/lib/tree";
 
@@ -328,7 +327,19 @@ type SideNavProps = {
 export function ProjectSideNav({ projectId, active, tree, onTree, current, onPickLayer, onPickMark, onDrawingChanged, onNavigate, canEdit, isAdmin }: SideNavProps) {
   const [own, setOwn] = useState(tree);
   const t = onTree ? tree : own;
-  const [topAdd, setTopAdd] = useState(false);
+  // Markups opens and closes the folder tree. Remembered on this device.
+  const [treeOpen, setTreeOpen] = useState(true);
+  useEffect(() => {
+    try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- read once after the first paint, so server and phone agree
+      if (localStorage.getItem("kb-tree-open") === "0") setTreeOpen(false);
+    } catch {}
+  }, []);
+  const toggleTree = () =>
+    setTreeOpen((o) => {
+      try { localStorage.setItem("kb-tree-open", o ? "0" : "1"); } catch {}
+      return !o;
+    });
   const row = (on: boolean) =>
     `flex h-12 items-center gap-3 rounded-full px-4 text-[15px] no-underline ${on ? "bg-indigo-tint font-bold text-indigo-dark hover:text-indigo-dark" : "font-semibold text-muted hover:bg-paper hover:text-ink"}`;
   return (
@@ -336,13 +347,13 @@ export function ProjectSideNav({ projectId, active, tree, onTree, current, onPic
       <Link href={`/projects/${projectId}`} onClick={onNavigate} aria-current={active === "dashboard" ? "page" : undefined} className={row(active === "dashboard")}>
         <DashboardIcon /> Dashboard
       </Link>
-      <div className="flex items-center gap-1">
-        <Link href={`/projects/${projectId}/markups`} onClick={onNavigate} aria-current={active === "markups" ? "page" : undefined} className={`${row(active === "markups")} min-w-0 grow`}>
-          <MarkupsIcon /> Markups
-        </Link>
-        {isAdmin ? <DotsMenu label="More for Markups" items={[{ label: "Folder", icon: ICONS.folder, onClick: () => setTopAdd(true) }]} /> : null}
-      </div>
-      <div className="mt-1 flex flex-col">
+      <button type="button" onClick={toggleTree} aria-expanded={treeOpen} className={`${row(active === "markups")} w-full text-left`}>
+        <MarkupsIcon /> <span className="grow">Markups</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`shrink-0 transition-transform ${treeOpen ? "rotate-90" : ""}`}>
+          <path d="m9 6 6 6-6 6" />
+        </svg>
+      </button>
+      <div className={`mt-1 flex-col ${treeOpen ? "flex" : "hidden"}`}>
         <DrawingTree
           projectId={projectId}
           tree={t}
@@ -351,8 +362,6 @@ export function ProjectSideNav({ projectId, active, tree, onTree, current, onPic
           onPickLayer={onPickLayer}
           onPickMark={onPickMark}
           onDrawingChanged={onDrawingChanged}
-          topAdd={topAdd}
-          onTopAddDone={() => setTopAdd(false)}
           onNavigate={onNavigate}
           canEdit={canEdit}
           isAdmin={isAdmin}

@@ -6,7 +6,6 @@ import { AppShell } from "@/components/app-shell";
 import type { Nav } from "@/lib/nav";
 import { dayMonth } from "@/lib/marks";
 import type { Tree } from "@/lib/tree";
-import { DotsMenu, ICONS } from "@/components/dots-menu";
 import { DrawingTree } from "@/components/drawing-tree";
 import { MarkSpot, type Spot } from "@/components/mark-spot";
 
@@ -156,23 +155,21 @@ export function DashboardView({ nav, companyId, projectId, cards, feed, tree, ca
 /** Markups: the drawings as a tree, Block > Level > layers. Tap a layer to open it. */
 export function MarkupsView({ nav, companyId, projectId, cards, tree: initialTree, canEdit, isAdmin }: HomeProps) {
   const [tree, setTree] = useState(initialTree);
-  const [topAdd, setTopAdd] = useState(false);
 
   return (
     <AppShell nav={nav} companyId={companyId} projectId={projectId} active="markups" tree={initialTree} canEdit={canEdit} isAdmin={isAdmin}>
       <div className="flex w-full flex-col px-5 pb-16 lg:mx-auto lg:max-w-[760px] lg:px-10 lg:pt-9 lg:pb-12">
         <div className="mt-[22px] flex flex-wrap items-center gap-3.5 lg:mt-0">
           <h1 className="mr-auto text-[32px] font-extrabold tracking-[-0.8px] lg:text-[34px]">Markups</h1>
-          {isAdmin ? <span className="lg:hidden"><DotsMenu big label="More for Markups" items={[{ label: "Folder", icon: ICONS.folder, onClick: () => setTopAdd(true) }]} /></span> : null}
         </div>
-        <p className="mt-1 text-[15px] text-muted">Open a folder, then tap a layer or a mark. Use the dots for everything else.</p>
+        <p className="mt-1 text-[15px] text-muted">Open a folder, then tap a layer or a mark. Use a folder&apos;s dots for everything else.</p>
 
         {!cards.length && !tree.folders.length ? (
-          <p className="mt-4 text-[15px] text-muted">{isAdmin ? "Use the dots to make your first folder, like A1 or Drainage. Then use its dots to upload a drawing." : "No drawings on this project yet."}</p>
+          <p className="mt-4 text-[15px] text-muted">{isAdmin ? "Use + Folder to make your first folder, like A1 or Drainage. Then use its dots to upload a drawing." : "No drawings on this project yet."}</p>
         ) : null}
 
         <div className="mt-4 rounded-[22px] border border-line-soft bg-cream p-2 lg:hidden">
-          <DrawingTree projectId={projectId} tree={tree} onTree={setTree} canEdit={canEdit} isAdmin={isAdmin} roomy topAdd={topAdd} onTopAddDone={() => setTopAdd(false)} />
+          <DrawingTree projectId={projectId} tree={tree} onTree={setTree} canEdit={canEdit} isAdmin={isAdmin} roomy />
         </div>
         {cards.length || tree.folders.length ? (
           <div className="mt-6 hidden items-center gap-4 rounded-[22px] border border-line-soft bg-cream p-6 lg:flex">

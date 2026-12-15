@@ -40,6 +40,7 @@ const openKey = (projectId: string) => `kb:tree-open:${projectId}`;
 export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onPickMark, onDrawingChanged, topAdd, onTopAddDone, onNavigate, canEdit, isAdmin, roomy }: Props) {
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [adding, setAdding] = useState<string | null>(null);
+  const [topOpen, setTopOpen] = useState(false);
   const [moving, setMoving] = useState<string | null>(null);
   const [managing, setManaging] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -76,7 +77,7 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onP
     const name = raw.trim().replace(/\s+/g, " ");
     const done = () => {
       setAdding(null);
-      if (parentId === null) onTopAddDone?.();
+      if (parentId === null) { setTopOpen(false); onTopAddDone?.(); }
     };
     if (!name) return done();
     setError(null);
@@ -279,11 +280,18 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onP
 
   return (
     <div className="flex flex-col">
-      {topAdd ? <NameInput label="New folder name" placeholder="Like Block A1 or Drainage" onDone={(n) => addFolder(null, n)} /> : null}
       {subFolders(tree, null).map((f) => folderRows(f))}
       {folderDrawings(tree, null).named.map(({ d, label }) => looseDrawing(d, label))}
-      {!tree.folders.length && !tree.drawings.length && !topAdd ? (
-        <p className="px-2 py-3 text-[15px] text-muted">{isAdmin ? "No folders yet. Use the dots next to Markups to add one, like A1." : "No drawings yet."}</p>
+      {!tree.folders.length && !tree.drawings.length && !(topAdd || topOpen) ? (
+        <p className="px-2 py-3 text-[15px] text-muted">{isAdmin ? "No folders yet. Add one, like A1." : "No drawings yet."}</p>
+      ) : null}
+      {topAdd || topOpen ? (
+        <NameInput label="New folder name" placeholder="Like Block A1 or Drainage" onDone={(n) => addFolder(null, n)} />
+      ) : isAdmin ? (
+        <button type="button" onClick={() => { setTopOpen(true); setError(null); }} className={`mt-1 flex ${rowH} items-center gap-2 rounded-full px-3 ${text} font-bold text-indigo hover:bg-paper`}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          Folder
+        </button>
       ) : null}
       {error ? (
         <p role="alert" className="mt-2 rounded-2xl bg-orange-tint px-3 py-2 text-sm font-semibold text-orange-dark">
