@@ -85,6 +85,7 @@ async function Markup({
       initialLayerId={initialLayerId}
       initialMarkId={markLayer ? wantMark : null}
       canEdit={canEdit(role)}
+      isAdmin={role === "owner"}
     />
   );
 }

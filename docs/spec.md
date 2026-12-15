@@ -55,3 +55,12 @@ Project > Markup (an uploaded drawing page with the user's own free-text referen
   - `{Location}/{Layer}/{Reference}/{Reference} - card.pdf` (one page: status, dates, who, notes, a crop of the drawing, small photos, documents)
   - `{Location}/{Layer}/{Reference}/Photos/{Reference} - 1.jpg` and `Documents/{Reference} - QA form.pdf`
   On phones Save opens the share sheet (Files, email, WhatsApp); on computers it downloads. Anyone who can open the project can download.
+
+## Editing and deleting (15 Dec 2026, admins and the Owner only)
+
+- Drawing page: an Edit button (next to Download) opens Edit drawing: rename the location; rename or delete a layer (not the last one); Upload a new revision; Delete this drawing.
+- New revision: pick the newer PDF and page. Marks, photos and documents stay where they are. If the new page is a different size or shape, Konbase warns that marks may not line up and asks again. The old PDF is removed.
+- Mark card: Delete {reference}. Photo viewer: Delete. Document row: bin button.
+- Every delete asks first in red ("It cannot be undone. Download it first if you need a copy.") and removes the stored photos and files too.
+- Can mark and Can view never see these buttons, and the database refuses them anyway.
+

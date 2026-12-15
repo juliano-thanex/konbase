@@ -122,3 +122,10 @@ Pre-launch review (15 Dec 2026, migration `20261215130000_pre_launch_hardening`)
 ## profiles
 
 `full_name` per person, typed by them once ("What is your name?" before any project screen). Only they can read or change their row; teammates see names through `company_people`.
+
+## Admin edit and delete (15 Dec 2026, migration `20261215150000_admin_edit_delete`)
+
+- `markups` and `layers` updates are admin only (Can mark still adds layers). A drawing's `pdf_path` can change (new revision) but must stay inside its project; `project_id` never changes.
+- `public.drawing_files(markup_id, mark_id default null)` lists the stored files under `{project}/{markup}/[{mark}/]`, admins only, so the app can remove them after deleting rows (`src/lib/remove.ts`). Rows go first; cascades remove layers, marks, photos and files.
+- Tested with a rolled-back script: 18 of 18 checks pass.
+

@@ -22,7 +22,10 @@ function pdfErrorMessage(err: unknown) {
   return "That file could not be opened as a PDF. Pick a different file.";
 }
 
-export function AddDrawingForm({ projectId, recentReferences }: { projectId: string; recentReferences: string[] }) {
+/** A new revision replaces the PDF of an existing drawing; marks, photos and files stay. Admins only. */
+export type Revision = { markupId: string; reference: string; pageWidth: number; pageHeight: number; oldPaths: string[] };
+
+export function AddDrawingForm({ projectId, recentReferences, revision }: { projectId: string; recentReferences: string[]; revision?: Revision }) {
   const router = useRouter();
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -40,6 +43,7 @@ export function AddDrawingForm({ projectId, recentReferences }: { projectId: str
 
   const [saving, setSaving] = useState<null | "upload" | "save">(null);
   const [error, setError] = useState<string | null>(null);
+  const [sizeOk, setSizeOk] = useState(false);
 
   // Render small page thumbnails one by one, newest file only.
   const thumbRun = useRef(0);
@@ -80,6 +84,7 @@ export function AddDrawingForm({ projectId, recentReferences }: { projectId: str
       await loaded?.doc.loadingTask.destroy();
       setThumbs({});
       setPageNumber(1);
+      setSizeOk(false);
       setLoaded({ file, bytes, doc, numPages: doc.numPages });
     } catch (err) {
       setError(pdfErrorMessage(err));
@@ -121,6 +126,7 @@ export function AddDrawingForm({ projectId, recentReferences }: { projectId: str
     e.preventDefault();
     setError(null);
     if (!loaded) return setError("Pick the drawing PDF first.");
+    if (revision) return saveRevision(revision, loaded);
     if (!reference.trim()) return setError("Say where this drawing is, like Block A Level 2 or Drainage sheet 1.");
     if (layers.length === 0) return setError("Pick at least one layer to mark.");
 
@@ -169,15 +175,54 @@ export function AddDrawingForm({ projectId, recentReferences }: { projectId: str
     }
   }
 
+  async function saveRevision(rev: Revision, file: Loaded) {
+    const supabase = createClient();
+    const stamp = Date.now();
+    const pdfPath = `${projectId}/${rev.markupId}/drawing-${stamp}.pdf`;
+    const previewPath = `${projectId}/${rev.markupId}/preview-${stamp}.jpg`;
+    try {
+      const page = await file.doc.getPage(pageNumber);
+      const size = pageSize(page);
+      const off = (a: number, b: number) => Math.abs(a - b) / Math.max(a, b) > 0.02;
+      if (!sizeOk && (off(size.width, rev.pageWidth) || off(size.height, rev.pageHeight))) {
+        setSizeOk(true);
+        setError("This page is a different size or shape from the old one, so the marks may not line up. Check it is the right page, then press the button again to use it anyway.");
+        return;
+      }
+      setSaving("upload");
+      const previewBlob = await canvasToBlob(await renderPageToCanvas(page, PREVIEW_LONG_EDGE));
+      await uploadWithRetry("drawings", pdfPath, new Blob([file.bytes], { type: "application/pdf" }), "application/pdf");
+      await uploadWithRetry("drawings", previewPath, previewBlob, "image/jpeg");
+      setSaving("save");
+      const { data, error: e } = await supabase
+        .from("markups")
+        .update({ pdf_path: pdfPath, page_number: pageNumber, page_width: size.width, page_height: size.height, preview_path: previewPath })
+        .eq("id", rev.markupId)
+        .select("id");
+      if (e || !data?.length) throw e ?? new Error("Not allowed");
+      // The old revision's files are no longer used.
+      await supabase.storage.from("drawings").remove(rev.oldPaths.filter(Boolean)).catch(() => {});
+      router.push(`/projects/${projectId}/markups/${rev.markupId}`);
+      router.refresh();
+    } catch {
+      await supabase.storage.from("drawings").remove([pdfPath, previewPath]).catch(() => {});
+      setSaving(null);
+      setError("Could not save the new revision. Check your signal and try again.");
+    }
+  }
+
   const allLayers = [...STANDARD_LAYERS, ...customLayers];
   const suggestions = recentReferences.filter((r) => r !== reference.trim()).slice(0, 3);
 
   return (
     <form onSubmit={save} className="flex flex-1 flex-col" noValidate>
       <div className="flex items-center gap-3">
-        <CloseLink href={`/projects/${projectId}/markups`} />
-        <h1 className="text-2xl font-extrabold tracking-[-0.5px] lg:text-[28px] lg:tracking-[-0.6px]">Add a drawing</h1>
+        <CloseLink href={revision ? `/projects/${projectId}/markups/${revision.markupId}` : `/projects/${projectId}/markups`} />
+        <h1 className="text-2xl font-extrabold tracking-[-0.5px] lg:text-[28px] lg:tracking-[-0.6px]">{revision ? `New revision of ${revision.reference}` : "Add a drawing"}</h1>
       </div>
+      {revision ? (
+        <p className="mt-2 text-[15px] leading-snug text-muted">Pick the newer PDF. Every mark, photo and document stays where it is, so use the same sheet at the same size.</p>
+      ) : null}
 
       <input
         ref={fileInput}
@@ -253,7 +298,7 @@ export function AddDrawingForm({ projectId, recentReferences }: { projectId: str
                       role="radio"
                       aria-checked={on}
                       aria-label={`Page ${n}`}
-                      onClick={() => setPageNumber(n)}
+                      onClick={() => { setPageNumber(n); setSizeOk(false); setError(null); }}
                       className={`flex w-[76px] shrink-0 flex-col items-center gap-1 rounded-[14px] bg-white p-1.5 ${
                         on ? "border-[3px] border-indigo text-[#2F31A0]" : "border-2 border-line-soft text-muted"
                       }`}
@@ -276,6 +321,8 @@ export function AddDrawingForm({ projectId, recentReferences }: { projectId: str
         </div>
       )}
 
+      {revision ? null : (
+      <>
       <label htmlFor="dref" className="mt-[22px] text-lg font-extrabold lg:text-[17px]">Location</label>
       <span className="mt-1 text-sm text-muted">Where this drawing is. Marks with the same reference are told apart by it.</span>
       <input
@@ -345,17 +392,19 @@ export function AddDrawingForm({ projectId, recentReferences }: { projectId: str
           </button>
         )}
       </div>
+      </>
+      )}
 
       {error ? <ErrorText>{error}</ErrorText> : null}
 
       <div className="grow" />
       <div className="sticky bottom-0 -mx-5 mt-6 bg-gradient-to-t from-paper from-70% to-transparent px-5 pt-4 pb-7 lg:static lg:mx-0 lg:flex lg:justify-end lg:gap-2.5 lg:bg-none lg:p-0 lg:pt-7">
-        <a href={`/projects/${projectId}/markups`} className={`${btnSecondary} hidden lg:flex lg:h-[54px] lg:w-auto`}>
+        <a href={revision ? `/projects/${projectId}/markups/${revision.markupId}` : `/projects/${projectId}/markups`} className={`${btnSecondary} hidden lg:flex lg:h-[54px] lg:w-auto`}>
           Cancel
         </a>
         <button type="submit" disabled={!!saving || opening} className={`${btnPrimary} lg:h-[54px] lg:w-auto lg:px-7 lg:text-base`}>
           {saving ? <ButtonDots /> : null}
-          {saving === "upload" ? "Uploading drawing" : saving === "save" ? "Saving" : "Save drawing"}
+          {saving === "upload" ? "Uploading drawing" : saving === "save" ? "Saving" : revision ? (sizeOk && error ? "Use it anyway" : "Save new revision") : "Save drawing"}
         </button>
       </div>
     </form>

@@ -11,6 +11,7 @@ import { DrawingView, type Item, type Session, type ShownMark } from "./drawing-
 import { MarkForm } from "./mark-form";
 import { MarkSheet } from "./mark-sheet";
 import { DownloadIcon, DownloadPanel } from "./download-panel";
+import { DrawingSettings } from "./drawing-settings";
 import type { ExportScope } from "@/lib/export";
 
 type Markup = { id: string; reference: string; pdf_path: string; page_number: number; page_width: number; page_height: number };
@@ -27,6 +28,8 @@ type Props = {
   initialLayerId: string | null;
   initialMarkId: string | null;
   canEdit: boolean;
+  /** Admin (company admin or Owner): may rename, replace and delete. */
+  isAdmin: boolean;
 };
 
 /** Shapes worth saving: big enough, notes with words, shapes with at least three corners. */
@@ -55,9 +58,11 @@ function useIsDesktop() {
   );
 }
 
-export function Workspace({ projectId, projectName, projectSite, markup, previewUrl, layers: initialLayers, marks: initialMarks, initialLayerId, initialMarkId, canEdit }: Props) {
+export function Workspace({ projectId, projectName, projectSite, markup, previewUrl, layers: initialLayers, marks: initialMarks, initialLayerId, initialMarkId, canEdit, isAdmin }: Props) {
   const isDesktop = useIsDesktop();
   const [layers, setLayers] = useState(initialLayers);
+  const [reference, setReference] = useState(markup.reference);
+  const [settings, setSettings] = useState(false);
   const [marks, setMarks] = useState(initialMarks);
   const [layerId, setLayerId] = useState(initialLayerId ?? initialLayers[0]?.id ?? "");
   const [selectedId, setSelectedId] = useState<string | null>(initialMarkId);
@@ -327,11 +332,16 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
         </Link>
         <Logo size={36} />
         <div className="mr-3 flex flex-col">
-          <span className="text-[19px] font-extrabold">{markup.reference}</span>
+          <span className="text-[19px] font-extrabold">{reference}</span>
           <span className="text-[13px] text-muted">{projectName} · {sub}</span>
         </div>
         <div className="mr-auto">{tabs}</div>
         {statusChips("h-10 bg-paper px-3.5")}
+        {isAdmin ? (
+          <button type="button" onClick={() => setSettings(true)} className="flex h-11 items-center gap-2 rounded-full border-2 border-line bg-white px-4 text-[15px] font-bold hover:border-indigo">
+            <EditIcon /> Edit
+          </button>
+        ) : null}
         <button type="button" onClick={() => setDownload("choose")} className="flex h-11 items-center gap-2 rounded-full border-2 border-line bg-white px-4 text-[15px] font-bold hover:border-indigo">
           <DownloadIcon /> Download
         </button>
@@ -369,7 +379,7 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
         </button>
         <div className="flex min-w-0 flex-col">
           <h1 className="text-2xl font-extrabold tracking-[-0.5px]">{mode === "form" ? "New mark" : `Edit ${selected?.name ?? "mark"}`}</h1>
-          <span className="truncate text-[13px] text-muted">{markup.reference} · {layer.name}</span>
+          <span className="truncate text-[13px] text-muted">{reference} · {layer.name}</span>
         </div>
       </div>
     );
@@ -381,9 +391,14 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
             <BackIcon />
           </Link>
           <div className="flex min-w-0 grow flex-col">
-            <span className="truncate text-xl font-extrabold">{markup.reference}</span>
+            <span className="truncate text-xl font-extrabold">{reference}</span>
             <span className="text-[13px] text-muted">{sub}</span>
           </div>
+          {isAdmin ? (
+            <button type="button" aria-label="Edit drawing" onClick={() => setSettings(true)} className="flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-line bg-cream text-ink">
+              <EditIcon />
+            </button>
+          ) : null}
           <button type="button" aria-label="Download" onClick={() => setDownload("choose")} className="flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-line bg-cream text-ink">
             <DownloadIcon />
           </button>
@@ -400,7 +415,7 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
     markupId: markup.id,
     layerName: layer.name,
     site: projectSite,
-    location: markup.reference,
+    location: reference,
     suggestedName: suggested,
     takenNames: layerMarks.map((m) => m.name),
     onSaved,
@@ -464,12 +479,14 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
           key={selected.id}
           mark={selected}
           site={projectSite}
-          location={markup.reference}
+          location={reference}
           layerName={layer.name}
           projectId={projectId}
           markupId={markup.id}
           compact
           canEdit={canEdit}
+          isAdmin={isAdmin}
+          onDeleted={() => { setMarks((ms) => ms.filter((m) => m.id !== selected.id)); setSelectedId(null); }}
           onStatus={(s) => changeStatus(selected, s)}
           onEdit={() => setMode("edit")}
           onRedraw={() => startRedraw(selected)}
@@ -528,7 +545,7 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
           </button>
         </div>
         <div className="overflow-y-auto px-5 pb-[max(env(safe-area-inset-bottom),24px)]">
-          <MarkSheet key={selected.id} mark={selected} site={projectSite} location={markup.reference} layerName={layer.name} projectId={projectId} markupId={markup.id} canEdit={canEdit} onStatus={(s) => changeStatus(selected, s)} onEdit={() => setMode("edit")} onRedraw={() => startRedraw(selected)} onDownload={() => setDownload({ kind: "mark", markId: selected.id })} />
+          <MarkSheet key={selected.id} mark={selected} site={projectSite} location={reference} layerName={layer.name} projectId={projectId} markupId={markup.id} canEdit={canEdit} isAdmin={isAdmin} onDeleted={() => { setMarks((ms) => ms.filter((m) => m.id !== selected.id)); setSelectedId(null); }} onStatus={(s) => changeStatus(selected, s)} onEdit={() => setMode("edit")} onRedraw={() => startRedraw(selected)} onDownload={() => setDownload({ kind: "mark", markId: selected.id })} />
         </div>
       </div>
     ) : null;
@@ -567,13 +584,32 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
         <DownloadPanel
           projectId={projectId}
           projectName={projectName}
-          markup={markup}
+          markup={{ ...markup, reference }}
           layers={layers}
           marks={marks}
           layerId={layer?.id ?? ""}
           markId={selectedId}
           start={download === "choose" ? null : download}
           onClose={() => setDownload(null)}
+        />
+      ) : null}
+      {settings ? (
+        <DrawingSettings
+          projectId={projectId}
+          markupId={markup.id}
+          reference={reference}
+          layers={layers}
+          marks={marks}
+          onRenamed={setReference}
+          onLayerRenamed={(id, name) => setLayers((ls) => ls.map((l) => (l.id === id ? { ...l, name } : l)))}
+          onLayerDeleted={(id) => {
+            const rest = layers.filter((l) => l.id !== id);
+            setLayers(rest);
+            setMarks((ms) => ms.filter((m) => m.layer_id !== id));
+            setSelectedId(null);
+            if (layerId === id) setLayerId(rest[0]?.id ?? "");
+          }}
+          onClose={() => setSettings(false)}
         />
       ) : null}
       {addingLayer ? (
@@ -662,5 +698,14 @@ function AddLayerDialog({ markupId, existing, onClose, onAdded }: { markupId: st
         <button type="button" onClick={onClose} className="mt-4 h-12 w-full rounded-full text-base font-bold text-muted hover:text-ink">Cancel</button>
       </div>
     </div>
+  );
+}
+
+function EditIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 20h4L19 9l-4-4L4 16z" />
+      <path d="m13.5 6.5 4 4" />
+    </svg>
   );
 }

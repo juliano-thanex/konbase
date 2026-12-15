@@ -13,8 +13,9 @@ import { DownloadIcon } from "./download-panel";
 import { PhotoViewer } from "./photo-viewer";
 import { pendingDocs, pendingPhotos, queueUploads, photoStamp, type PendingDoc } from "./uploads";
 import { PhotoSession } from "./photo-session";
+import { deleteFile, deleteMark, deletePhoto } from "@/lib/remove";
 
-type Photo = { id: string; url: string | null; waiting?: boolean };
+type Photo = { id: string; url: string | null; path?: string; waiting?: boolean };
 type FileRow = { id: string; name: string; storage_path: string; mime_type: string | null; created_at: string; waiting?: boolean };
 
 /** A titled block of the Mark card. */
@@ -32,7 +33,7 @@ function Section({ title, count, children }: { title: string; count?: string; ch
 
 /** The Mark card: Reference, Status, Photos, Documents, each in its own section. */
 export function MarkSheet({
-  mark, site, location, layerName, projectId, markupId, onStatus, onEdit, onRedraw, onDownload, compact, canEdit = true,
+  mark, site, location, layerName, projectId, markupId, onStatus, onEdit, onRedraw, onDownload, onDeleted, compact, canEdit = true, isAdmin = false,
 }: {
   mark: Mark;
   /** "Project name · address" for the photo stamp. */
@@ -45,8 +46,11 @@ export function MarkSheet({
   onEdit: () => void;
   onRedraw: () => void;
   onDownload: () => void;
+  /** Called after an admin deleted this mark. */
+  onDeleted?: () => void;
   compact?: boolean;
   canEdit?: boolean;
+  isAdmin?: boolean;
 }) {
   const [photos, setPhotos] = useState<Photo[] | null>(null);
   const [files, setFiles] = useState<FileRow[] | null>(null);
@@ -54,6 +58,9 @@ export function MarkSheet({
   const [docs, setDocs] = useState<PendingDoc[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fileConfirm, setFileConfirm] = useState<string | null>(null);
+  const [markConfirm, setMarkConfirm] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const camera = useRef<HTMLInputElement>(null);
   const [shots, setShots] = useState<File[] | null>(null);
   const library = useRef<HTMLInputElement>(null);
@@ -69,7 +76,7 @@ export function MarkSheet({
     ]);
     const rows = p.data ?? [];
     const urls = await signedUrls("photos", rows.map((r) => r.storage_path));
-    setPhotos(rows.map((r) => ({ id: r.id, url: urls[r.storage_path] ?? null })));
+    setPhotos(rows.map((r) => ({ id: r.id, url: urls[r.storage_path] ?? null, path: r.storage_path })));
     setFiles(f.data ?? []);
   }, [mark.id]);
 
@@ -95,6 +102,39 @@ export function MarkSheet({
   const shown = allPhotos.slice(0, compact ? 6 : 8);
   const extra = allPhotos.length - shown.length;
   const notes = shapesOf(mark).filter((sh) => sh.type === "text" && sh.text);
+
+  async function removeFile(f: FileRow) {
+    setDeleting(true);
+    setError(null);
+    try {
+      await deleteFile(f.id, f.storage_path);
+      setFiles((fs) => (fs ?? []).filter((x) => x.id !== f.id));
+      setFileConfirm(null);
+    } catch {
+      setError("Could not delete the document. Try again.");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  async function removePhoto(p: Photo) {
+    if (p.waiting || !p.path) return;
+    await deletePhoto(p.id, p.path);
+    setPhotos((ps) => (ps ?? []).filter((x) => x.id !== p.id));
+    if (allPhotos.length <= 1) setViewer(null);
+  }
+
+  async function removeMark() {
+    setDeleting(true);
+    setError(null);
+    try {
+      await deleteMark(markupId, mark.id);
+      onDeleted?.();
+    } catch {
+      setDeleting(false);
+      setError("Could not delete the mark. Try again.");
+    }
+  }
 
   async function addPhotos(list: FileList | null) {
     const picked = pendingPhotos(list);
@@ -221,16 +261,31 @@ export function MarkSheet({
       <Section title="Documents" count={files === null ? "Loading" : String(allFiles.length)}>
         {allFiles.length ? (
           <div className="mt-1.5 flex flex-col">
-            {allFiles.map((f) => (
-              <button key={f.id} type="button" onClick={() => openFile(f)} className="flex min-h-[52px] items-center gap-3 border-b border-[#EEE9DF] py-1.5 text-left last:border-b-0">
-                <FileIcon />
-                <span className="flex min-w-0 grow flex-col">
-                  <span className="truncate text-[15px] font-bold">{f.name}</span>
-                  <span className="text-xs text-muted">{f.mime_type === "application/pdf" ? "PDF" : "Photo"} · {dayMonth(f.created_at)}</span>
-                </span>
-                <span className={`text-sm font-bold ${f.waiting ? "text-muted" : "text-indigo"}`}>{f.waiting ? "Waiting" : "Open"}</span>
-              </button>
-            ))}
+            {allFiles.map((f) =>
+              fileConfirm === f.id ? (
+                <div key={f.id} className="flex min-h-[52px] flex-wrap items-center gap-2 border-b border-[#EEE9DF] py-1.5 last:border-b-0">
+                  <span className="min-w-0 grow truncate text-[15px] font-bold text-[#7A2219]">Delete {f.name}? It cannot be undone.</span>
+                  <button type="button" disabled={deleting} onClick={() => removeFile(f)} className="h-11 rounded-full bg-[#B4372A] px-4 text-[15px] font-extrabold text-white disabled:opacity-60">{deleting ? "Deleting" : "Delete"}</button>
+                  <button type="button" disabled={deleting} onClick={() => setFileConfirm(null)} className="h-11 rounded-full border-2 border-line bg-white px-4 text-[15px] font-bold">Keep</button>
+                </div>
+              ) : (
+                <div key={f.id} className="flex min-h-[52px] items-center gap-1 border-b border-[#EEE9DF] last:border-b-0">
+                  <button type="button" onClick={() => openFile(f)} className="flex min-h-[52px] min-w-0 grow items-center gap-3 py-1.5 text-left">
+                    <FileIcon />
+                    <span className="flex min-w-0 grow flex-col">
+                      <span className="truncate text-[15px] font-bold">{f.name}</span>
+                      <span className="text-xs text-muted">{f.mime_type === "application/pdf" ? "PDF" : "Photo"} · {dayMonth(f.created_at)}</span>
+                    </span>
+                    <span className={`text-sm font-bold ${f.waiting ? "text-muted" : "text-indigo"}`}>{f.waiting ? "Waiting" : "Open"}</span>
+                  </button>
+                  {isAdmin && !f.waiting ? (
+                    <button type="button" aria-label={`Delete ${f.name}`} onClick={() => setFileConfirm(f.id)} className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-[#FCE4E1] hover:text-[#B4372A]">
+                      <BinIcon />
+                    </button>
+                  ) : null}
+                </div>
+              ),
+            )}
           </div>
         ) : files !== null && !docs.length ? (
           <p className="mt-1.5 text-[15px] text-muted">No documents yet.</p>
@@ -257,11 +312,36 @@ export function MarkSheet({
         <DownloadIcon /> Download {mark.name}
       </button>
 
+      {isAdmin && onDeleted ? (
+        markConfirm ? (
+          <div className="rounded-[22px] border-2 border-[#E9B4AD] bg-[#FCE4E1] p-4">
+            <p className="text-[17px] font-extrabold text-[#7A2219]">Delete {mark.name}?</p>
+            <p className="mt-1 text-[15px] leading-snug text-[#7A2219]">The mark and every photo and document on it go for good. It cannot be undone.</p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button type="button" disabled={deleting} onClick={removeMark} className="h-[52px] rounded-full bg-[#B4372A] text-base font-extrabold text-white disabled:opacity-60">{deleting ? "Deleting" : "Delete for good"}</button>
+              <button type="button" disabled={deleting} onClick={() => setMarkConfirm(false)} className="h-[52px] rounded-full border-2 border-line bg-white text-base font-bold">Keep it</button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" onClick={() => setMarkConfirm(true)} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full border-2 border-[#E9B4AD] bg-white text-base font-bold text-[#B4372A] hover:border-[#B4372A]">
+            <BinIcon /> Delete {mark.name}
+          </button>
+        )
+      ) : null}
+
       {error ? <ErrorText>{error}</ErrorText> : null}
 
       {viewer !== null && allPhotos.length ? (
-        <PhotoViewer photos={allPhotos} index={Math.min(viewer, allPhotos.length - 1)} onIndex={setViewer} onClose={() => setViewer(null)} />
+        <PhotoViewer photos={allPhotos} index={Math.min(viewer, allPhotos.length - 1)} onIndex={setViewer} onClose={() => setViewer(null)} onDelete={isAdmin ? removePhoto : undefined} />
       ) : null}
     </div>
+  );
+}
+
+function BinIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+    </svg>
   );
 }
