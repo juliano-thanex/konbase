@@ -19,8 +19,9 @@ Project > Markup (an uploaded drawing page with the user's own free-text referen
 - Markups: **Latest** feed at the top (every mark across all markups, newest first: photo, name, status, layer · reference, date, photo count, file count; tap to open). **All markups** list below (reference, layers, progress bar done/in progress). Search by location (shown as soon as there is one drawing; words match in any order). Add drawing button.
 - Add a drawing: pick PDF and page, type reference (earlier ones offered), choose layers.
 - Markup: reference and "x of y done" at top, layer tabs with counts (+ to add a layer), the drawing with only the open layer's marks, status counts, "Add a mark to <layer>" button. Tap a mark to open it.
-- Draw a mark: top bar shows "<layer> · <suggested name>". Tools: Box, Square, Circle, Shape, Line, Arrow, Pen, Text, Undo. Cancel / Done.
-- Mark details: In progress | Done switch, name (next number suggested), pour date (default today), photos (Take photo / From phone), Files (add PDF or photo, then name it), notes. Save.
+- Draw a mark: top bar shows "<layer> · <suggested name>". Tools (15 Dec 2026, cut to one row): Box, Shape, Line, Pen, Text, plus Undo. Older Square, Circle, Polyline and Arrow marks still show and can be adjusted. Cancel / Done.
+- Labels on the drawing: the mark always shows; its label (reference, then date) shows only when the mark is big enough on screen to carry it, and labels never overlap (bigger marks win). Zoom in to see more. The selected mark always shows its label.
+- Mark details: In progress | Done switch, name (next number suggested), pour date (default today), photos (Take photo / From phone; after each camera photo a full screen shows the photos taken so far with Take another and Done, so several can be taken in a row), Files (add PDF or photo, then name it), notes. Save.
 - Open a mark: name, switch, reference · layer, poured on date, photos grid, files list (name, type, date, Open), Edit details, Add photo or file.
 - Web: same flows. Side menu (Markups, Members), markup screen with the details panel on the right, drop zones for photos and files.
 

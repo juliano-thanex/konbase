@@ -12,6 +12,7 @@ import { CameraIcon, DocRows, FileAddIcon, FileIcon, ImageIcon } from "./mark-fo
 import { DownloadIcon } from "./download-panel";
 import { PhotoViewer } from "./photo-viewer";
 import { pendingDocs, pendingPhotos, queueUploads, photoStamp, type PendingDoc } from "./uploads";
+import { PhotoSession } from "./photo-session";
 
 type Photo = { id: string; url: string | null; waiting?: boolean };
 type FileRow = { id: string; name: string; storage_path: string; mime_type: string | null; created_at: string; waiting?: boolean };
@@ -54,6 +55,7 @@ export function MarkSheet({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const camera = useRef<HTMLInputElement>(null);
+  const [shots, setShots] = useState<File[] | null>(null);
   const library = useRef<HTMLInputElement>(null);
   const docInput = useRef<HTMLInputElement>(null);
   const queue = useSyncExternalStore(subscribeQueue, getQueueSnapshot, getServerQueueSnapshot);
@@ -208,7 +210,8 @@ export function MarkSheet({
                 <ImageIcon /> <span className="lg:hidden">From phone</span><span className="hidden lg:inline">From computer</span>
               </button>
             </div>
-            <input ref={camera} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { void addPhotos(e.target.files); e.target.value = ""; }} />
+            <input ref={camera} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { const got = [...(e.target.files ?? [])]; void addPhotos(e.target.files); if (got.length) setShots((s) => [...(s ?? []), ...got]); e.target.value = ""; }} />
+      {shots ? <PhotoSession files={shots} onMore={() => camera.current?.click()} onDone={() => setShots(null)} /> : null}
             <input ref={library} type="file" accept="image/*" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { void addPhotos(e.target.files); e.target.value = ""; }} />
           </>
         ) : null}

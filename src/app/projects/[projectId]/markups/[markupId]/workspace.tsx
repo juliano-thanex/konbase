@@ -33,14 +33,11 @@ type Props = {
 const usable = (session: Session) =>
   session.filter((it) => (it.type === "text" ? !!it.text?.trim() && it.pts.length === 1 : isUsable(it.type, it.pts)));
 
+// Five tools, one row. Older marks drawn with Square, Circle, Polyline or Arrow still show and can be adjusted.
 const TOOLS: { id: ShapeType; label: string; icon: string; hint: string }[] = [
   { id: "box", label: "Box", icon: "M4 6h16v12H4z", hint: "Drag across the drawing to draw a box over the pour. Draw as many as you need." },
-  { id: "square", label: "Square", icon: "M5 5h14v14H5z", hint: "Drag to draw a square. It stays square." },
-  { id: "circle", label: "Circle", icon: "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16", hint: "Drag out from the centre to draw a circle." },
   { id: "shape", label: "Shape", icon: "M4 18 7 5l10 3 3 10z", hint: "Tap each corner. Tap the first dot again to close." },
   { id: "line", label: "Line", icon: "M4 20 20 4", hint: "Drag from start to end. Good for walls and pipes." },
-  { id: "polyline", label: "Polyline", icon: "M3 18 9 8l6 8 6-11", hint: "Tap each point along the run. Tap the last dot again to finish." },
-  { id: "arrow", label: "Arrow", icon: "M4 20 20 4M11 4h9v9", hint: "Drag from the note to the thing it points at." },
   { id: "pen", label: "Pen", icon: "M4 17c3-6 5 2 8-3s4-6 8-7", hint: "Draw freely with your finger." },
   { id: "text", label: "Text", icon: "M5 6h14M12 6v13", hint: "Tap where the note goes, then type." },
 ];
@@ -257,7 +254,7 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
   );
 
   const toolGrid = (
-    <div className="grid grid-cols-5 gap-1.5 lg:grid-cols-4 lg:gap-2">
+    <div className="grid grid-cols-5 gap-1.5 lg:gap-2">
       {TOOLS.map((t) => {
         const on = t.id === tool;
         return (

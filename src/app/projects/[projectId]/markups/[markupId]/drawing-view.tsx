@@ -453,9 +453,12 @@ export function DrawingView(props: Props) {
       ) : null}
 
       {v
-        ? marks
+        ? (() => {
+            const plan = planLabels(marks.filter((m) => !(drawing && m.id === hideId)), scr, selectedId);
+            return marks
             .filter((m) => !(drawing && m.id === hideId))
             .map((m) => {
+              const level = plan.get(m.id) ?? null;
               const sel = m.id === selectedId;
               const ring = sel ? "border-indigo ring-2 ring-indigo" : "border-ink";
               const clickable = drawing ? "pointer-events-none opacity-60" : "cursor-pointer";
@@ -464,7 +467,7 @@ export function DrawingView(props: Props) {
               const tick = m.status === "done" ? <Tick /> : null;
               return (
                 <span key={m.id}>
-                  {notes.map((it, k) => {
+                  {(firstShape && !level ? [] : notes).map((it, k) => {
                     const [[x, y]] = scr(it.pts);
                     return (
                       <span key={k} data-mark-id={m.id} role="button" aria-label={`${m.name}: ${it.text}`} className={`absolute flex items-center gap-0.5 rounded-lg border-2 bg-white px-1.5 py-0.5 text-xs font-extrabold whitespace-nowrap text-ink lg:px-2 lg:py-1 lg:text-sm ${ring} ${clickable}`} style={{ left: x, top: y }}>
@@ -473,7 +476,7 @@ export function DrawingView(props: Props) {
                       </span>
                     );
                   })}
-                  {firstShape
+                  {firstShape && level
                     ? (() => {
                         const [[x, y]] = scr([labelAnchor(firstShape.type, firstShape.pts)]);
                         return (
@@ -485,7 +488,7 @@ export function DrawingView(props: Props) {
                             style={{ left: x + 4, top: y + 4 }}
                           >
                             {m.name}
-                            {m.date ? <span className="font-semibold text-muted">{shortDate(m.date)}</span> : null}
+                            {m.date && level === "full" ? <span className="font-semibold text-muted">{shortDate(m.date)}</span> : null}
                             {tick}
                           </span>
                         );
@@ -493,7 +496,8 @@ export function DrawingView(props: Props) {
                     : null}
                 </span>
               );
-            })
+            });
+          })()
         : null}
 
       {v && drawing
@@ -613,6 +617,45 @@ function labelAnchor(type: ShapeType, pts: Pt[]): Pt {
   if (type === "line" || type === "polyline" || type === "arrow" || type === "pen" || type === "text") return pts[0];
   const b = bbox(pts);
   return [b.x1, b.y1];
+}
+
+/**
+ * Which marks get a label, and how much of it. The mark itself always shows; the label is extra.
+ * A label shows only when the mark is big enough on screen to carry it, and never on top of another
+ * label (bigger marks win). Zoom in to see the rest. The selected mark always keeps its full label.
+ */
+function planLabels(
+  marks: { id: string; name: string; date: string | null; status: Status; items: { type: ShapeType; pts: Pt[] }[] }[],
+  scr: (pts: Pt[]) => Pt[],
+  selectedId: string | null | undefined,
+): Map<string, "full" | "name" | null> {
+  const big = typeof window !== "undefined" && window.innerWidth >= 1024;
+  const charW = big ? 8.6 : 7;
+  const h = big ? 30 : 24;
+  const out = new Map<string, "full" | "name" | null>();
+  const cands: { id: string; size: number; x: number; y: number; name: number; date: number; sel: boolean }[] = [];
+  for (const m of marks) {
+    const shapes = m.items.filter((it) => it.type !== "text" && it.pts.length);
+    if (!shapes.length) continue;
+    const pts = scr(shapes.flatMap((it) => it.pts));
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    const size = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+    const first = shapes[0];
+    const [[x, y]] = scr([labelAnchor(first.type, first.pts)]);
+    const tick = m.status === "done" ? 16 : 0;
+    cands.push({ id: m.id, size, x: x + 4, y: y + 4, name: m.name.length * charW + 20 + tick, date: m.date ? 6 * charW : 0, sel: m.id === selectedId });
+  }
+  cands.sort((a, b) => Number(b.sel) - Number(a.sel) || b.size - a.size);
+  const taken: [number, number, number, number][] = [];
+  const free = (x: number, y: number, w: number) => !taken.some(([ax, ay, aw, ah]) => x < ax + aw + 4 && x + w + 4 > ax && y < ay + ah + 2 && y + h + 2 > ay);
+  for (const c of cands) {
+    let level: "full" | "name" | null = c.sel || c.size >= c.name + c.date + 24 ? "full" : c.size >= Math.max(40, c.name * 0.8) ? "name" : null;
+    if (level === "full" && !c.sel && !free(c.x, c.y, c.name + c.date)) level = "name";
+    if (level === "name" && !c.sel && !free(c.x, c.y, c.name)) level = null;
+    if (level) taken.push([c.x, c.y, level === "full" ? c.name + c.date : c.name, h]);
+    out.set(c.id, level);
+  }
+  return out;
 }
 
 const STYLE = {

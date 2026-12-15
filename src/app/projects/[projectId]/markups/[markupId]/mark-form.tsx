@@ -9,6 +9,7 @@ import { StatusSwitch } from "./status-switch";
 import { PhotoViewer } from "./photo-viewer";
 import { DateField } from "./date-field";
 import { DOC_NAMES, pendingDocs, pendingPhotos, queueUploads, photoStamp, type PendingDoc, type PendingPhoto } from "./uploads";
+import { PhotoSession } from "./photo-session";
 
 export type NewMarkInput = { layerId: string; shapeType: ShapeType; geometry: () => Geometry; labelText: string | null };
 
@@ -67,6 +68,7 @@ export function MarkForm({ projectId, markupId, layerName, site, location, sugge
   const [viewer, setViewer] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const camera = useRef<HTMLInputElement>(null);
+  const [shots, setShots] = useState<File[] | null>(null);
   const library = useRef<HTMLInputElement>(null);
   const docInput = useRef<HTMLInputElement>(null);
   const [newId] = useState(() => crypto.randomUUID());
@@ -202,7 +204,8 @@ export function MarkForm({ projectId, markupId, layerName, site, location, sugge
           <ImageIcon /> <span className="lg:hidden">From phone</span><span className="hidden lg:inline">From computer</span>
         </button>
       </div>
-      <input ref={camera} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { setPhotos((p) => [...p, ...pendingPhotos(e.target.files)]); e.target.value = ""; }} />
+      <input ref={camera} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { const got = [...(e.target.files ?? [])]; setPhotos((p) => [...p, ...pendingPhotos(e.target.files)]); if (got.length) setShots((s) => [...(s ?? []), ...got]); e.target.value = ""; }} />
+      {shots ? <PhotoSession files={shots} onMore={() => camera.current?.click()} onDone={() => setShots(null)} /> : null}
       <input ref={library} type="file" accept="image/*" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { setPhotos((p) => [...p, ...pendingPhotos(e.target.files)]); e.target.value = ""; }} />
       {photos.length ? (
         <div className="mt-3 grid grid-cols-3 gap-2">
