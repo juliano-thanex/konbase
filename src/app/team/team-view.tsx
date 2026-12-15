@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { CompanyRole, Role } from "@/lib/roles";
@@ -9,7 +9,7 @@ import { ButtonDots } from "@/components/loading-logo";
 import type { NavProject } from "@/lib/nav";
 
 /** is_owner: the one person who owns the company. They stay in it until they hand it over. */
-export type TeamPerson = { user_id: string; email: string; role: CompanyRole; is_me: boolean; is_owner: boolean };
+export type TeamPerson = { user_id: string; email: string; full_name: string | null; role: CompanyRole; is_me: boolean; is_owner: boolean };
 export type Access = { project_id: string; user_id: string; role: Role };
 export type TeamInvite = { id: string; email: string; role: CompanyRole; created_at: string; projects: { project_id: string; role: Role }[] };
 
@@ -54,6 +54,17 @@ export function TeamView({
   const admins = people.filter((p) => p.role === "admin").length;
   const projectName = (pid: string) => projects.find((p) => p.id === pid)?.name ?? "";
   const accessOf = (uid: string) => access.filter((a) => a.user_id === uid && projects.some((p) => p.id === a.project_id));
+  /** One level per person: Owner, Admin, or Can mark / Can view on their projects. */
+  const levelOf = (p: TeamPerson): Level | "owner" =>
+    p.is_owner ? "owner" : p.role === "admin" ? "admin" : accessOf(p.user_id).some((a) => a.role !== "viewer") ? "member" : accessOf(p.user_id).length ? "viewer" : "member";
+  const levelText = (p: TeamPerson) => {
+    const l = levelOf(p);
+    if (l === "owner") return "Owner";
+    if (l === "admin") return "Admin";
+    const n = accessOf(p.user_id).length;
+    return n ? `${LEVEL[l].label} · ${n === 1 ? "1 project" : `${n} projects`}` : "No projects yet";
+  };
+  const open = people.find((p) => p.user_id === editing) ?? null;
 
   async function rename(e: FormEvent) {
     e.preventDefault();
@@ -111,45 +122,20 @@ export function TeamView({
 
       <h2 className="mt-9 text-[22px] font-extrabold">Your team</h2>
       <div className="mt-3 flex flex-col gap-2.5">
-        {people.map((p) => p.is_owner ? (
-          <OwnerCard
-            key={p.user_id}
-            person={p}
-            others={people.filter((x) => !x.is_owner)}
-            companyId={companyId}
-            companyName={name}
-            open={editing === p.user_id}
-            onOpen={() => setEditing(editing === p.user_id ? null : p.user_id)}
-            onTransferred={() => {
-              setEditing(null);
-              router.refresh();
-            }}
-          />
-        ) : (
-          <PersonCard
-            key={p.user_id}
-            person={p}
-            access={accessOf(p.user_id)}
-            projects={projects}
-            projectName={projectName}
-            onlyAdmin={p.role === "admin" && admins <= 1}
-            open={editing === p.user_id}
-            onOpen={() => setEditing(editing === p.user_id ? null : p.user_id)}
-            onSaved={(role, rows) => {
-              setPeople((list) => list.map((x) => (x.user_id === p.user_id ? { ...x, role } : x)));
-              setAccess((list) => [...list.filter((a) => a.user_id !== p.user_id), ...rows]);
-              setEditing(null);
-              if (p.is_me) router.refresh();
-            }}
-            onRemoved={() => {
-              if (p.is_me) return router.replace("/projects");
-              setPeople((list) => list.filter((x) => x.user_id !== p.user_id));
-              setAccess((list) => list.filter((a) => a.user_id !== p.user_id));
-              setEditing(null);
-            }}
-            companyId={companyId}
-            companyName={name}
-          />
+        {people.map((p) => (
+          <div key={p.user_id} className="flex items-center gap-3 rounded-[22px] border-2 border-line-soft bg-cream px-4 py-3">
+            <Avatar email={p.email} name={p.full_name} />
+            <span className="flex min-w-0 grow flex-col">
+              <span className="flex min-w-0 items-center gap-2">
+                <span className="truncate text-[17px] font-extrabold">{p.full_name ?? p.email}{p.is_me ? " (you)" : ""}</span>
+              </span>
+              {p.full_name ? <span className="truncate text-[14px] text-muted">{p.email}</span> : null}
+              <LevelTag text={levelText(p)} owner={p.is_owner} />
+            </span>
+            <button type="button" onClick={() => setEditing(p.user_id)} className="h-11 shrink-0 rounded-full border-2 border-line bg-white px-4 text-sm font-bold hover:border-indigo">
+              Manage
+            </button>
+          </div>
         ))}
         {invites.map((i) => (
           <div key={i.id} className="flex flex-wrap items-center gap-3 rounded-[22px] border-2 border-dashed border-line bg-cream px-4 py-3.5">
@@ -167,103 +153,35 @@ export function TeamView({
           </div>
         ))}
       </div>
-    </>
-  );
-}
 
-/**
- * The Owner's card. Others just see who owns the company. The Owner can hand it to someone in the team;
- * they then stay as an admin and can leave if they want.
- */
-function OwnerCard({
-  person, others, companyId, companyName, open, onOpen, onTransferred,
-}: {
-  person: TeamPerson;
-  others: TeamPerson[];
-  companyId: string;
-  companyName: string;
-  open: boolean;
-  onOpen: () => void;
-  onTransferred: () => void;
-}) {
-  const [to, setTo] = useState<TeamPerson | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function transfer() {
-    if (!to) return;
-    setBusy(true);
-    setError(null);
-    const { error: e } = await createClient().rpc("transfer_company", { p_company_id: companyId, p_new_owner: to.user_id });
-    setBusy(false);
-    if (e) return setError("Could not transfer the company. Try again.");
-    onTransferred();
-  }
-
-  return (
-    <div className={`rounded-[22px] border-2 bg-cream px-4 py-3.5 ${open ? "border-indigo" : "border-line-soft"}`}>
-      <div className="flex items-center gap-3">
-        <Avatar email={person.email} />
-        <span className="flex min-w-0 grow flex-col">
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate text-[17px] font-bold">{person.email}{person.is_me ? " (you)" : ""}</span>
-            <span className="shrink-0 rounded-full bg-indigo px-2.5 py-0.5 text-xs font-extrabold text-white">Owner</span>
-          </span>
-          <span className="text-[14px] text-muted">Owns {companyName}, on every project</span>
-        </span>
-        {person.is_me ? (
-          <button type="button" aria-expanded={open} onClick={() => { setTo(null); setError(null); onOpen(); }} className="h-11 shrink-0 rounded-full border-2 border-line bg-white px-4 text-sm font-bold hover:border-indigo">
-            {open ? "Close" : "Transfer"}
-          </button>
-        ) : null}
-      </div>
-
-      {open && person.is_me ? (
-        <div className="mt-3.5 border-t border-line-soft pt-3.5">
-          <span className="block text-base font-extrabold">Transfer the company</span>
-          <span className="mt-0.5 block text-[14px] text-muted">
-            Only you can do this. The new owner gets {companyName} and every project. You stay an admin, and can leave after.
-          </span>
-          {others.length ? (
-            <>
-              <span className="mt-4 block text-base font-extrabold">Who should own it?</span>
-              <div className="mt-2 flex flex-col gap-2">
-                {others.map((p) => (
-                  <button
-                    key={p.user_id}
-                    type="button"
-                    aria-pressed={to?.user_id === p.user_id}
-                    onClick={() => setTo(p)}
-                    className={`flex min-h-[52px] items-center gap-3 rounded-[18px] border-2 px-3.5 text-left ${to?.user_id === p.user_id ? "border-indigo bg-indigo-tint" : "border-line bg-white hover:border-indigo"}`}
-                  >
-                    <Avatar email={p.email} />
-                    <span className="min-w-0 grow truncate text-base font-bold">{p.email}</span>
-                  </button>
-                ))}
-              </div>
-            </>
-          ) : (
-            <p className="mt-3 text-[15px] text-muted">Invite someone first. You can only hand the company to someone in the team.</p>
-          )}
-          {to ? (
-            <div className="mt-3 rounded-[18px] border-2 border-orange bg-orange-tint p-4">
-              <p className="text-base font-extrabold">Make {to.email} the owner?</p>
-              <p className="mt-1 text-[15px]">Only they can undo it, by handing it back.</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" onClick={transfer} disabled={busy} className="flex h-12 grow items-center justify-center gap-2 rounded-full bg-orange-dark px-5 text-base font-bold text-white disabled:opacity-60 sm:grow-0">
-                  {busy ? <ButtonDots /> : null}
-                  Yes, make them owner
-                </button>
-                <button type="button" onClick={() => setTo(null)} className="h-12 grow rounded-full border-2 border-line bg-white px-5 text-base font-bold hover:border-indigo sm:grow-0">
-                  Cancel
-                </button>
-              </div>
-            </div>
-          ) : null}
-          {error ? <ErrorText>{error}</ErrorText> : null}
-        </div>
+      {open ? (
+        <PersonSheet
+          key={open.user_id}
+          person={open}
+          others={people.filter((x) => x.user_id !== open.user_id)}
+          access={accessOf(open.user_id)}
+          level={levelOf(open)}
+          projects={projects}
+          projectName={projectName}
+          onlyAdmin={open.role === "admin" && admins <= 1}
+          companyId={companyId}
+          companyName={name}
+          onClose={() => setEditing(null)}
+          onRole={(role) => setPeople((list) => list.map((x) => (x.user_id === open.user_id ? { ...x, role } : x)))}
+          onAccess={(rows) => setAccess((list) => [...list.filter((a) => a.user_id !== open.user_id), ...rows])}
+          onRemoved={() => {
+            if (open.is_me) return router.replace("/projects");
+            setPeople((list) => list.filter((x) => x.user_id !== open.user_id));
+            setAccess((list) => list.filter((a) => a.user_id !== open.user_id));
+            setEditing(null);
+          }}
+          onTransferred={() => {
+            setEditing(null);
+            router.refresh();
+          }}
+        />
       ) : null}
-    </div>
+    </>
   );
 }
 
@@ -286,11 +204,18 @@ function Summary({ level, rows = [], projectName }: { level?: Level; rows?: { pr
   );
 }
 
-function Avatar({ email, waiting = false }: { email: string; waiting?: boolean }) {
+function Avatar({ email, name = null, waiting = false, big = false }: { email: string; name?: string | null; waiting?: boolean; big?: boolean }) {
+  const initials = name ? name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("") : email.charAt(0);
   return (
-    <span className={`flex size-11 shrink-0 items-center justify-center rounded-full text-lg font-extrabold uppercase ${waiting ? "bg-line-soft text-muted" : "bg-indigo-tint text-indigo-dark"}`} aria-hidden="true">
-      {email.charAt(0)}
+    <span className={`flex shrink-0 items-center justify-center rounded-full font-extrabold uppercase ${big ? "size-14 text-xl" : "size-11 text-base"} ${waiting ? "bg-line-soft text-muted" : "bg-indigo-tint text-indigo-dark"}`} aria-hidden="true">
+      {initials}
     </span>
+  );
+}
+
+function LevelTag({ text, owner }: { text: string; owner: boolean }) {
+  return (
+    <span className={`mt-1 w-fit rounded-full px-2.5 py-0.5 text-xs font-extrabold ${owner ? "bg-indigo text-white" : "bg-[#ECE7DC] text-ink"}`}>{text}</span>
   );
 }
 
@@ -447,149 +372,283 @@ function InviteCard({
   );
 }
 
-function PersonCard({
-  person,
-  access,
-  projects,
-  projectName,
-  onlyAdmin,
-  open,
-  onOpen,
-  onSaved,
-  onRemoved,
-  companyId,
-  companyName,
+/**
+ * Everything about one person, in one card: their permission, their projects, and removing them.
+ * The Owner's own card also hands the company over.
+ */
+function PersonSheet({
+  person, others, access, level, projects, projectName, onlyAdmin, companyId, companyName,
+  onClose, onRole, onAccess, onRemoved, onTransferred,
 }: {
   person: TeamPerson;
+  others: TeamPerson[];
   access: Access[];
+  level: Level | "owner";
   projects: NavProject[];
   projectName: (id: string) => string;
   onlyAdmin: boolean;
-  open: boolean;
-  onOpen: () => void;
-  onSaved: (role: CompanyRole, rows: Access[]) => void;
-  onRemoved: () => void;
   companyId: string;
   companyName: string;
+  onClose: () => void;
+  onRole: (role: CompanyRole) => void;
+  onAccess: (rows: Access[]) => void;
+  onRemoved: () => void;
+  onTransferred: () => void;
 }) {
-  const startLevel: Level = person.role === "admin" ? "admin" : access.some((a) => a.role !== "viewer") || !access.length ? "member" : "viewer";
-  const [level, setLevel] = useState<Level>(startLevel);
-  const [picked, setPicked] = useState<string[]>(access.map((a) => a.project_id));
+  const [changing, setChanging] = useState(false);
+  const [pick, setPick] = useState<Level>(level === "owner" ? "admin" : level);
+  const [adding, setAdding] = useState(false);
+  const [dropping, setDropping] = useState<string | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [transferTo, setTransferTo] = useState<TeamPerson | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Asked on the card itself, not with a browser pop-up (home screen apps and some browsers block those).
-  const [confirming, setConfirming] = useState(false);
-  const [removing, setRemoving] = useState(false);
-  const mixed = person.role !== "admin" && new Set(access.map((a) => asLevel(a.role))).size > 1;
+  const everyProject = level === "owner" || level === "admin";
+  const projectRole: Role = level === "viewer" ? "viewer" : "member";
+  const notOn = projects.filter((p) => !access.some((a) => a.project_id === p.id));
+  const who = person.is_me ? "you" : person.full_name?.split(" ")[0] ?? "them";
 
-  function toggle() {
-    setLevel(startLevel);
-    setPicked(access.map((a) => a.project_id));
-    setError(null);
-    setConfirming(false);
-    onOpen();
-  }
+  // Close with Escape, like the other pop-ups.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [onClose]);
 
-  async function save() {
+  const fail = (msg: string) => {
+    setBusy(false);
+    setError(msg);
+  };
+
+  async function saveLevel() {
     setError(null);
-    if (level !== "admin" && projects.length && !picked.length) return setError("Tick at least one project, or use Remove from team.");
     setBusy(true);
     const supabase = createClient();
-    const role: CompanyRole = level === "admin" ? "admin" : "member";
+    const role: CompanyRole = pick === "admin" ? "admin" : "member";
     if (role !== person.role) {
       const { error: e } = await supabase.from("company_members").update({ role }).eq("company_id", companyId).eq("user_id", person.user_id);
-      if (e) {
-        setBusy(false);
-        return setError(e.message.includes("at least one admin") ? "Your team needs at least one admin. Make someone else an admin first." : "Could not save. Try again.");
-      }
+      if (e) return fail(e.message.includes("at least one admin") ? "Your team needs at least one admin. Make someone else an admin first." : "Could not save. Try again.");
+      onRole(role);
     }
-    let rows: Access[] = access;
-    if (level !== "admin") {
-      const want = picked.map((project_id) => ({ project_id, user_id: person.user_id, role: level as Role }));
-      const drop = access.filter((a) => !picked.includes(a.project_id)).map((a) => a.project_id);
-      const res = await Promise.all([
-        drop.length ? supabase.from("project_members").delete().eq("user_id", person.user_id).in("project_id", drop) : Promise.resolve({ error: null }),
-        want.length ? supabase.from("project_members").upsert(want, { onConflict: "project_id,user_id" }) : Promise.resolve({ error: null }),
-      ]);
-      if (res.some((r) => r.error)) {
-        setBusy(false);
-        return setError("Could not save every project. Try again.");
-      }
-      rows = want;
+    if (pick !== "admin" && access.length) {
+      const rows = access.map((a) => ({ ...a, role: pick as Role }));
+      const { error: e } = await supabase.from("project_members").upsert(rows, { onConflict: "project_id,user_id" });
+      if (e) return fail("Could not save every project. Try again.");
+      onAccess(rows);
     }
     setBusy(false);
-    onSaved(role, rows);
+    setChanging(false);
   }
 
-  async function remove() {
+  async function addTo(projectId: string) {
     setError(null);
-    setRemoving(true);
+    setBusy(true);
+    const row = { project_id: projectId, user_id: person.user_id, role: projectRole };
+    const { error: e } = await createClient().from("project_members").upsert(row, { onConflict: "project_id,user_id" });
+    if (e) return fail("Could not add them. Try again.");
+    onAccess([...access, row]);
+    setBusy(false);
+    setAdding(false);
+  }
+
+  async function dropFrom(projectId: string) {
+    setError(null);
+    setBusy(true);
+    const { error: e } = await createClient().from("project_members").delete().eq("project_id", projectId).eq("user_id", person.user_id);
+    if (e) return fail("Could not remove them from the project. Try again.");
+    onAccess(access.filter((a) => a.project_id !== projectId));
+    setBusy(false);
+    setDropping(null);
+  }
+
+  async function removeFromCompany() {
+    setError(null);
+    setBusy(true);
     const { error: e } = await createClient().from("company_members").delete().eq("company_id", companyId).eq("user_id", person.user_id);
-    setRemoving(false);
     if (e) {
-      setConfirming(false);
-      return setError(e.message.includes("owner stays") ? "The owner stays in the company. Transfer the company first." : e.message.includes("at least one admin") ? "Your team needs at least one admin. Make someone else an admin first." : "Could not remove them. Try again.");
+      setConfirmRemove(false);
+      return fail(e.message.includes("at least one admin") ? "Your team needs at least one admin. Make someone else an admin first." : "Could not remove them. Try again.");
     }
     onRemoved();
   }
 
-  return (
-    <div className={`rounded-[22px] border-2 bg-cream px-4 py-3.5 ${open ? "border-indigo" : "border-line-soft"}`}>
-      <div className="flex items-center gap-3">
-        <Avatar email={person.email} />
-        <span className="flex min-w-0 grow flex-col">
-          <span className="truncate text-[17px] font-bold">{person.email}{person.is_me ? " (you)" : ""}</span>
-          <span className="text-[14px] text-muted">
-            {person.role === "admin" ? <Summary level="admin" /> : <Summary rows={access} projectName={projectName} />}
-          </span>
-        </span>
-        <button type="button" aria-expanded={open} onClick={toggle} className="h-11 shrink-0 rounded-full border-2 border-line bg-white px-4 text-sm font-bold hover:border-indigo">
-          {open ? "Close" : "Change"}
+  async function transfer() {
+    if (!transferTo) return;
+    setError(null);
+    setBusy(true);
+    const { error: e } = await createClient().rpc("transfer_company", { p_company_id: companyId, p_new_owner: transferTo.user_id });
+    if (e) return fail("Could not transfer the company. Try again.");
+    onTransferred();
+  }
+
+  const section = "mt-3 rounded-[20px] border border-line-soft bg-white p-4";
+  const title = "text-[13px] font-extrabold tracking-[0.4px] text-muted uppercase";
+  const smallBtn = "h-11 shrink-0 rounded-full border-2 border-line bg-white px-4 text-sm font-bold hover:border-indigo";
+  const confirmBox = (heading: string, body: string, yes: string, onYes: () => void, onNo: () => void) => (
+    <div className="mt-3 rounded-[18px] border-2 border-orange bg-orange-tint p-4">
+      <p className="text-base font-extrabold">{heading}</p>
+      <p className="mt-1 text-[15px]">{body}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" onClick={onYes} disabled={busy} className="flex h-12 grow items-center justify-center gap-2 rounded-full bg-orange-dark px-5 text-base font-bold text-white disabled:opacity-60 sm:grow-0">
+          {busy ? <ButtonDots /> : null}
+          {yes}
+        </button>
+        <button type="button" onClick={onNo} className="h-12 grow rounded-full border-2 border-line bg-white px-5 text-base font-bold hover:border-indigo sm:grow-0">
+          Cancel
         </button>
       </div>
+    </div>
+  );
 
-      {open ? (
-        <div className="mt-3 border-t border-[#EEE9DF] pt-1">
-          <span className="mt-3 block text-base font-extrabold">What can they do?</span>
-          <LevelPicker value={level} onChange={setLevel} disabled={onlyAdmin ? ["member", "viewer"] : []} />
-          {onlyAdmin ? <p className="mt-2 text-[14px] text-muted">{person.is_me ? "You are" : "They are"} the only admin, so {person.is_me ? "you stay" : "they stay"} admin.</p> : null}
-          {mixed && level !== "admin" ? <p className="mt-2 text-[14px] text-muted">Saving gives them the same access on every ticked project.</p> : null}
-          {level !== "admin" ? (
+  return (
+    <>
+      <div className="fixed inset-0 z-40 bg-ink/40" aria-hidden="true" onClick={onClose} />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={person.full_name ?? person.email}
+        className="fixed inset-x-0 bottom-0 z-50 max-h-[92dvh] overflow-y-auto rounded-t-[28px] bg-cream px-5 pt-3 pb-[max(env(safe-area-inset-bottom),24px)] shadow-[0_-12px_32px_rgba(26,25,23,0.18)] lg:inset-auto lg:top-1/2 lg:left-1/2 lg:w-[560px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[28px] lg:px-7 lg:py-6"
+      >
+        <span className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-line lg:hidden" aria-hidden="true" />
+        {/* Who */}
+        <div className="flex items-start gap-3.5">
+          <Avatar email={person.email} name={person.full_name} big />
+          <span className="flex min-w-0 grow flex-col">
+            <span className="truncate text-[22px] leading-tight font-extrabold">{person.full_name ?? "Name not set yet"}{person.is_me ? " (you)" : ""}</span>
+            <span className="truncate text-[15px] text-muted">{person.email}</span>
+          </span>
+          <button type="button" aria-label="Close" onClick={onClose} className="flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-paper">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          </button>
+        </div>
+
+        {/* Permission */}
+        <section className={`${section} mt-5`}>
+          <div className="flex items-center justify-between gap-3">
+            <span className="flex min-w-0 flex-col">
+              <span className={title}>Permission</span>
+              <span className="mt-1 text-lg font-extrabold">{level === "owner" ? "Owner" : LEVEL[level].label}</span>
+              <span className="text-[14px] text-muted">{level === "owner" ? `Owns ${companyName}. Everything an admin can do.` : LEVEL[level].hint}</span>
+            </span>
+            {level !== "owner" && !changing ? (
+              <button type="button" onClick={() => { setPick(level); setChanging(true); }} className={smallBtn}>Change</button>
+            ) : null}
+          </div>
+          {changing ? (
             <>
-              <span className="mt-4 block text-base font-extrabold">Which projects?</span>
-              <ProjectPicker projects={projects} value={picked} onChange={setPicked} />
+              <LevelPicker value={pick} onChange={setPick} disabled={onlyAdmin ? ["member", "viewer"] : []} />
+              {onlyAdmin ? <p className="mt-2 text-[14px] text-muted">{person.is_me ? "You are" : "They are"} the only admin, so {person.is_me ? "you stay" : "they stay"} admin.</p> : null}
+              {pick !== "admin" && !access.length ? <p className="mt-2 text-[14px] text-muted">Add {who} to a project below so they can open it.</p> : null}
+              <div className="mt-3 flex gap-2">
+                <button type="button" onClick={saveLevel} disabled={busy} className="flex h-12 grow items-center justify-center gap-2 rounded-full bg-indigo px-6 text-base font-bold text-white hover:bg-indigo-dark disabled:opacity-60 sm:grow-0">
+                  {busy ? <ButtonDots /> : null}
+                  Save
+                </button>
+                <button type="button" onClick={() => setChanging(false)} className="h-12 rounded-full px-4 text-base font-bold text-muted hover:text-ink">Cancel</button>
+              </div>
             </>
           ) : null}
-          {error ? <ErrorText>{error}</ErrorText> : null}
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <button type="button" onClick={save} disabled={busy} className="flex h-12 grow items-center justify-center gap-2 rounded-full bg-indigo px-6 text-base font-bold text-white hover:bg-indigo-dark disabled:opacity-60 sm:grow-0">
-              {busy ? <ButtonDots /> : null}
-              Save
-            </button>
-            <span className="grow" />
-            <button type="button" disabled={onlyAdmin || confirming} onClick={() => setConfirming(true)} className="h-12 rounded-full px-4 text-[15px] font-bold text-orange-dark hover:text-ink disabled:opacity-40">
-              {person.is_me ? "Leave the team" : "Remove from team"}
-            </button>
-          </div>
-          {confirming ? (
-            <div className="mt-3 rounded-[18px] border-2 border-orange bg-orange-tint p-4">
-              <p className="text-base font-extrabold">{person.is_me ? `Leave ${companyName}?` : `Remove ${person.email}?`}</p>
-              <p className="mt-1 text-[15px]">
-                {person.is_me ? "You lose every project in it." : `They can no longer open any ${companyName} project. Their marks and photos stay.`}
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" onClick={remove} disabled={removing} className="flex h-12 grow items-center justify-center gap-2 rounded-full bg-orange-dark px-5 text-base font-bold text-white disabled:opacity-60 sm:grow-0">
-                  {removing ? <ButtonDots /> : null}
-                  {person.is_me ? "Yes, leave" : "Yes, remove"}
-                </button>
-                <button type="button" onClick={() => setConfirming(false)} className="h-12 grow rounded-full border-2 border-line bg-white px-5 text-base font-bold hover:border-indigo sm:grow-0">
-                  {person.is_me ? "Stay" : "Keep them"}
-                </button>
+        </section>
+
+        {/* Projects */}
+        <section className={section}>
+          <span className={title}>Projects</span>
+          {everyProject ? (
+            <p className="mt-1 text-base font-semibold">Every project in {companyName}</p>
+          ) : (
+            <>
+              {access.length ? (
+                <div className="mt-1 flex flex-col">
+                  {access.map((a) => (
+                    <div key={a.project_id} className="border-b border-[#EEE9DF] py-2 last:border-b-0">
+                      <div className="flex min-h-11 items-center justify-between gap-3">
+                        <span className="min-w-0 truncate text-base font-bold">{projectName(a.project_id)}</span>
+                        <button type="button" onClick={() => setDropping(dropping === a.project_id ? null : a.project_id)} className="h-11 shrink-0 rounded-full px-3 text-sm font-bold text-orange-dark hover:text-ink">
+                          Remove
+                        </button>
+                      </div>
+                      {dropping === a.project_id
+                        ? confirmBox(`Remove from ${projectName(a.project_id)}?`, `${person.is_me ? "You" : "They"} can no longer open it. Their marks stay.`, "Yes, remove", () => dropFrom(a.project_id), () => setDropping(null))
+                        : null}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-1 text-[15px] text-muted">Not on any project yet.</p>
+              )}
+              {notOn.length ? (
+                adding ? (
+                  <div className="mt-3 flex flex-col gap-2">
+                    <span className="text-[15px] font-bold">Add to which project? They get {LEVEL[projectRole === "viewer" ? "viewer" : "member"].label}.</span>
+                    {notOn.map((p) => (
+                      <button key={p.id} type="button" disabled={busy} onClick={() => addTo(p.id)} className="flex min-h-[52px] items-center justify-between gap-2 rounded-[18px] border-2 border-line bg-white px-4 text-left text-base font-bold hover:border-indigo disabled:opacity-60">
+                        <span className="truncate">{p.name}</span>
+                        <span className="text-indigo">+ Add</span>
+                      </button>
+                    ))}
+                    <button type="button" onClick={() => setAdding(false)} className="h-11 self-start text-[15px] font-bold text-muted hover:text-ink">Cancel</button>
+                  </div>
+                ) : (
+                  <button type="button" onClick={() => setAdding(true)} className="mt-2 h-11 text-[15px] font-bold text-indigo hover:text-indigo-dark">+ Add to a project</button>
+                )
+              ) : null}
+            </>
+          )}
+        </section>
+
+        {/* Owner: hand the company over */}
+        {level === "owner" && person.is_me ? (
+          <section className={section}>
+            <span className={title}>Transfer the company</span>
+            <p className="mt-1 text-[15px] text-muted">Only you can do this. The new owner gets {companyName} and every project. You stay an admin, and can leave after.</p>
+            {others.length ? (
+              <div className="mt-3 flex flex-col gap-2">
+                {others.map((p) => (
+                  <button
+                    key={p.user_id}
+                    type="button"
+                    aria-pressed={transferTo?.user_id === p.user_id}
+                    onClick={() => setTransferTo(p)}
+                    className={`flex min-h-[56px] items-center gap-3 rounded-[18px] border-2 px-3.5 text-left ${transferTo?.user_id === p.user_id ? "border-indigo bg-indigo-tint" : "border-line bg-white hover:border-indigo"}`}
+                  >
+                    <Avatar email={p.email} name={p.full_name} />
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate text-base font-bold">{p.full_name ?? p.email}</span>
+                      {p.full_name ? <span className="truncate text-[13px] text-muted">{p.email}</span> : null}
+                    </span>
+                  </button>
+                ))}
               </div>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
+            ) : (
+              <p className="mt-2 text-[15px] text-muted">Invite someone first. You can only hand the company to someone in the team.</p>
+            )}
+            {transferTo
+              ? confirmBox(`Make ${transferTo.full_name ?? transferTo.email} the owner?`, "Only they can undo it, by handing it back.", "Yes, make them owner", transfer, () => setTransferTo(null))
+              : null}
+          </section>
+        ) : null}
+
+        {/* Remove from the company (never the Owner) */}
+        {level !== "owner" ? (
+          confirmRemove ? (
+            confirmBox(
+              person.is_me ? `Leave ${companyName}?` : `Remove ${person.full_name ?? person.email} from ${companyName}?`,
+              person.is_me ? "You lose every project in it." : "They can no longer open any of its projects. Their marks and photos stay.",
+              person.is_me ? "Yes, leave" : "Yes, remove",
+              removeFromCompany,
+              () => setConfirmRemove(false),
+            )
+          ) : (
+            <button type="button" disabled={onlyAdmin} onClick={() => setConfirmRemove(true)} className="mt-4 flex h-12 w-full items-center justify-center rounded-full border-2 border-orange text-base font-bold text-orange-dark hover:bg-orange-tint disabled:opacity-40">
+              {person.is_me ? `Leave ${companyName}` : `Remove from ${companyName}`}
+            </button>
+          )
+        ) : !person.is_me ? (
+          <p className="mt-4 text-center text-[14px] text-muted">The owner stays in the company. Only they can hand it over.</p>
+        ) : null}
+
+        {error ? <ErrorText>{error}</ErrorText> : null}
+      </div>
+    </>
   );
 }

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { RoundButton } from "@/components/ui";
 
 /** Round account button (design/phone/02-projects.html) with a small menu: who you are, sign out. */
-export function AccountButton({ email, up = false, team = false }: { email: string; up?: boolean; team?: boolean }) {
+export function AccountButton({ email, name = null, up = false, team = false }: { email: string; name?: string | null; up?: boolean; team?: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -33,7 +33,8 @@ export function AccountButton({ email, up = false, team = false }: { email: stri
       {open ? (
         <div className={`absolute z-20 w-[280px] ${up ? "bottom-[52px] left-0" : "top-[52px] right-0"} rounded-card border border-line-soft bg-cream p-4 shadow-[0_12px_32px_rgba(26,25,23,0.14)]`}>
           <p className="text-[13px] text-muted">Signed in as</p>
-          <p className="mt-0.5 truncate text-[15px] font-semibold">{email}</p>
+          {name ? <p className="mt-0.5 truncate text-[17px] font-extrabold">{name}</p> : null}
+          <p className={`truncate ${name ? "text-[14px] text-muted" : "mt-0.5 text-[15px] font-semibold"}`}>{email}</p>
           {team ? (
             <Link
               href="/team"

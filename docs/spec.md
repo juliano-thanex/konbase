@@ -46,3 +46,5 @@ Project > Markup (an uploaded drawing page with the user's own free-text referen
 - The project opens on a **Dashboard**: totals (done, in progress, last date) and the Latest marks across all drawings. **Markups** is its own page listing only the drawings, each with its location in large type. Side menu on desktop, a Dashboard | Markups switch on phones. Back from a drawing goes to Markups.
 - Roles: **Owner** (one per company; cannot leave until they transfer the company, and only they can transfer it), **Admin**, **Can mark**, **Can view**. Full table in docs/data-model.md.
 - Removing someone or transferring the company is confirmed on the card, never with a browser pop-up.
+- Everyone gives their full name once, on first sign-in. The Team list shows name, email and one level (Owner, Admin, Can mark or Can view). One level per person across all their projects.
+- **Manage** on a person opens their card: Permission (change), Projects (remove from one, add to one), Remove from company. The Owner's own card has Transfer the company instead.

@@ -7,6 +7,7 @@ import { AccountButton } from "@/components/account-button";
 import { Logo } from "@/components/ui";
 import type { Nav } from "@/lib/nav";
 import { rememberProject } from "@/lib/last-project";
+import { NameGate } from "@/components/name-gate";
 
 type Active = "dashboard" | "markups";
 
@@ -41,6 +42,7 @@ export function AppShell({
 
   return (
     <div className="flex min-h-dvh flex-1 flex-col">
+      {nav.name ? null : <NameGate />}
       <header className="sticky top-0 z-30 border-b border-line-soft bg-cream pt-[max(env(safe-area-inset-top),10px)] lg:pt-0">
         {/* Desktop: one row */}
         <div className="hidden h-[72px] items-center gap-3 px-6 lg:flex">
@@ -52,7 +54,7 @@ export function AppShell({
           <Slash />
           <div className="w-[280px]">{projectMenu}</div>
           <div className="grow" />
-          <AccountButton email={nav.email} team={admin} />
+          <AccountButton email={nav.email} name={nav.name} team={admin} />
         </div>
         {/* Phone: logo and profile, then the two switchers side by side */}
         <div className="flex flex-col gap-2.5 px-4 pb-3 lg:hidden">
@@ -61,7 +63,7 @@ export function AppShell({
               <Logo size={30} />
               <span className="text-lg font-extrabold">Konbase</span>
             </Link>
-            <AccountButton email={nav.email} team={admin} />
+            <AccountButton email={nav.email} name={nav.name} team={admin} />
           </div>
           <div className="grid grid-cols-2 gap-2">
             {companyMenu}

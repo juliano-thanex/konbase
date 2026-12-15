@@ -111,3 +111,7 @@ Enforced in the database, not only in the app:
 - `company_members_protect_owner` blocks removing or demoting the Owner; only `transfer_company` (Owner only) changes `owner_id` (column grants allow updating `companies.name` only).
 - `keep_parent` triggers stop rows moving to another parent (project to another company, drawing to another project, mark to another layer, photo or file to another mark).
 - Signed-out (`anon`) has no table or function access; nobody can `TRUNCATE`.
+
+## profiles
+
+`full_name` per person, typed by them once ("What is your name?" before any project screen). Only they can read or change their row; teammates see names through `company_people`.
