@@ -6,14 +6,13 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { rememberProject } from "@/lib/last-project";
 import { LINE_WIDTHS, bbox, isUsable, shapesOf, suggestName, toPage, toPdf, type Layer, type Mark, type PageViewport, type ShapeType, type Status } from "@/lib/marks";
-import { drawingTrail, type Tree } from "@/lib/tree";
+import { drawingTrail, sortMarks, type Tree } from "@/lib/tree";
 import { DrawingTree } from "@/components/drawing-tree";
 import { ProjectSideNav } from "@/components/app-shell";
 import { DrawingView, type Item, type Session, type ShownMark } from "./drawing-view";
 import { MarkForm } from "./mark-form";
 import { MarkSheet } from "./mark-sheet";
 import { DownloadIcon, DownloadPanel } from "./download-panel";
-import { DrawingSettings } from "./drawing-settings";
 import type { ExportScope } from "@/lib/export";
 
 type Markup = { id: string; reference: string; pdf_path: string; page_number: number; page_width: number; page_height: number };
@@ -65,12 +64,12 @@ function useIsDesktop() {
 
 export function Workspace({ projectId, projectName, projectSite, markup, previewUrl, layers: initialLayers, marks: initialMarks, initialLayerId, initialMarkId, canEdit, isAdmin, tree: initialTree }: Props) {
   const isDesktop = useIsDesktop();
-  const [layers, setLayers] = useState(initialLayers);
-  const [reference, setReference] = useState(markup.reference);
-  const [settings, setSettings] = useState(false);
+  const [layers] = useState(initialLayers);
+  const reference = markup.reference;
   const [marks, setMarks] = useState(initialMarks);
   const [layerId, setLayerId] = useState(initialLayerId ?? initialLayers[0]?.id ?? "");
   const [selectedId, setSelectedId] = useState<string | null>(initialMarkId);
+  const [focusMarkId, setFocusMarkId] = useState<string | null>(initialMarkId);
   const [mode, setMode] = useState<"view" | "draw" | "form" | "edit" | "redraw">("view");
   const [tool, setTool] = useState<ShapeType>("box");
   const [widthId, setWidthId] = useState<(typeof LINE_WIDTHS)[number]["id"]>("medium");
@@ -80,7 +79,7 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
   const [treeOpen, setTreeOpen] = useState(false);
   const [sideOpen, setSideOpen] = useState(true);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [sheetFull, setSheetFull] = useState(false);
+  const [sheetFull, setSheetFull] = useState(!!initialMarkId);
   // Every change in a marking session is a step, so Undo walks back one at a time.
   const [history, setHistory] = useState<Session[]>([]);
   const [savingShape, setSavingShape] = useState(false);
@@ -184,6 +183,15 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
     setMode("view");
   }
 
+  // A mark picked in the side tree: open its card (full height on phones) and bring it into view.
+  function pickMark(lid: string, markId: string) {
+    if (mode !== "view") cancelDraw();
+    setLayerId(lid);
+    setSelectedId(markId);
+    setFocusMarkId(markId);
+    setSheetFull(true);
+  }
+
   function pickLayer(id: string) {
     setLayerId(id);
     setSelectedId(null);
@@ -236,7 +244,10 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
               reference,
               layers: layers.map((l) => {
                 const ms = marks.filter((m) => m.layer_id === l.id);
-                return { id: l.id, name: l.name, sort: l.sort_order, total: ms.length, done: ms.filter((m) => m.status === "done").length };
+                return {
+                  id: l.id, name: l.name, sort: l.sort_order, total: ms.length, done: ms.filter((m) => m.status === "done").length,
+                  marks: sortMarks(ms.map((m) => ({ id: m.id, name: m.name, done: m.status === "done" }))),
+                };
               }),
             },
       ),
@@ -412,8 +423,9 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
       projectId={projectId}
       tree={liveTree}
       onTree={setTree}
-      current={{ markupId: markup.id, layerId: layer.id }}
+      current={{ markupId: markup.id, layerId: layer.id, markId: selectedId }}
       onPickLayer={(id) => { pickLayer(id); onDone?.(); }}
+      onPickMark={(lid, mid) => { pickMark(lid, mid); onDone?.(); }}
       onDrawingChanged={drawingChanged}
       onNavigate={onDone}
       canEdit={canEdit}
@@ -443,7 +455,7 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
       previewUrl={previewUrl}
       marks={shown}
       selectedId={selectedId}
-      focusId={initialMarkId}
+      focusId={focusMarkId}
       mode={drawing ? "draw" : "view"}
       locked={!isDesktop && mode === "form"}
       focus={formFocus}
@@ -474,27 +486,6 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
           markId={selectedId}
           start={download === "choose" ? null : download}
           onClose={() => setDownload(null)}
-        />
-      ) : null}
-      {settings ? (
-        <DrawingSettings
-          projectId={projectId}
-          markupId={markup.id}
-          reference={reference}
-          layers={layers}
-          marks={marks}
-          tree={liveTree}
-          onMoved={(folderId) => setTree((t) => ({ ...t, drawings: t.drawings.map((d) => (d.id === markup.id ? { ...d, folderId } : d)) }))}
-          onRenamed={setReference}
-          onLayerRenamed={(id, name) => setLayers((ls) => ls.map((l) => (l.id === id ? { ...l, name } : l)))}
-          onLayerDeleted={(id) => {
-            const rest = layers.filter((l) => l.id !== id);
-            setLayers(rest);
-            setMarks((ms) => ms.filter((m) => m.layer_id !== id));
-            setSelectedId(null);
-            if (layerId === id) setLayerId(rest[0]?.id ?? "");
-          }}
-          onClose={() => setSettings(false)}
         />
       ) : null}
       {notice ? (
@@ -569,7 +560,7 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
         <div className="flex flex-col gap-4">
           <h2 className="text-[26px] font-extrabold tracking-[-0.5px]">{layer.name}</h2>
           <p className="text-base leading-normal text-muted">
-            {layerMarks.length ? "Click a mark on the drawing to open it." : `No marks on ${layer.name} yet.`} New marks start orange, in progress. Switch them to green, Done, whenever you are ready.
+            {layerMarks.length ? "Click a mark to open it." : "No marks yet."} New marks start orange, in progress.
           </p>
           {canEdit ? <AddMarkButton layerName={layer.name} onClick={startDraw} /> : <p className="text-[15px] text-muted">You can view this project.</p>}
         </div>
@@ -594,25 +585,21 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
             <span className="text-[13px] text-muted">{projectName} · {done} of {layerMarks.length} done</span>
           </div>
           {statusChips("h-10 bg-paper px-3.5")}
-          {isAdmin ? (
-            <button type="button" onClick={() => setSettings(true)} className="flex h-11 items-center gap-2 rounded-full border-2 border-line bg-white px-4 text-[15px] font-bold hover:border-indigo">
-              <EditIcon /> Edit
-            </button>
-          ) : null}
           <button type="button" onClick={() => setDownload("choose")} className="flex h-11 items-center gap-2 rounded-full border-2 border-line bg-white px-4 text-[15px] font-bold hover:border-indigo">
             <DownloadIcon /> Download
           </button>
         </header>
         <div className="flex min-h-0 flex-1">
           {sideOpen ? (
-            <aside aria-label="Locations" className="w-[320px] shrink-0 overflow-y-auto border-r border-line-soft bg-cream px-3 py-5">
+            <aside aria-label="Folders" className="w-[320px] shrink-0 overflow-y-auto border-r border-line-soft bg-cream px-3 py-5">
               <ProjectSideNav
                 projectId={projectId}
                 active="drawing"
                 tree={liveTree}
                 onTree={setTree}
-                current={{ markupId: markup.id, layerId: layer.id }}
+                current={{ markupId: markup.id, layerId: layer.id, markId: selectedId }}
                 onPickLayer={pickLayer}
+                onPickMark={pickMark}
                 onDrawingChanged={drawingChanged}
                 canEdit={canEdit}
                 isAdmin={isAdmin}
@@ -743,11 +730,6 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
           <>
             <div className="absolute inset-0 z-20" aria-hidden="true" onClick={() => setMoreOpen(false)} />
             <div role="menu" className={`absolute right-3 z-30 flex w-56 flex-col overflow-hidden rounded-[20px] p-1.5 ${float}`} style={{ top: "calc(max(env(safe-area-inset-top), 10px) + 52px)" }}>
-              {isAdmin ? (
-                <button type="button" role="menuitem" onClick={() => { setMoreOpen(false); setSettings(true); }} className="flex h-12 items-center gap-3 rounded-2xl px-3 text-left text-base font-bold hover:bg-paper">
-                  <EditIcon /> Edit drawing
-                </button>
-              ) : null}
               <button type="button" role="menuitem" onClick={() => { setMoreOpen(false); setDownload("choose"); }} className="flex h-12 items-center gap-3 rounded-2xl px-3 text-left text-base font-bold hover:bg-paper">
                 <DownloadIcon /> Download
               </button>
@@ -782,9 +764,9 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
       {treeOpen ? (
         <div className="fixed inset-0 z-40">
           <div className="absolute inset-0 bg-ink/35" aria-hidden="true" onClick={() => setTreeOpen(false)} />
-          <nav aria-label="Locations" className={`absolute inset-y-0 left-0 flex w-[min(360px,88vw)] flex-col rounded-r-[26px] bg-cream shadow-[8px_0_30px_rgba(26,25,23,0.2)] ${topPad}`}>
+          <nav aria-label="Folders" className={`absolute inset-y-0 left-0 flex w-[min(360px,88vw)] flex-col rounded-r-[26px] bg-cream shadow-[8px_0_30px_rgba(26,25,23,0.2)] ${topPad}`}>
             <div className="flex items-center justify-between px-4 pb-1">
-              <span className="text-lg font-extrabold">Locations</span>
+              <span className="text-lg font-extrabold">Markups</span>
               <button type="button" aria-label="Close" onClick={() => setTreeOpen(false)} className="flex size-11 items-center justify-center rounded-full">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
                   <path d="M6 6l12 12M18 6 6 18" />
@@ -819,11 +801,11 @@ function SideIcon() {
 
 function AddMarkButton({ layerName, onClick }: { layerName: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="flex h-btn-lg w-full items-center justify-center gap-2.5 rounded-full bg-indigo px-5 text-lg font-bold text-white hover:bg-indigo-dark">
+    <button type="button" onClick={onClick} aria-label={`Add a mark to ${layerName}`} className="flex h-12 items-center justify-center gap-2 self-start rounded-full bg-indigo pr-6 pl-5 text-base font-bold text-white hover:bg-indigo-dark">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
         <path d="M12 5v14M5 12h14" />
       </svg>
-      <span className="truncate">Add a mark to {layerName}</span>
+      Mark
     </button>
   );
 }
@@ -836,12 +818,3 @@ function BackIcon() {
   );
 }
 
-
-function EditIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M4 20h4L19 9l-4-4L4 16z" />
-      <path d="m13.5 6.5 4 4" />
-    </svg>
-  );
-}

@@ -5,19 +5,19 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { deleteDrawing, deleteLayer } from "@/lib/remove";
 import { ButtonDots } from "@/components/loading-logo";
-import { drawingsIn, folderPath, ownName, takenLayerNames, type Tree, type TreeDrawing, type TreeLayer } from "@/lib/tree";
+import { drawingsIn, folderOptions, folderPath, ownName, referenceFor, subFolders, takenLayerNames, type Tree, type TreeDrawing, type TreeLayer } from "@/lib/tree";
 
-type Ask = null | { kind: "layer"; d: TreeDrawing; l: TreeLayer } | { kind: "drawing"; d: TreeDrawing; label: string };
+type Ask = null | { kind: "layer"; d: TreeDrawing; l: TreeLayer } | { kind: "drawing"; d: TreeDrawing; label: string } | { kind: "folder" };
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 const clean = (s: string) => s.trim().replace(/\s+/g, " ");
 
 /**
- * Manage a location's drawings (16 Dec 2026): each drawing with its layers. Add a layer (editors),
- * rename or delete a layer, upload a new revision or delete the drawing (admins).
- * A layer name is used once per location; the database checks it too.
+ * Everything about one folder in one card (16 Dec 2026): its name, its drawings with their layers, and Delete.
+ * Editors upload drawings and add layers. Admins rename, move, upload revisions and delete.
+ * A layer name is used once per folder; the database checks it too.
  */
-export function LocationDrawings({
+export function ManageFolder({
   projectId, folderId, tree, onTree, canEdit, isAdmin, onChanged, onClose,
 }: {
   projectId: string;
@@ -30,8 +30,12 @@ export function LocationDrawings({
   onChanged?: (markupId: string, deleted: boolean) => void;
   onClose: () => void;
 }) {
+  const folder = tree.folders.find((f) => f.id === folderId);
   const where = folderPath(tree, folderId).map((f) => f.name).join(" › ");
   const drawings = drawingsIn(tree, folderId);
+  const empty = !drawings.length && !subFolders(tree, folderId).length;
+  const [name, setName] = useState(folder?.name ?? "");
+  const [movingDrawing, setMovingDrawing] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [text, setText] = useState("");
@@ -59,7 +63,7 @@ export function LocationDrawings({
     const { data, error: e } = await createClient().from("layers").insert({ markup_id: d.id, name, sort_order: sort }).select("id").single();
     setBusy(false);
     if (e || !data) return setError(e?.code === "23505" ? `${name} is already a layer in ${where}. Pick another name.` : "Could not add the layer. Check your signal and try again.");
-    put(d, [...d.layers, { id: data.id as string, name, sort, done: 0, total: 0 }]);
+    put(d, [...d.layers, { id: data.id as string, name, sort, done: 0, total: 0, marks: [] }]);
     onChanged?.(d.id, false);
     setAdding(null);
     setText("");
@@ -79,8 +83,42 @@ export function LocationDrawings({
     setEditing(null);
   }
 
+  async function renameFolder() {
+    const n = clean(name);
+    if (!folder || !n || n === folder.name) return;
+    setBusy(true);
+    setError(null);
+    const { data, error: e } = await createClient().from("folders").update({ name: n }).eq("id", folder.id).select("id");
+    setBusy(false);
+    if (e || !data?.length) return setError(e?.code === "23505" ? `There is already a folder called ${n} there.` : "Could not rename the folder. Try again.");
+    const folders = tree.folders.map((x) => (x.id === folder.id ? { ...x, name: n } : x));
+    onTree?.({ ...tree, folders });
+  }
+
+  async function moveDrawing(d: TreeDrawing, to: string) {
+    setMovingDrawing(null);
+    if (to === folderId) return;
+    const reference = referenceFor(tree, to, ownName(tree, d));
+    setBusy(true);
+    setError(null);
+    const { data, error: e } = await createClient().from("markups").update({ folder_id: to, reference }).eq("id", d.id).select("id");
+    setBusy(false);
+    if (e || !data?.length) return setError(e?.code === "23505" ? "That folder already has a layer with the same name as one on this drawing. Rename it first." : "Could not move the drawing. Try again.");
+    onTree?.({ ...tree, drawings: tree.drawings.map((x) => (x.id === d.id ? { ...x, folderId: to, reference } : x)) });
+    onChanged?.(d.id, false);
+  }
+
   async function confirmed() {
     if (!ask) return;
+    if (ask.kind === "folder") {
+      setBusy(true);
+      setError(null);
+      const { data, error: e } = await createClient().from("folders").delete().eq("id", folderId).select("id");
+      setBusy(false);
+      if (e || !data?.length) return setError("Could not delete the folder. Try again.");
+      onTree?.({ ...tree, folders: tree.folders.filter((x) => x.id !== folderId) });
+      return onClose();
+    }
     setBusy(true);
     setError(null);
     try {
@@ -116,17 +154,36 @@ export function LocationDrawings({
         <span className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-line lg:hidden" aria-hidden="true" />
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col">
-            <h2 className="text-[24px] font-extrabold tracking-[-0.5px]">Drawings</h2>
-            <p className="truncate text-[15px] font-bold text-muted">{where}</p>
+            <h2 className="truncate text-[24px] font-extrabold tracking-[-0.5px]">{folder?.name ?? "Folder"}</h2>
+            {where !== folder?.name ? <p className="truncate text-[15px] font-bold text-muted">{where}</p> : null}
           </div>
           <button type="button" aria-label="Close" disabled={busy} onClick={onClose} className="flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-paper">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
           </button>
         </div>
 
-        {!drawings.length ? <p className="mt-5 text-[15px] text-muted">No drawings here yet. Use the dots on {where}, then Drawing, to upload one.</p> : null}
+        {isAdmin ? (
+          <section className="mt-5">
+            <h3 className={h3}>Name</h3>
+            <form className="mt-2 flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); void renameFolder(); }}>
+              <input aria-label="Folder name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} className="h-12 min-w-0 grow rounded-full border-2 border-line bg-white px-4 text-base font-bold outline-none focus:border-indigo" />
+              <button type="submit" disabled={busy || !clean(name) || clean(name) === folder?.name} className="h-12 shrink-0 rounded-full border-2 border-line bg-white px-5 text-[15px] font-bold hover:border-indigo disabled:opacity-50">Save</button>
+            </form>
+          </section>
+        ) : null}
 
-        <div className="mt-4 flex flex-col gap-3">
+        <section className="mt-6">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className={h3}>Drawings</h3>
+            {canEdit ? (
+              <Link href={`/projects/${projectId}/add-drawing?folder=${folderId}`} onClick={onClose} className="flex h-11 items-center gap-1.5 rounded-full bg-indigo px-4 text-[15px] font-bold text-white no-underline hover:bg-indigo-dark hover:text-white">
+                <Icon d="M12 5v14M5 12h14" /> Drawing
+              </Link>
+            ) : null}
+          </div>
+          {!drawings.length ? <p className="mt-2 text-[15px] text-muted">No drawings here yet.</p> : null}
+
+        <div className="mt-3 flex flex-col gap-3">
           {drawings.map((d, i) => {
             const label = ownName(tree, d) || (drawings.length > 1 ? `Drawing ${i + 1}` : "Drawing");
             const first = d.layers[0];
@@ -173,12 +230,15 @@ export function LocationDrawings({
                 ) : null}
 
                 {canEdit && adding !== d.id ? (
-                  <div className={`mt-1 grid gap-1.5 ${isAdmin ? "grid-cols-3" : "grid-cols-1"}`}>
+                  <div className={`mt-1 grid gap-1.5 ${isAdmin ? "grid-cols-4" : "grid-cols-1"}`}>
                     <button type="button" onClick={() => { setAdding(d.id); setText(""); setEditing(null); setError(null); }} className={tile}>
                       <Icon d="M12 5v14M5 12h14" /> Layer
                     </button>
                     {isAdmin ? (
                       <>
+                        <button type="button" onClick={() => { setMovingDrawing(movingDrawing === d.id ? null : d.id); setError(null); }} className={tile}>
+                          <Icon d="M5 12h14M13 6l6 6-6 6" /> Move
+                        </button>
                         <Link href={`/projects/${projectId}/markups/${d.id}/revision`} onClick={onClose} className={tile}>
                           <Icon d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4" /> Revision
                         </Link>
@@ -190,7 +250,22 @@ export function LocationDrawings({
                   </div>
                 ) : null}
 
-                {ask && ask.d.id === d.id ? (
+                {movingDrawing === d.id ? (
+                  <label className="mt-2 flex flex-col gap-1 px-1">
+                    <span className="text-sm font-bold">Move {label} into</span>
+                    <select
+                      value={folderId}
+                      onChange={(e) => void moveDrawing(d, e.target.value)}
+                      className="h-12 rounded-full border-2 border-indigo bg-white px-4 text-base font-bold outline-none"
+                    >
+                      {folderOptions(tree).map((o) => (
+                        <option key={o.id} value={o.id}>{o.label}</option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
+
+                {ask && ask.kind !== "folder" && ask.d.id === d.id ? (
                   <div className="mt-2 rounded-[18px] border-2 border-[#E9B4AD] bg-[#FCE4E1] p-3">
                     <p className="text-[17px] font-extrabold text-[#7A2219]">{ask.kind === "drawing" ? `Delete ${ask.label}?` : `Delete the ${ask.l.name} layer?`}</p>
                     <p className="mt-1 text-[14px] leading-snug text-[#7A2219]">
@@ -213,6 +288,29 @@ export function LocationDrawings({
           })}
         </div>
 
+        </section>
+
+        {isAdmin ? (
+          <section className="mt-6 border-t border-line-soft pt-5">
+            {ask?.kind === "folder" ? (
+              <div className="rounded-[18px] border-2 border-[#E9B4AD] bg-[#FCE4E1] p-3">
+                <p className="text-[17px] font-extrabold text-[#7A2219]">Delete {folder?.name}?</p>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <button type="button" disabled={busy} onClick={() => setAsk(null)} className="h-12 rounded-full border-2 border-line bg-white text-[15px] font-bold">Keep it</button>
+                  <button type="button" disabled={busy} onClick={confirmed} className="h-12 rounded-full bg-[#B4372A] text-[15px] font-extrabold text-white disabled:opacity-60">Delete</button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <button type="button" disabled={!empty} onClick={() => { setAsk({ kind: "folder" }); setError(null); }} className="flex h-12 w-full items-center justify-center gap-2 rounded-full border-2 border-[#E9B4AD] bg-white text-[15px] font-bold text-[#B4372A] hover:border-[#B4372A] disabled:opacity-50">
+                  <Icon d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /> Delete folder
+                </button>
+                {!empty ? <p className="mt-1.5 text-center text-[13px] text-muted">Only an empty folder can be deleted. Move or delete what is in it first.</p> : null}
+              </>
+            )}
+          </section>
+        ) : null}
+
         {error ? (
           <p role="alert" className="mt-3 rounded-2xl bg-orange-tint px-3 py-2 text-sm font-semibold text-orange-dark">
             {error}
@@ -223,6 +321,7 @@ export function LocationDrawings({
   );
 }
 
+const h3 = "text-xs font-extrabold tracking-[0.5px] text-muted uppercase";
 const tileBase = "flex h-[58px] flex-col items-center justify-center gap-1 rounded-2xl border-2 text-[13px] font-bold no-underline";
 const tile = `${tileBase} border-line bg-white text-ink hover:border-indigo hover:text-ink`;
 

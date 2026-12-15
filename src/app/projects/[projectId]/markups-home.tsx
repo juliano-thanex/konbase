@@ -77,7 +77,7 @@ function FirstDrawing({ projectId, canEdit }: { projectId: string; canEdit: bool
   return canEdit ? (
     <Link href={`/projects/${projectId}/markups`} className="mt-6 flex flex-col items-center gap-2 rounded-card-lg border-2 border-dashed border-[#C9C2B2] bg-cream px-6 py-10 text-center text-ink no-underline hover:border-indigo hover:text-ink">
       <span className="text-lg font-extrabold">Add your first drawing</span>
-      <span className="text-[15px] text-muted">In Markups, make a folder for the location, like A1. Then use its dots to upload the drawing.</span>
+      <span className="text-[15px] text-muted">In Markups, make a folder, like A1. Then use its dots to upload the drawing.</span>
     </Link>
   ) : (
     <p className="mt-6 text-[15px] text-muted">No drawings on this project yet.</p>
@@ -164,7 +164,6 @@ export function DashboardView({ nav, companyId, projectId, cards, feed, tree, ca
 
 /** Markups: the drawings as a tree, Block > Level > layers. Tap a layer to open it. */
 export function MarkupsView({ nav, companyId, projectId, cards, tree: initialTree, canEdit, isAdmin }: HomeProps) {
-  const [q, setQ] = useState("");
   const [tree, setTree] = useState(initialTree);
   const [topMenu, setTopMenu] = useState(false);
   const [topAdd, setTopAdd] = useState(false);
@@ -188,39 +187,14 @@ export function MarkupsView({ nav, companyId, projectId, cards, tree: initialTre
             </button>
           </div>
         ) : null}
-        <p className="mt-1 text-[15px] text-muted">Open a location, then tap a layer. Use the dots for everything else.</p>
-
-        {cards.length ? (
-          <label className="mt-4 flex lg:hidden h-[52px] items-center gap-2.5 rounded-full border-2 border-line bg-white pr-1 pl-4 focus-within:border-indigo">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5E5A52" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
-              <circle cx="11" cy="11" r="7" />
-              <path d="m20 20-4-4" />
-            </svg>
-            <input
-              type="search"
-              enterKeyHint="search"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              aria-label="Search by block, level or location"
-              placeholder="Search, like A1 level 7"
-              className="min-w-0 grow bg-transparent text-base outline-none [&::-webkit-search-cancel-button]:hidden"
-            />
-            {q ? (
-              <button type="button" onClick={() => setQ("")} aria-label="Clear search" className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-paper hover:text-ink">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
-                  <path d="M6 6l12 12M18 6 6 18" />
-                </svg>
-              </button>
-            ) : null}
-          </label>
-        ) : null}
+        <p className="mt-1 text-[15px] text-muted">Open a folder, then tap a layer or a mark. Use the dots for everything else.</p>
 
         {!cards.length && !tree.folders.length ? (
           <p className="mt-4 text-[15px] text-muted">{canEdit ? "Use the dots to make your first folder, like A1 or Drainage. Then use its dots to upload a drawing." : "No drawings on this project yet."}</p>
         ) : null}
 
         <div className="mt-4 rounded-[22px] border border-line-soft bg-cream p-2 lg:hidden">
-          <DrawingTree projectId={projectId} tree={tree} onTree={setTree} canEdit={canEdit} isAdmin={isAdmin} query={q} roomy topAdd={topAdd} onTopAddDone={() => setTopAdd(false)} />
+          <DrawingTree projectId={projectId} tree={tree} onTree={setTree} canEdit={canEdit} isAdmin={isAdmin} roomy topAdd={topAdd} onTopAddDone={() => setTopAdd(false)} />
         </div>
         {cards.length || tree.folders.length ? (
           <div className="mt-6 hidden items-center gap-4 rounded-[22px] border border-line-soft bg-cream p-6 lg:flex">
@@ -228,7 +202,7 @@ export function MarkupsView({ nav, companyId, projectId, cards, tree: initialTre
               <path d="M15 18l-6-6 6-6" />
             </svg>
             <p className="text-base text-muted">
-              <b className="font-bold text-ink">Your locations are on the left, under Markups.</b> Open one and tap a layer. Use a location&apos;s dots to upload a drawing or manage its drawings and layers.
+              <b className="font-bold text-ink">Your folders are on the left, under Markups.</b> Open one, then tap a layer or a mark. Use a folder&apos;s dots, then Manage, for its name, drawings and layers.
             </p>
           </div>
         ) : null}

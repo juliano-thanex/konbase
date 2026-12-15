@@ -68,7 +68,7 @@ export function AddDrawingForm({ projectId, revision, tree: initialTree = EMPTY_
     setError(null);
     const id = crypto.randomUUID();
     const { error: e } = await createClient().from("folders").insert({ id, project_id: projectId, parent_id: folderId, name });
-    if (e) return setError(e.code === "23505" ? `There is already a location called ${name} there.` : "Could not add the location. Check your signal and try again.");
+    if (e) return setError(e.code === "23505" ? `There is already a folder called ${name} there.` : "Could not add the folder. Check your signal and try again.");
     setTree({ ...tree, folders: [...tree.folders, { id, parentId: folderId, name, sort: 0 }] });
     setNewFolder(null);
     setFolderId(id);
@@ -161,7 +161,7 @@ export function AddDrawingForm({ projectId, revision, tree: initialTree = EMPTY_
       return;
     }
     if (isTaken(name)) {
-      setError(`${name} is already a layer in this location. Give it another name, like ${name} 2.`);
+      setError(`${name} is already a layer in this folder. Give it another name, like ${name} 2.`);
       return;
     }
     const all = [...STANDARD_LAYERS, ...customLayers];
@@ -221,7 +221,7 @@ export function AddDrawingForm({ projectId, revision, tree: initialTree = EMPTY_
         await supabase.from("markups").delete().eq("id", markupId);
         await supabase.storage.from("drawings").remove([pdfPath, previewPath]).catch(() => {});
         setSaving(null);
-        return setError(layersError.code === "23505" ? "One of those layers is already in this location. Untick it and try again." : "Could not save the drawing. Check your signal and try again.");
+        return setError(layersError.code === "23505" ? "One of those layers is already in this folder. Untick it and try again." : "Could not save the drawing. Check your signal and try again.");
       }
 
       savedRef.current = true;
@@ -419,7 +419,7 @@ export function AddDrawingForm({ projectId, revision, tree: initialTree = EMPTY_
       <>
       {fixedFolder ? null : (
       <>
-      <span className="mt-[22px] text-lg font-extrabold lg:text-[17px]">Location</span>
+      <span className="mt-[22px] text-lg font-extrabold lg:text-[17px]">Folder</span>
       <span className="mt-1 text-sm text-muted">Where it goes under Markups, like A1, then Level 7.</span>
       <div className="mt-2 overflow-hidden rounded-[22px] border-2 border-line bg-white">
         <button type="button" onClick={() => setPicking((o) => !o)} aria-expanded={picking} className="flex min-h-[60px] w-full items-center gap-3 px-4 text-left">
@@ -433,13 +433,13 @@ export function AddDrawingForm({ projectId, revision, tree: initialTree = EMPTY_
                 </span>
               ))
             ) : (
-              <span className="text-muted">Pick a location</span>
+              <span className="text-muted">Pick a folder</span>
             )}
           </span>
           <span className="shrink-0 text-[15px] font-bold text-indigo">{picking ? "Done" : "Change"}</span>
         </button>
         {picking ? (
-          <div className="border-t-2 border-line-soft p-1.5" role="radiogroup" aria-label="Location">
+          <div className="border-t-2 border-line-soft p-1.5" role="radiogroup" aria-label="Folder">
             <div className="max-h-[320px] overflow-y-auto">
               {folderOptions(tree).map((f) => {
                 const on = f.id === folderId;
@@ -460,17 +460,17 @@ export function AddDrawingForm({ projectId, revision, tree: initialTree = EMPTY_
                   </button>
                 );
               })}
-              {!tree.folders.length ? <p className="px-3 py-2 text-[15px] text-muted">No locations yet. Add the first one, like A1.</p> : null}
+              {!tree.folders.length ? <p className="px-3 py-2 text-[15px] text-muted">No folders yet. Add the first one, like A1.</p> : null}
             </div>
             {newFolder === null ? (
               <button type="button" onClick={() => setNewFolder("")} className="flex h-12 w-full items-center gap-2 rounded-xl px-3 text-left text-[15px] font-bold text-indigo hover:bg-paper">
-                <span className="text-lg leading-none">+</span> New location{folderId ? ` inside ${folderPath(tree, folderId).slice(-1)[0]?.name ?? ""}` : ""}
+                <span className="text-lg leading-none">+</span> New folder{folderId ? ` inside ${folderPath(tree, folderId).slice(-1)[0]?.name ?? ""}` : ""}
               </button>
             ) : (
               <div className="flex items-center gap-2 p-1.5">
                 <input
                   autoFocus
-                  aria-label="New location name"
+                  aria-label="New folder name"
                   placeholder={folderId ? "Like Level 2" : "Like A1 or Drainage"}
                   maxLength={60}
                   value={newFolder}
@@ -505,7 +505,7 @@ export function AddDrawingForm({ projectId, revision, tree: initialTree = EMPTY_
               type="button"
               aria-pressed={on}
               aria-disabled={used || undefined}
-              aria-label={used ? `${name}, already in this location` : undefined}
+              aria-label={used ? `${name}, already in this folder` : undefined}
               onClick={() => toggleLayer(name)}
               className={used ? "h-12 cursor-not-allowed rounded-full border-2 border-dashed border-line px-4 text-base font-bold text-[#A39D90] line-through" : chipClass(on)}
             >

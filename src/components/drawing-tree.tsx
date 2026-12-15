@@ -1,50 +1,50 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { LocationDrawings } from "@/components/location-drawings";
-import { drawingCount, drawingsIn, folderCount, folderDrawings, folderPath, moveTargets, subFolders, type Tree, type TreeDrawing, type TreeFolder, type TreeLayer } from "@/lib/tree";
+import { ManageFolder } from "@/components/manage-folder";
+import { drawingCount, folderCount, folderDrawings, folderPath, moveTargets, subFolders, type Tree, type TreeDrawing, type TreeFolder, type TreeLayer } from "@/lib/tree";
 
 type Props = {
   projectId: string;
   tree: Tree;
   onTree?: (t: Tree) => void;
-  /** The drawing and layer open now, highlighted and opened out. */
-  current?: { markupId: string; layerId: string } | null;
+  /** Where you are now: highlighted and opened out. */
+  current?: { markupId: string; layerId: string; markId?: string | null } | null;
   /** A layer of the open drawing was picked: switch in place instead of loading the page again. */
   onPickLayer?: (layerId: string) => void;
-  /** A drawing's layers were changed (or it was deleted) from a location's Manage panel. */
+  /** A mark of the open drawing was picked: open its card in place. */
+  onPickMark?: (layerId: string, markId: string) => void;
+  /** A drawing was changed from a folder's Manage card (layers, moved or deleted). */
   onDrawingChanged?: (markupId: string, deleted: boolean) => void;
-  /** Show the box to name a new top-level folder (opened from the Markups dots). */
+  /** Show the box to name a new top folder (opened from the Markups dots). */
   topAdd?: boolean;
   onTopAddDone?: () => void;
-  /** Any link was followed (a sheet closes). */
+  /** Any link was followed (a drawer closes). */
   onNavigate?: () => void;
   canEdit: boolean;
   isAdmin: boolean;
-  /** Words to look for in folder names and locations. */
-  query?: string;
-  /** Bigger rows for the Markups page. */
+  /** Bigger rows for the phone Markups page. */
   roomy?: boolean;
 };
 
 const openKey = (projectId: string) => `kb:tree-open:${projectId}`;
 
 /**
- * The drawings as a tree: folders (Block > Level) open to show their drawings, drawings open to show
- * their layers. Tap a layer to open it. A folder with one drawing shows its layers straight under it.
+ * The project as a tree: Folder > Layer > Mark. Folders can hold folders. Every drawing in a folder puts
+ * its layers straight under it; tap a layer to open it, tap a mark to open its card.
+ * Everything else is in a folder's dots: + Folder, Move, Manage.
  */
-export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onDrawingChanged, topAdd, onTopAddDone, onNavigate, canEdit, isAdmin, query = "", roomy }: Props) {
+export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onPickMark, onDrawingChanged, topAdd, onTopAddDone, onNavigate, canEdit, isAdmin, roomy }: Props) {
   const [open, setOpen] = useState<Set<string>>(() => new Set());
-  const [adding, setAdding] = useState<string | null | undefined>(undefined); // folder id, null for the top, undefined when closed
+  const [adding, setAdding] = useState<string | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
-  const [renaming, setRenaming] = useState<string | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
   const [managing, setManaging] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Remember what was opened out, and always open the way down to the current drawing.
+  // Remember what was opened out on this device, and always open the way down to where you are.
   useEffect(() => {
     let saved: string[] = [];
     try {
@@ -54,67 +54,39 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onD
     const d = current ? tree.drawings.find((x) => x.id === current.markupId) : null;
     if (d) {
       folderPath(tree, d.folderId).forEach((f) => next.add(f.id));
-      next.add(d.id);
+      if (current?.layerId) next.add(current.layerId);
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from this device
     setOpen(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectId, current?.markupId]);
+  }, [projectId, current?.markupId, current?.layerId]);
 
-  const toggle = (id: string) =>
+  const toggle = (id: string, force?: boolean) =>
     setOpen((o) => {
       const n = new Set(o);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
+      if (force ?? !n.has(id)) n.add(id);
+      else n.delete(id);
       try {
         localStorage.setItem(openKey(projectId), JSON.stringify([...n]));
       } catch {}
       return n;
     });
 
-  // Searching: keep drawings whose folders and location hold every word, and everything above them.
-  const q = query.trim().toLowerCase();
-  const words = q.split(/\s+/).filter(Boolean);
-  const shownTree = useMemo<Tree>(() => {
-    const words = q.split(/\s+/).filter(Boolean);
-    if (!words.length) return tree;
-    const drawings = tree.drawings.filter((d) => {
-      const hay = [...folderPath(tree, d.folderId).map((f) => f.name), d.reference].join(" ").toLowerCase();
-      return words.every((w) => hay.includes(w));
-    });
-    const keep = new Set<string>();
-    drawings.forEach((d) => folderPath(tree, d.folderId).forEach((f) => keep.add(f.id)));
-    return { folders: tree.folders.filter((f) => keep.has(f.id)), drawings };
-  }, [tree, q]);
-  const searching = words.length > 0;
-  const isOpen = (id: string) => searching || open.has(id);
-
   async function addFolder(parentId: string | null, raw: string) {
     const name = raw.trim().replace(/\s+/g, " ");
-    if (!name) {
-      setAdding(undefined);
+    const done = () => {
+      setAdding(null);
       if (parentId === null) onTopAddDone?.();
-      return;
-    }
+    };
+    if (!name) return done();
     setError(null);
     const id = crypto.randomUUID();
     const sort = Math.max(-1, ...subFolders(tree, parentId).map((f) => f.sort)) + 1;
     const { error: e } = await createClient().from("folders").insert({ id, project_id: projectId, parent_id: parentId, name, sort_order: sort });
     if (e) return setError(e.code === "23505" ? `There is already a folder called ${name} here.` : "Could not add the folder. Check your signal and try again.");
     onTree?.({ ...tree, folders: [...tree.folders, { id, parentId, name, sort }] });
-    setAdding(undefined);
-    if (parentId === null) onTopAddDone?.();
-    if (parentId && !open.has(parentId)) toggle(parentId);
-  }
-
-  async function rename(f: TreeFolder, raw: string) {
-    const name = raw.trim().replace(/\s+/g, " ");
-    setRenaming(null);
-    if (!name || name === f.name) return;
-    setError(null);
-    const { data, error: e } = await createClient().from("folders").update({ name }).eq("id", f.id).select("id");
-    if (e || !data?.length) return setError(e?.code === "23505" ? `There is already a folder called ${name} here.` : "Could not rename the folder. Try again.");
-    onTree?.({ ...tree, folders: tree.folders.map((x) => (x.id === f.id ? { ...x, name } : x)) });
+    done();
+    if (parentId) toggle(parentId, true);
   }
 
   async function moveTo(f: TreeFolder, parentId: string | null) {
@@ -123,146 +95,127 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onD
     setError(null);
     const sort = Math.max(-1, ...subFolders(tree, parentId).map((x) => x.sort)) + 1;
     const { data, error: e } = await createClient().from("folders").update({ parent_id: parentId, sort_order: sort }).eq("id", f.id).select("id");
-    if (e || !data?.length) return setError(e?.code === "23505" ? `There is already a ${f.name} there.` : "Could not move the location. Try again.");
+    if (e || !data?.length) return setError(e?.code === "23505" ? `There is already a ${f.name} there.` : "Could not move the folder. Try again.");
     onTree?.({ ...tree, folders: tree.folders.map((x) => (x.id === f.id ? { ...x, parentId, sort } : x)) });
-    if (parentId && !open.has(parentId)) toggle(parentId);
+    if (parentId) toggle(parentId, true);
   }
 
-  async function remove(f: TreeFolder) {
-    setMenu(null);
-    if (subFolders(tree, f.id).length || drawingsIn(tree, f.id).length) return setError(`${f.name} is not empty. Move or delete what is inside first.`);
-    setError(null);
-    const { data, error: e } = await createClient().from("folders").delete().eq("id", f.id).select("id");
-    if (e || !data?.length) return setError("Could not delete the folder. Try again.");
-    onTree?.({ ...tree, folders: tree.folders.filter((x) => x.id !== f.id) });
-  }
-
-  const pad = (depth: number) => ({ paddingLeft: 6 + depth * (roomy ? 18 : 14) });
-  // The way down to the open layer is tinted, the layer itself filled, so you always see where you are.
   const openDrawing = current ? tree.drawings.find((d) => d.id === current.markupId) ?? null : null;
   const onPath = new Set(openDrawing ? folderPath(tree, openDrawing.folderId).map((f) => f.id) : []);
   const rowH = roomy ? "min-h-[52px]" : "min-h-11";
+  const text = roomy ? "text-[17px]" : "text-[15px]";
 
-  function layerRow(d: TreeDrawing, l: TreeLayer, depth: number, sheet?: string) {
-    const on = current?.markupId === d.id && current.layerId === l.id;
-    const here = current?.markupId === d.id && !!onPickLayer;
-    const dot = l.total === 0 ? "bg-[#CFC8B8]" : l.done === l.total ? "bg-green" : "bg-orange";
+  function markRows(d: TreeDrawing, l: TreeLayer) {
+    if (!l.marks.length) return null;
     return (
-      <Link
-        key={l.id}
-        href={`/projects/${projectId}/markups/${d.id}?layer=${l.id}`}
-        onClick={(e) => {
-          if (here) {
-            e.preventDefault();
-            onPickLayer?.(l.id);
-          }
-          onNavigate?.();
-        }}
-        aria-current={on ? "page" : undefined}
-        className={`flex ${rowH} items-center gap-2.5 rounded-xl pr-3 no-underline ${on ? "bg-indigo text-white hover:text-white" : "text-ink hover:bg-paper hover:text-ink"}`}
-        style={pad(depth)}
-      >
-        <span className={`ml-1.5 size-2.5 shrink-0 rounded-full ${on ? "bg-white" : dot}`} />
-        <span className={`min-w-0 grow truncate ${roomy ? "text-base" : "text-[15px]"} ${on ? "font-extrabold" : "font-semibold"}`}>
-          {l.name}
-          {sheet ? <span className={`ml-1.5 text-xs font-bold ${on ? "text-white/75" : "text-muted"}`}>{sheet}</span> : null}
-        </span>
-        <span className={`shrink-0 text-xs font-bold tabular-nums ${on ? "text-white/80" : "text-muted"}`}>{l.total ? `${l.done}/${l.total}` : "0"}</span>
-      </Link>
+      <Branch>
+        {l.marks.map((m) => {
+          const on = current?.markupId === d.id && current.markId === m.id;
+          const here = current?.markupId === d.id && !!onPickMark;
+          return (
+            <Link
+              key={m.id}
+              href={`/projects/${projectId}/markups/${d.id}?layer=${l.id}&mark=${m.id}`}
+              onClick={(e) => {
+                if (here) {
+                  e.preventDefault();
+                  onPickMark?.(l.id, m.id);
+                }
+                onNavigate?.();
+              }}
+              aria-current={on ? "true" : undefined}
+              className={`flex min-h-10 items-center gap-2 rounded-lg pr-2 pl-2 no-underline ${on ? "bg-indigo-tint text-indigo-dark hover:text-indigo-dark" : "text-ink hover:bg-paper hover:text-ink"}`}
+            >
+              <span className={`size-2 shrink-0 rotate-45 rounded-[2px] ${m.done ? "bg-green" : "bg-orange"}`} aria-hidden="true" />
+              <span className={`min-w-0 grow truncate text-[14px] ${on ? "font-bold" : "font-medium"}`}>{m.name}</span>
+              <span className="sr-only">{m.done ? "Done" : "In progress"}</span>
+            </Link>
+          );
+        })}
+      </Branch>
     );
   }
 
-
-
-  /** Layers of every unnamed drawing in a folder as one list; each opens its own drawing. A name used twice says which sheet. */
-  function inlineLayers(ds: TreeDrawing[], depth: number) {
-    if (!ds.length) return null;
-    const seen = new Map<string, number>();
-    ds.forEach((d) => d.layers.forEach((l) => seen.set(l.name.toLowerCase(), (seen.get(l.name.toLowerCase()) ?? 0) + 1)));
-    return ds.flatMap((d, i) => [
-      ...d.layers.map((l) => layerRow(d, l, depth, ds.length > 1 && (seen.get(l.name.toLowerCase()) ?? 0) > 1 ? `sheet ${i + 1}` : undefined)),
-    ]);
-  }
-
-  function drawingRows(d: TreeDrawing, depth: number, label: string) {
-    const c = drawingCount(d);
-    const o = isOpen(d.id);
-    const here = current?.markupId === d.id;
+  function layerRow(d: TreeDrawing, l: TreeLayer) {
+    const on = current?.markupId === d.id && current.layerId === l.id;
+    const here = current?.markupId === d.id && !!onPickLayer;
+    const o = open.has(l.id);
     return (
-      <div key={d.id}>
-        <button type="button" onClick={() => toggle(d.id)} aria-expanded={o} className={`flex ${rowH} w-full items-center gap-2 rounded-xl pr-3 text-left ${here ? "bg-indigo-tint text-indigo-dark" : "text-ink hover:bg-paper"}`} style={pad(depth)}>
-          <Chevron open={o} />
-          <SheetIcon />
-          <span className={`min-w-0 grow truncate ${roomy ? "text-[17px]" : "text-[15px]"} font-bold`}>{label}</span>
-          <Count done={c.done} total={c.total} />
-        </button>
-        {o ? (
-          <div>
-            {d.layers.map((l) => layerRow(d, l, depth + 1))}
-          </div>
-        ) : null}
+      <div key={l.id}>
+        <div className={`flex ${rowH} items-center rounded-xl ${on ? "bg-indigo text-white" : "text-ink hover:bg-paper"}`}>
+          {l.marks.length ? (
+            <button type="button" onClick={() => toggle(l.id)} aria-expanded={o} aria-label={`${o ? "Hide" : "Show"} the marks on ${l.name}`} className="flex h-11 w-8 shrink-0 items-center justify-center">
+              <Chevron open={o} light={on} />
+            </button>
+          ) : (
+            <span className="w-8 shrink-0" />
+          )}
+          <Link
+            href={`/projects/${projectId}/markups/${d.id}?layer=${l.id}`}
+            onClick={(e) => {
+              if (here) {
+                e.preventDefault();
+                onPickLayer?.(l.id);
+              }
+              toggle(l.id, true);
+              onNavigate?.();
+            }}
+            aria-current={on ? "page" : undefined}
+            className={`flex min-w-0 grow items-center gap-2 self-stretch pr-3 no-underline ${on ? "text-white hover:text-white" : "text-ink hover:text-ink"}`}
+          >
+            <LayerIcon light={on} />
+            <span className={`min-w-0 grow truncate ${text} ${on ? "font-extrabold" : "font-semibold"}`}>{l.name}</span>
+            <span className={`shrink-0 text-xs font-bold tabular-nums ${on ? "text-white/80" : "text-muted"}`}>{l.total ? `${l.done}/${l.total}` : "0"}</span>
+          </Link>
+        </div>
+        {o ? markRows(d, l) : null}
       </div>
     );
   }
 
-  function folderRows(f: TreeFolder, depth: number): ReactNode {
-    const o = isOpen(f.id);
-    const { inline, named } = folderDrawings(shownTree, f.id);
-    const subs = subFolders(shownTree, f.id);
-    const c = folderCount(shownTree, f.id);
+  function folderRows(f: TreeFolder): ReactNode {
+    const o = open.has(f.id);
+    const { inline, named } = folderDrawings(tree, f.id);
+    const subs = subFolders(tree, f.id);
+    const c = folderCount(tree, f.id);
     const here = onPath.has(f.id);
     return (
       <div key={f.id}>
-        <div className="group flex items-center">
-          {renaming === f.id ? (
-            <NameInput initial={f.name} label="Folder name" onDone={(n) => rename(f, n)} style={pad(depth)} />
-          ) : (
-            <button type="button" onClick={() => toggle(f.id)} aria-expanded={o} className={`flex ${rowH} min-w-0 grow items-center gap-2 rounded-xl pr-2 text-left ${here ? "bg-indigo-tint text-indigo-dark" : "text-ink hover:bg-paper"}`} style={pad(depth)}>
-              <Chevron open={o} />
-              <FolderIcon open={o} />
-              <span className={`min-w-0 grow truncate ${roomy ? "text-[17px]" : "text-[15px]"} font-extrabold`}>{f.name}</span>
-              <Count done={c.done} total={c.total} />
-            </button>
-          )}
-          {canEdit && !searching ? (
-            <button type="button" aria-label={`More for ${f.name}`} aria-expanded={menu === f.id} onClick={() => setMenu(menu === f.id ? null : f.id)} className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-paper hover:text-ink">
+        <div className="flex items-center">
+          <button type="button" onClick={() => toggle(f.id)} aria-expanded={o} className={`flex ${rowH} min-w-0 grow items-center gap-2 rounded-xl pr-2 pl-1 text-left ${here ? "bg-indigo-tint text-indigo-dark" : "text-ink hover:bg-paper"}`}>
+            <Chevron open={o} />
+            <FolderIcon open={o} />
+            <span className={`min-w-0 grow truncate ${text} font-extrabold`}>{f.name}</span>
+            {c.total ? <Count done={c.done} total={c.total} /> : null}
+          </button>
+          {canEdit ? (
+            <button type="button" aria-label={`More for ${f.name}`} aria-expanded={menu === f.id} onClick={() => { setMenu(menu === f.id ? null : f.id); setMoving(null); }} className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-paper hover:text-ink">
               <DotsIcon />
             </button>
           ) : null}
         </div>
+
         {menu === f.id ? (
-          <div className="my-1 mr-2 grid grid-cols-3 gap-1.5" style={{ marginLeft: 6 + (depth + 1) * (roomy ? 18 : 14) }}>
-            <Link href={`/projects/${projectId}/add-drawing?folder=${f.id}`} onClick={() => { setMenu(null); onNavigate?.(); }} aria-label={`Upload a drawing to ${f.name}`} className={`${tileBase} border-indigo bg-indigo text-white hover:bg-indigo-dark hover:text-white`}>
-              <TileIcon d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M12 11v6M9 14h6" /> Drawing
-            </Link>
-            {drawingsIn(tree, f.id).length ? (
-              <button type="button" aria-label={`Manage the drawings and layers in ${f.name}`} onClick={() => { setMenu(null); setManaging(f.id); }} className={tile}>
-                <TileIcon d="M4 6h16M4 12h16M4 18h10" /> Manage
-              </button>
-            ) : null}
-            <button type="button" aria-label={`New folder inside ${f.name}`} onClick={() => { setMenu(null); setAdding(f.id); if (!open.has(f.id)) toggle(f.id); }} className={tile}>
+          <div className={`my-1 mr-2 ml-7 grid gap-1.5 ${isAdmin ? "grid-cols-3" : "grid-cols-2"}`}>
+            <button type="button" aria-label={`New folder inside ${f.name}`} onClick={() => { setMenu(null); setAdding(f.id); toggle(f.id, true); }} className={tile}>
               <TileIcon d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5zM12 11v6M9 14h6" /> Folder
             </button>
             {isAdmin ? (
-              <>
-                <button type="button" aria-label={`Rename ${f.name}`} onClick={() => { setMenu(null); setRenaming(f.id); }} className={tile}>
-                  <TileIcon d="M4 20h4L19 9l-4-4L4 16z" /> Rename
-                </button>
-                <button type="button" aria-label={`Move ${f.name}`} onClick={() => { setMenu(null); setMoving(f.id); }} className={tile}>
-                  <TileIcon d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3" /> Move
-                </button>
-                <button type="button" aria-label={`Delete ${f.name}`} onClick={() => remove(f)} className={`${tileBase} border-[#E9B4AD] bg-white text-[#B4372A] hover:border-[#B4372A]`}>
-                  <TileIcon d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /> Delete
-                </button>
-              </>
+              <button type="button" aria-label={`Move ${f.name}`} onClick={() => { setMenu(null); setMoving(f.id); }} className={tile}>
+                <TileIcon d="M5 12h14M13 6l6 6-6 6" /> Move
+              </button>
             ) : null}
+            <button type="button" aria-label={`Manage ${f.name}`} onClick={() => { setMenu(null); setManaging(f.id); }} className={`${tileBase} border-indigo bg-indigo text-white hover:bg-indigo-dark`}>
+              <TileIcon d="M4 6h16M4 12h16M4 18h10" /> Manage
+            </button>
           </div>
         ) : null}
+
         {moving === f.id ? (
-          <div className="my-1 mr-2 rounded-2xl border-2 border-indigo bg-white p-1.5" style={{ marginLeft: 6 + (depth + 1) * (roomy ? 18 : 14) }}>
+          <div className="my-1 mr-2 ml-7 rounded-2xl border-2 border-indigo bg-white p-1.5">
             <p className="px-2 pt-1 pb-1.5 text-sm font-extrabold">Move {f.name} into</p>
             <div className="max-h-[260px] overflow-y-auto">
-              <button type="button" onClick={() => moveTo(f, null)} className={`flex h-11 w-full items-center gap-2 rounded-xl px-2 text-left text-[15px] font-bold ${f.parentId === null ? "text-muted" : "hover:bg-paper"}`} disabled={f.parentId === null}>
+              <button type="button" onClick={() => moveTo(f, null)} disabled={f.parentId === null} className={`flex h-11 w-full items-center rounded-xl px-2 text-left text-[15px] font-bold ${f.parentId === null ? "text-muted" : "hover:bg-paper"}`}>
                 The top, under Markups
               </button>
               {moveTargets(tree, f.id).map((t) => (
@@ -276,37 +229,52 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onD
             <button type="button" onClick={() => setMoving(null)} className="mt-1 h-11 w-full rounded-full text-[15px] font-bold text-muted hover:bg-paper">Cancel</button>
           </div>
         ) : null}
+
         {o ? (
-          <div>
-            {inlineLayers(inline, depth + 1)}
-            {subs.map((s) => folderRows(s, depth + 1))}
-            {named.map(({ d, label }) => drawingRows(d, depth + 1, label))}
-            {adding === f.id ? <NameInput initial="" label="New folder name" placeholder="Folder name, like Level 2" onDone={(n) => addFolder(f.id, n)} style={pad(depth + 1)} /> : null}
-            {!inline.length && !subs.length && !named.length && adding !== f.id ? (
-              <p className="py-2 text-sm text-muted" style={pad(depth + 1)}>Empty</p>
-            ) : null}
-          </div>
+          <Branch>
+            {inline.flatMap((d) => d.layers.map((l) => layerRow(d, l)))}
+            {subs.map((s) => folderRows(s))}
+            {named.map(({ d, label }) => looseDrawing(d, label))}
+            {adding === f.id ? <NameInput label="New folder name" placeholder="Like Level 2" onDone={(n) => addFolder(f.id, n)} /> : null}
+            {!inline.length && !subs.length && !named.length && adding !== f.id ? <p className="py-2 pl-2 text-sm text-muted">Empty</p> : null}
+          </Branch>
         ) : null}
       </div>
     );
   }
 
-  const top = subFolders(shownTree, null);
-  const loose = folderDrawings(shownTree, null).named;
+  /** A drawing in no folder (older uploads): shown by name, its layers under it. */
+  function looseDrawing(d: TreeDrawing, label: string) {
+    const o = open.has(d.id);
+    const c = drawingCount(d);
+    return (
+      <div key={d.id}>
+        <button type="button" onClick={() => toggle(d.id)} aria-expanded={o} className={`flex ${rowH} w-full items-center gap-2 rounded-xl pr-2 pl-1 text-left ${current?.markupId === d.id ? "bg-indigo-tint text-indigo-dark" : "text-ink hover:bg-paper"}`}>
+          <Chevron open={o} />
+          <SheetIcon />
+          <span className={`min-w-0 grow truncate ${text} font-bold`}>{label}</span>
+          {c.total ? <Count done={c.done} total={c.total} /> : null}
+        </button>
+        {o ? <Branch>{d.layers.map((l) => layerRow(d, l))}</Branch> : null}
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col">
-      {top.map((f) => folderRows(f, 0))}
-      {loose.map(({ d, label }) => drawingRows(d, 0, label))}
-      {adding === null || topAdd ? <NameInput initial="" label="New folder name" placeholder="Like Block A1 or Drainage" onDone={(n) => addFolder(null, n)} style={pad(0)} /> : null}
-      {searching && !shownTree.drawings.length ? <p className="px-2 py-3 text-[15px] text-muted">Nothing matches &ldquo;{query.trim()}&rdquo;.</p> : null}
+      {topAdd ? <NameInput label="New folder name" placeholder="Like Block A1 or Drainage" onDone={(n) => addFolder(null, n)} /> : null}
+      {subFolders(tree, null).map((f) => folderRows(f))}
+      {folderDrawings(tree, null).named.map(({ d, label }) => looseDrawing(d, label))}
+      {!tree.folders.length && !tree.drawings.length && !topAdd ? (
+        <p className="px-2 py-3 text-[15px] text-muted">{canEdit ? "No folders yet. Use the dots next to Markups to add one, like A1." : "No drawings yet."}</p>
+      ) : null}
       {error ? (
         <p role="alert" className="mt-2 rounded-2xl bg-orange-tint px-3 py-2 text-sm font-semibold text-orange-dark">
           {error}
         </p>
       ) : null}
       {managing ? (
-        <LocationDrawings
+        <ManageFolder
           projectId={projectId}
           folderId={managing}
           tree={tree}
@@ -321,8 +289,14 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onD
   );
 }
 
+/** Children of a row, indented with a guide line so each level reads at a glance. */
+function Branch({ children }: { children: ReactNode }) {
+  return <div className="ml-[18px] flex flex-col border-l-2 border-line-soft pl-1.5">{children}</div>;
+}
+
 const tileBase = "flex h-[58px] flex-col items-center justify-center gap-1 rounded-2xl border-2 text-[13px] font-bold no-underline";
 const tile = `${tileBase} border-line bg-white text-ink hover:border-indigo hover:text-ink`;
+
 function TileIcon({ d }: { d: string }) {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -331,10 +305,10 @@ function TileIcon({ d }: { d: string }) {
   );
 }
 
-function NameInput({ initial, label, placeholder, onDone, style }: { initial: string; label: string; placeholder?: string; onDone: (name: string) => void; style?: React.CSSProperties }) {
-  const [v, setV] = useState(initial);
+function NameInput({ label, placeholder, onDone }: { label: string; placeholder?: string; onDone: (name: string) => void }) {
+  const [v, setV] = useState("");
   return (
-    <form className="flex grow items-center gap-1.5 py-1 pr-1" style={style} onSubmit={(e) => { e.preventDefault(); onDone(v); }}>
+    <form className="flex grow items-center gap-1.5 py-1 pr-1" onSubmit={(e) => { e.preventDefault(); onDone(v); }}>
       <input
         autoFocus
         aria-label={label}
@@ -342,7 +316,7 @@ function NameInput({ initial, label, placeholder, onDone, style }: { initial: st
         value={v}
         maxLength={60}
         onChange={(e) => setV(e.target.value)}
-        onKeyDown={(e) => { if (e.key === "Escape") onDone(initial); }}
+        onKeyDown={(e) => { if (e.key === "Escape") onDone(""); }}
         className="h-11 min-w-0 grow rounded-full border-2 border-indigo bg-white px-4 text-[15px] font-bold outline-none"
       />
       <button type="submit" className="h-11 shrink-0 rounded-full bg-indigo px-4 text-sm font-bold text-white">Save</button>
@@ -351,13 +325,12 @@ function NameInput({ initial, label, placeholder, onDone, style }: { initial: st
 }
 
 function Count({ done, total }: { done: number; total: number }) {
-  if (!total) return null;
   return <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-extrabold tabular-nums ${done === total ? "bg-green-tint text-green-dark" : "bg-[#ECE7DC] text-muted"}`}>{done}/{total}</span>;
 }
 
-function Chevron({ open }: { open: boolean }) {
+function Chevron({ open, light }: { open: boolean; light?: boolean }) {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`shrink-0 text-muted transition-transform ${open ? "rotate-90" : ""}`}>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`shrink-0 transition-transform ${light ? "text-white/80" : "text-muted"} ${open ? "rotate-90" : ""}`}>
       <path d="m9 6 6 6-6 6" />
     </svg>
   );
@@ -366,6 +339,14 @@ function FolderIcon({ open }: { open: boolean }) {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill={open ? "#E7E7FB" : "none"} stroke="#4B4FD6" strokeWidth="2" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
       <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z" />
+    </svg>
+  );
+}
+function LayerIcon({ light }: { light?: boolean }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`shrink-0 ${light ? "text-white" : "text-muted"}`}>
+      <path d="m12 3 9 5-9 5-9-5z" />
+      <path d="m3 13 9 5 9-5" />
     </svg>
   );
 }

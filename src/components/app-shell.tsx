@@ -311,8 +311,9 @@ type SideNavProps = {
   active: Active | "drawing";
   tree: Tree;
   onTree?: (t: Tree) => void;
-  current?: { markupId: string; layerId: string } | null;
+  current?: { markupId: string; layerId: string; markId?: string | null } | null;
   onPickLayer?: (layerId: string) => void;
+  onPickMark?: (layerId: string, markId: string) => void;
   onDrawingChanged?: (markupId: string, deleted: boolean) => void;
   onNavigate?: () => void;
   canEdit: boolean;
@@ -323,10 +324,9 @@ type SideNavProps = {
  * The project side menu: Dashboard, then Markups with every location under it
  * (Block > Level > layers). The open layer and the way down to it are highlighted.
  */
-export function ProjectSideNav({ projectId, active, tree, onTree, current, onPickLayer, onDrawingChanged, onNavigate, canEdit, isAdmin }: SideNavProps) {
+export function ProjectSideNav({ projectId, active, tree, onTree, current, onPickLayer, onPickMark, onDrawingChanged, onNavigate, canEdit, isAdmin }: SideNavProps) {
   const [own, setOwn] = useState(tree);
   const t = onTree ? tree : own;
-  const [q, setQ] = useState("");
   const [topMenu, setTopMenu] = useState(false);
   const [topAdd, setTopAdd] = useState(false);
   const row = (on: boolean) =>
@@ -354,29 +354,20 @@ export function ProjectSideNav({ projectId, active, tree, onTree, current, onPic
           </button>
         </div>
       ) : null}
-      <div className="mt-1 ml-3 flex flex-col border-l-2 border-line-soft pl-2">
-        {t.drawings.length > 6 ? (
-          <label className="mb-1 flex h-11 items-center gap-2 rounded-full border-2 border-line bg-white pr-1 pl-3 focus-within:border-indigo">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5E5A52" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
-              <circle cx="11" cy="11" r="7" />
-              <path d="m20 20-4-4" />
-            </svg>
-            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search locations" placeholder="Search, like A1 level 7" className="min-w-0 grow bg-transparent text-[15px] outline-none [&::-webkit-search-cancel-button]:hidden" />
-          </label>
-        ) : null}
+      <div className="mt-1 flex flex-col">
         <DrawingTree
           projectId={projectId}
           tree={t}
           onTree={onTree ?? setOwn}
           current={current}
           onPickLayer={onPickLayer}
+          onPickMark={onPickMark}
           onDrawingChanged={onDrawingChanged}
           topAdd={topAdd}
           onTopAddDone={() => setTopAdd(false)}
           onNavigate={onNavigate}
           canEdit={canEdit}
           isAdmin={isAdmin}
-          query={q}
         />
       </div>
     </nav>

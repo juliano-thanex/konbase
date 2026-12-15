@@ -90,3 +90,16 @@ Project > Markup (an uploaded drawing page with the user's own free-text referen
 - New drawing flow: tap the location's dots, then **Drawing** (or "+ Drawing" on an empty location). The screen shows the location under the title, then the PDF and the layers. No location or name to type: the drawing is stamped with the location path. Dots menu items are equal tiles with an icon and one word: Drawing, Folder, Rename, Move, Delete.
 - No "+" rows in the tree. Everything is in the dots menus. Markups' dots: **Folder** (a new top folder). A location's dots: **Drawing** (upload here), **Manage** (when it has drawings), **Folder**, and for admins **Rename**, **Move**, **Delete**.
 - **Manage** lists the location's drawings (Drawing 1, Drawing 2), each with its layers and mark counts. Tiles per drawing: **Layer** (add one, editors), **Revision** and **Delete** (admins). Admins rename or delete a layer with its pencil and bin. The one-name-per-location rule applies.
+
+## Tidy up: one Manage card per folder (16 Dec 2026)
+
+- We call them **folders** everywhere on screen. A folder is a place on site (a block, a level, Drainage).
+- The side tree reads **Folder > Layer > Mark**. Each level is indented with a guide line. Layers have a layer icon; marks have a small orange or green diamond. Tap a mark to open its card straight away (the drawing opens behind it, zoomed to the mark).
+- No search box.
+- A folder's dots show three tiles: **Folder** (new folder inside), **Move** (admins), **Manage**.
+- **Manage** is one card with everything for that folder:
+  - **Name**: rename the folder (admins).
+  - **Drawings**: **+ Drawing** uploads to this folder. Each drawing lists its layers (rename, delete) with tiles **Layer**, **Move**, **Revision**, **Delete**.
+  - **Delete folder** (admins, empty folders only).
+- The drawing screen no longer has an Edit button; that all lives in Manage.
+- The add button inside a layer just says **+ Mark**.

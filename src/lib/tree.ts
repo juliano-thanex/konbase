@@ -4,7 +4,8 @@
  */
 
 export type TreeFolder = { id: string; parentId: string | null; name: string; sort: number };
-export type TreeLayer = { id: string; name: string; sort: number; done: number; total: number };
+export type TreeMark = { id: string; name: string; done: boolean };
+export type TreeLayer = { id: string; name: string; sort: number; done: number; total: number; marks: TreeMark[] };
 export type TreeDrawing = { id: string; reference: string; folderId: string | null; layers: TreeLayer[] };
 export type Tree = { folders: TreeFolder[]; drawings: TreeDrawing[] };
 
@@ -117,3 +118,6 @@ export function moveTargets(tree: Tree, folderId: string) {
   }
   return folderOptions(tree).filter((o) => !inside.has(o.id));
 }
+
+/** Marks in name order (Pour 2 before Pour 10). */
+export const sortMarks = (ms: TreeMark[]) => [...ms].sort((a, b) => byName(a.name, b.name));
