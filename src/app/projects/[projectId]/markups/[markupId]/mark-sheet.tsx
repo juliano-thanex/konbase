@@ -248,7 +248,7 @@ export function MarkSheet({
                 <FileAddIcon /> Add a document
               </button>
             )}
-            <input ref={docInput} type="file" accept="application/pdf,.pdf,image/*" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { setDocs((d) => [...d, ...pendingDocs(e.target.files)]); e.target.value = ""; }} />
+            <input ref={docInput} type="file" accept="application/pdf,.pdf,image/*" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { const picked = pendingDocs(e.target.files); setDocs((d) => [...d, ...picked]); e.target.value = ""; }} />
           </>
         ) : null}
       </Section>

@@ -204,9 +204,9 @@ export function MarkForm({ projectId, markupId, layerName, site, location, sugge
           <ImageIcon /> <span className="lg:hidden">From phone</span><span className="hidden lg:inline">From computer</span>
         </button>
       </div>
-      <input ref={camera} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { const got = [...(e.target.files ?? [])]; setPhotos((p) => [...p, ...pendingPhotos(e.target.files)]); if (got.length) setShots((s) => [...(s ?? []), ...got]); e.target.value = ""; }} />
+      <input ref={camera} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { const got = [...(e.target.files ?? [])]; const picked = pendingPhotos(e.target.files); setPhotos((p) => [...p, ...picked]); if (got.length) setShots((s) => [...(s ?? []), ...got]); e.target.value = ""; }} />
       {shots ? <PhotoSession files={shots} onMore={() => camera.current?.click()} onDone={() => setShots(null)} /> : null}
-      <input ref={library} type="file" accept="image/*" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { setPhotos((p) => [...p, ...pendingPhotos(e.target.files)]); e.target.value = ""; }} />
+      <input ref={library} type="file" accept="image/*" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { const picked = pendingPhotos(e.target.files); setPhotos((p) => [...p, ...picked]); e.target.value = ""; }} />
       {photos.length ? (
         <div className="mt-3 grid grid-cols-3 gap-2">
           {photos.map((p, i) => (
@@ -241,7 +241,7 @@ export function MarkForm({ projectId, markupId, layerName, site, location, sugge
         <FileAddIcon />
         <span className="text-base font-bold">Add a document</span>
       </button>
-      <input ref={docInput} type="file" accept="application/pdf,.pdf,image/*" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { setDocs((d) => [...d, ...pendingDocs(e.target.files)]); e.target.value = ""; }} />
+      <input ref={docInput} type="file" accept="application/pdf,.pdf,image/*" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { const picked = pendingDocs(e.target.files); setDocs((d) => [...d, ...picked]); e.target.value = ""; }} />
     </>
   );
 
