@@ -44,3 +44,5 @@ Project > Markup (an uploaded drawing page with the user's own free-text referen
 - Layers stay as the tab row at the top of the drawing (the floating pill was dropped).
 - Every photo is stamped along the bottom when saved, in three rows: date and time (taken, or added if the phone gives no time), location, reference.
 - The project opens on a **Dashboard**: totals (done, in progress, last date) and the Latest marks across all drawings. **Markups** is its own page listing only the drawings, each with its location in large type. Side menu on desktop, a Dashboard | Markups switch on phones. Back from a drawing goes to Markups.
+- Roles: **Owner** (one per company; cannot leave until they transfer the company, and only they can transfer it), **Admin**, **Can mark**, **Can view**. Full table in docs/data-model.md.
+- Removing someone or transferring the company is confirmed on the card, never with a browser pop-up.

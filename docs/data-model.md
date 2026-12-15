@@ -97,3 +97,17 @@ For a new mark in a layer: take existing names in that layer matching "<word> <n
 ## user_prefs
 
 One row per person: `last_project_id` (the project they last opened, nulled if it is deleted). Konbase opens there on any device; the `kb_project` cookie is checked first on the same device. Each person can only read and write their own row.
+
+## Roles (15 Dec 2026)
+
+| Who | Can do |
+| --- | --- |
+| **Owner** (`companies.owner_id`, one per company, the creator until handed over) | Everything an Admin can, plus transfer the company (`transfer_company`) and delete it. Cannot leave, be removed or be made a non-admin. |
+| **Admin** (`company_members.role = 'admin'`) | Every project in the company. Invite, change and remove people (not the Owner). Create, rename and delete projects. Delete drawings, marks, photos and files. |
+| **Can mark** (`project_members.role = 'member'`) | Only the projects they are given. Add drawings, layers, marks, photos and files; change marks. No deleting, no team changes. |
+| **Can view** (`project_members.role = 'viewer'`) | Only the projects they are given. Look only. |
+
+Enforced in the database, not only in the app:
+- `company_members_protect_owner` blocks removing or demoting the Owner; only `transfer_company` (Owner only) changes `owner_id` (column grants allow updating `companies.name` only).
+- `keep_parent` triggers stop rows moving to another parent (project to another company, drawing to another project, mark to another layer, photo or file to another mark).
+- Signed-out (`anon`) has no table or function access; nobody can `TRUNCATE`.

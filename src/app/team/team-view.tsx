@@ -8,7 +8,8 @@ import { ErrorText } from "@/components/ui";
 import { ButtonDots } from "@/components/loading-logo";
 import type { NavProject } from "@/lib/nav";
 
-export type TeamPerson = { user_id: string; email: string; role: CompanyRole; is_me: boolean };
+/** is_owner: the one person who owns the company. They stay in it until they hand it over. */
+export type TeamPerson = { user_id: string; email: string; role: CompanyRole; is_me: boolean; is_owner: boolean };
 export type Access = { project_id: string; user_id: string; role: Role };
 export type TeamInvite = { id: string; email: string; role: CompanyRole; created_at: string; projects: { project_id: string; role: Role }[] };
 
@@ -110,7 +111,21 @@ export function TeamView({
 
       <h2 className="mt-9 text-[22px] font-extrabold">Your team</h2>
       <div className="mt-3 flex flex-col gap-2.5">
-        {people.map((p) => (
+        {people.map((p) => p.is_owner ? (
+          <OwnerCard
+            key={p.user_id}
+            person={p}
+            others={people.filter((x) => !x.is_owner)}
+            companyId={companyId}
+            companyName={name}
+            open={editing === p.user_id}
+            onOpen={() => setEditing(editing === p.user_id ? null : p.user_id)}
+            onTransferred={() => {
+              setEditing(null);
+              router.refresh();
+            }}
+          />
+        ) : (
           <PersonCard
             key={p.user_id}
             person={p}
@@ -153,6 +168,102 @@ export function TeamView({
         ))}
       </div>
     </>
+  );
+}
+
+/**
+ * The Owner's card. Others just see who owns the company. The Owner can hand it to someone in the team;
+ * they then stay as an admin and can leave if they want.
+ */
+function OwnerCard({
+  person, others, companyId, companyName, open, onOpen, onTransferred,
+}: {
+  person: TeamPerson;
+  others: TeamPerson[];
+  companyId: string;
+  companyName: string;
+  open: boolean;
+  onOpen: () => void;
+  onTransferred: () => void;
+}) {
+  const [to, setTo] = useState<TeamPerson | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function transfer() {
+    if (!to) return;
+    setBusy(true);
+    setError(null);
+    const { error: e } = await createClient().rpc("transfer_company", { p_company_id: companyId, p_new_owner: to.user_id });
+    setBusy(false);
+    if (e) return setError("Could not transfer the company. Try again.");
+    onTransferred();
+  }
+
+  return (
+    <div className={`rounded-[22px] border-2 bg-cream px-4 py-3.5 ${open ? "border-indigo" : "border-line-soft"}`}>
+      <div className="flex items-center gap-3">
+        <Avatar email={person.email} />
+        <span className="flex min-w-0 grow flex-col">
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="truncate text-[17px] font-bold">{person.email}{person.is_me ? " (you)" : ""}</span>
+            <span className="shrink-0 rounded-full bg-indigo px-2.5 py-0.5 text-xs font-extrabold text-white">Owner</span>
+          </span>
+          <span className="text-[14px] text-muted">Owns {companyName}, on every project</span>
+        </span>
+        {person.is_me ? (
+          <button type="button" aria-expanded={open} onClick={() => { setTo(null); setError(null); onOpen(); }} className="h-11 shrink-0 rounded-full border-2 border-line bg-white px-4 text-sm font-bold hover:border-indigo">
+            {open ? "Close" : "Transfer"}
+          </button>
+        ) : null}
+      </div>
+
+      {open && person.is_me ? (
+        <div className="mt-3.5 border-t border-line-soft pt-3.5">
+          <span className="block text-base font-extrabold">Transfer the company</span>
+          <span className="mt-0.5 block text-[14px] text-muted">
+            Only you can do this. The new owner gets {companyName} and every project. You stay an admin, and can leave after.
+          </span>
+          {others.length ? (
+            <>
+              <span className="mt-4 block text-base font-extrabold">Who should own it?</span>
+              <div className="mt-2 flex flex-col gap-2">
+                {others.map((p) => (
+                  <button
+                    key={p.user_id}
+                    type="button"
+                    aria-pressed={to?.user_id === p.user_id}
+                    onClick={() => setTo(p)}
+                    className={`flex min-h-[52px] items-center gap-3 rounded-[18px] border-2 px-3.5 text-left ${to?.user_id === p.user_id ? "border-indigo bg-indigo-tint" : "border-line bg-white hover:border-indigo"}`}
+                  >
+                    <Avatar email={p.email} />
+                    <span className="min-w-0 grow truncate text-base font-bold">{p.email}</span>
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <p className="mt-3 text-[15px] text-muted">Invite someone first. You can only hand the company to someone in the team.</p>
+          )}
+          {to ? (
+            <div className="mt-3 rounded-[18px] border-2 border-orange bg-orange-tint p-4">
+              <p className="text-base font-extrabold">Make {to.email} the owner?</p>
+              <p className="mt-1 text-[15px]">Only they can undo it, by handing it back.</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" onClick={transfer} disabled={busy} className="flex h-12 grow items-center justify-center gap-2 rounded-full bg-orange-dark px-5 text-base font-bold text-white disabled:opacity-60 sm:grow-0">
+                  {busy ? <ButtonDots /> : null}
+                  Yes, make them owner
+                </button>
+                <button type="button" onClick={() => setTo(null)} className="h-12 grow rounded-full border-2 border-line bg-white px-5 text-base font-bold hover:border-indigo sm:grow-0">
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : null}
+          {error ? <ErrorText>{error}</ErrorText> : null}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -417,7 +528,7 @@ function PersonCard({
     setRemoving(false);
     if (e) {
       setConfirming(false);
-      return setError(e.message.includes("at least one admin") ? "Your team needs at least one admin. Make someone else an admin first." : "Could not remove them. Try again.");
+      return setError(e.message.includes("owner stays") ? "The owner stays in the company. Transfer the company first." : e.message.includes("at least one admin") ? "Your team needs at least one admin. Make someone else an admin first." : "Could not remove them. Try again.");
     }
     onRemoved();
   }
