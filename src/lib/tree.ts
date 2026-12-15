@@ -109,14 +109,50 @@ export function takenLayerNames(tree: Tree, folderId: string | null, exceptMarku
 }
 
 /** Folders a folder can move into: anywhere except itself and what is inside it. */
-export function moveTargets(tree: Tree, folderId: string) {
+/** A folder and every folder inside it, at any depth. */
+export function folderAndInside(tree: Tree, folderId: string): Set<string> {
   const inside = new Set<string>([folderId]);
   let grew = true;
   while (grew) {
     grew = false;
     for (const f of tree.folders) if (f.parentId && inside.has(f.parentId) && !inside.has(f.id)) { inside.add(f.id); grew = true; }
   }
+  return inside;
+}
+
+/** Folders a folder can move into: anywhere except itself and its own sub-folders. */
+export function moveTargets(tree: Tree, folderId: string) {
+  const inside = folderAndInside(tree, folderId);
   return folderOptions(tree).filter((o) => !inside.has(o.id));
+}
+
+/**
+ * After a folder is moved or renamed, the new references of the drawings inside it (and inside its
+ * sub-folders): the folder path at the front changes, the drawing's own name after it stays.
+ */
+export function referencesAfter(before: Tree, after: Tree, folderId: string): { id: string; reference: string }[] {
+  const inside = folderAndInside(after, folderId);
+  return after.drawings
+    .filter((d) => d.folderId && inside.has(d.folderId))
+    .map((d) => {
+      const old = before.drawings.find((x) => x.id === d.id) ?? d;
+      return { id: d.id, reference: referenceFor(after, d.folderId, ownName(before, old)) };
+    })
+    .filter((u) => u.reference !== after.drawings.find((x) => x.id === u.id)?.reference);
+}
+
+/** Save new references and put them in the tree. Returns the updated tree and whether every save worked. */
+export async function saveReferences(
+  client: { from: (t: "markups") => { update: (v: { reference: string }) => { eq: (c: "id", v: string) => PromiseLike<{ error: unknown }> } } },
+  tree: Tree,
+  updates: { id: string; reference: string }[],
+): Promise<{ tree: Tree; ok: boolean }> {
+  const results = await Promise.all(updates.map((u) => client.from("markups").update({ reference: u.reference }).eq("id", u.id)));
+  const saved = new Map(updates.filter((_, i) => !results[i].error).map((u) => [u.id, u.reference]));
+  return {
+    tree: { ...tree, drawings: tree.drawings.map((d) => (saved.has(d.id) ? { ...d, reference: saved.get(d.id)! } : d)) },
+    ok: saved.size === updates.length,
+  };
 }
 
 /** Marks in name order (Pour 2 before Pour 10). */

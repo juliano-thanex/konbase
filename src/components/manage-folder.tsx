@@ -5,7 +5,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { deleteDrawing, deleteLayer } from "@/lib/remove";
 import { ButtonDots } from "@/components/loading-logo";
-import { drawingsIn, folderOptions, folderPath, ownName, referenceFor, subFolders, takenLayerNames, type Tree, type TreeDrawing, type TreeLayer } from "@/lib/tree";
+import { drawingsIn, folderOptions, folderPath, ownName, referenceFor, referencesAfter, saveReferences, subFolders, takenLayerNames, type Tree, type TreeDrawing, type TreeLayer } from "@/lib/tree";
 
 type Ask = null | { kind: "layer"; d: TreeDrawing; l: TreeLayer } | { kind: "drawing"; d: TreeDrawing; label: string } | { kind: "folder" };
 
@@ -88,11 +88,18 @@ export function ManageFolder({
     if (!folder || !n || n === folder.name) return;
     setBusy(true);
     setError(null);
-    const { data, error: e } = await createClient().from("folders").update({ name: n }).eq("id", folder.id).select("id");
+    const client = createClient();
+    const { data, error: e } = await client.from("folders").update({ name: n }).eq("id", folder.id).select("id");
+    if (e || !data?.length) {
+      setBusy(false);
+      return setError(e?.code === "23505" ? `There is already a folder called ${n} there.` : "Could not rename the folder. Try again.");
+    }
+    // The drawings inside keep everything; their references take the new name.
+    const renamed = { ...tree, folders: tree.folders.map((x) => (x.id === folder.id ? { ...x, name: n } : x)) };
+    const res = await saveReferences(client, renamed, referencesAfter(tree, renamed, folder.id));
     setBusy(false);
-    if (e || !data?.length) return setError(e?.code === "23505" ? `There is already a folder called ${n} there.` : "Could not rename the folder. Try again.");
-    const folders = tree.folders.map((x) => (x.id === folder.id ? { ...x, name: n } : x));
-    onTree?.({ ...tree, folders });
+    onTree?.(res.tree);
+    if (!res.ok) setError("Renamed, but some drawing names did not update. Check your signal and save again.");
   }
 
   async function moveDrawing(d: TreeDrawing, to: string) {

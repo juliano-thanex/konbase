@@ -65,7 +65,6 @@ function useIsDesktop() {
 export function Workspace({ projectId, projectName, projectSite, markup, previewUrl, layers: initialLayers, marks: initialMarks, initialLayerId, initialMarkId, canEdit, isAdmin, tree: initialTree }: Props) {
   const isDesktop = useIsDesktop();
   const [layers] = useState(initialLayers);
-  const reference = markup.reference;
   const [marks, setMarks] = useState(initialMarks);
   const [layerId, setLayerId] = useState(initialLayerId ?? initialLayers[0]?.id ?? "");
   const [selectedId, setSelectedId] = useState<string | null>(initialMarkId);
@@ -74,6 +73,8 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
   const [tool, setTool] = useState<ShapeType>("box");
   const [widthId, setWidthId] = useState<(typeof LINE_WIDTHS)[number]["id"]>("medium");
   const [tree, setTree] = useState(initialTree);
+  // Follows the tree, so moving or renaming a folder updates the stamp on new photos at once.
+  const reference = tree.drawings.find((d) => d.id === markup.id)?.reference ?? markup.reference;
   // Phones: the drawing fills the screen; a tap on an empty part hides or shows the controls.
   const [chrome, setChrome] = useState(true);
   const [treeOpen, setTreeOpen] = useState(false);

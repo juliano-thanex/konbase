@@ -5,7 +5,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { DotsMenu, ICONS } from "@/components/dots-menu";
 import { ManageFolder } from "@/components/manage-folder";
-import { drawingCount, folderCount, folderDrawings, folderPath, moveTargets, subFolders, type Tree, type TreeDrawing, type TreeFolder, type TreeLayer } from "@/lib/tree";
+import { drawingCount, folderCount, folderDrawings, folderPath, moveTargets, referencesAfter, saveReferences, subFolders, type Tree, type TreeDrawing, type TreeFolder, type TreeLayer } from "@/lib/tree";
 
 type Props = {
   projectId: string;
@@ -94,9 +94,14 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onP
     if (parentId === f.parentId) return;
     setError(null);
     const sort = Math.max(-1, ...subFolders(tree, parentId).map((x) => x.sort)) + 1;
-    const { data, error: e } = await createClient().from("folders").update({ parent_id: parentId, sort_order: sort }).eq("id", f.id).select("id");
+    const client = createClient();
+    const { data, error: e } = await client.from("folders").update({ parent_id: parentId, sort_order: sort }).eq("id", f.id).select("id");
     if (e || !data?.length) return setError(e?.code === "23505" ? `There is already a ${f.name} there.` : "Could not move the folder. Try again.");
-    onTree?.({ ...tree, folders: tree.folders.map((x) => (x.id === f.id ? { ...x, parentId, sort } : x)) });
+    // Its drawings, layers and marks stay inside it; only their references follow the new place.
+    const moved = { ...tree, folders: tree.folders.map((x) => (x.id === f.id ? { ...x, parentId, sort } : x)) };
+    const res = await saveReferences(client, moved, referencesAfter(tree, moved, f.id));
+    onTree?.(res.tree);
+    if (!res.ok) setError("The folder moved, but some drawing names did not update. Check your signal and move it again.");
     if (parentId) toggle(parentId, true);
   }
 
