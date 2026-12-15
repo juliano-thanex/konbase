@@ -134,7 +134,13 @@ export async function buildExport(input: ExportInput, onProgress: (p: ExportProg
   const who = (uid: string | null) => (uid ? people.get(uid) ?? "" : "");
 
   // 3. Where each file goes.
-  const folderOf = (m: MarkRow) => `${root}/${cleanName(layerOf.get(m.layer_id)?.name ?? "Layer")}/${cleanName(m.name)}`;
+  // Whole drawing: Layer/Reference. One layer: Reference. One mark: straight into the top folder.
+  const folderOf = (m: MarkRow) =>
+    scope.kind === "mark"
+      ? root
+      : scope.kind === "layer"
+        ? `${root}/${cleanName(m.name)}`
+        : `${root}/${cleanName(layerOf.get(m.layer_id)?.name ?? "Layer")}/${cleanName(m.name)}`;
   type Job = { url?: string; path: string; zipPath: string; bucket: "photos" | "files"; markId: string };
   const jobs: Job[] = [];
   const byMark = new Map<string, { photos: Job[]; docs: Job[] }>();
@@ -159,7 +165,7 @@ export async function buildExport(input: ExportInput, onProgress: (p: ExportProg
     }
   }
 
-  const total = jobs.length + marks.length + new Set(marks.map((m) => m.layer_id)).size + 1;
+  const total = jobs.length + marks.length + (scope.kind === "mark" ? 0 : new Set(marks.map((m) => m.layer_id)).size) + 1;
   let done = 0;
   const tick = (text: string) => onProgress({ text, done: ++done, total });
 
@@ -182,7 +188,8 @@ export async function buildExport(input: ExportInput, onProgress: (p: ExportProg
 
   // 5. One markup per layer, in that layer's folder, showing only that layer's marks.
   const drawingBytes = new Uint8Array(await fetchDrawing(markup.pdf_path));
-  const layerIds = [...new Set(marks.map((m) => m.layer_id))];
+  // One mark needs only its own folder: the card already shows it on the drawing.
+  const layerIds = scope.kind === "mark" ? [] : [...new Set(marks.map((m) => m.layer_id))];
   let src: PDFDocument | null = null;
   try {
     src = await PDFDocument.load(drawingBytes, { ignoreEncryption: true });
@@ -192,7 +199,7 @@ export async function buildExport(input: ExportInput, onProgress: (p: ExportProg
   for (const lid of layerIds) {
     const lname = cleanName(layerOf.get(lid)?.name ?? "Layer");
     onProgress({ text: `Drawing the ${lname} markup`, done, total });
-    const path = `${root}/${lname}/${loc} - ${lname}.pdf`;
+    const path = scope.kind === "layer" ? `${root}/${loc} - ${lname}.pdf` : `${root}/${lname}/${loc} - ${lname}.pdf`;
     try {
       if (!src) throw new Error("Unreadable drawing");
       add(path, await markedDrawing(src, markup.page_number, marks.filter((m) => m.layer_id === lid)));
@@ -268,10 +275,10 @@ export async function buildExport(input: ExportInput, onProgress: (p: ExportProg
     m.notes ?? "",
     String(byMark.get(m.id)!.photos.length),
     byMark.get(m.id)!.docs.map((j) => j.zipPath.split("/").pop()).join("; "),
-    folderOf(m).slice(root.length + 1),
+    folderOf(m).slice(root.length + 1) || ".",
   ]);
   const csv = "﻿" + [head, ...rows].map((r) => r.map((c) => (/[",\n\r]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(",")).join("\r\n");
-  add(`${root}/${root} - all marks.csv`, new TextEncoder().encode(csv), true);
+  if (scope.kind !== "mark") add(`${root}/${root} - all marks.csv`, new TextEncoder().encode(csv), true);
   tick("Packing the ZIP");
 
   zip.end();
