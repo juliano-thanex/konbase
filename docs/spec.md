@@ -112,3 +112,4 @@ Project > Markup (an uploaded drawing page with the user's own free-text referen
 - **Dots menus** (folders and Markups) open a small floating card with a list: Folder, Move, Manage. Tap outside or pick one and it closes.
 - **Mark card:** Photos has two round icon buttons in its header (camera with + to take photos, gallery with + to add from the phone or computer). Documents has a round + button. Download and Delete sit side by side with one word each.
 - **Desktop layer view:** no right panel. The drawing uses the full width and **+ Mark** floats at its bottom right. The right panel only appears while drawing, naming or editing a mark.
+- **Dots are for admins only.** Only admins see the dots on Markups and on folders (Folder, Move, Manage). Editors and viewers see the tree and open layers and marks; editors still add marks, photos and documents.

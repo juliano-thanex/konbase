@@ -185,12 +185,12 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onP
             <span className={`min-w-0 grow truncate ${text} font-extrabold`}>{f.name}</span>
             {c.total ? <Count done={c.done} total={c.total} /> : null}
           </button>
-          {canEdit ? (
+          {isAdmin ? (
             <DotsMenu
               label={`More for ${f.name}`}
               items={[
                 { label: "Folder", icon: ICONS.folder, onClick: () => { setMoving(null); setAdding(f.id); toggle(f.id, true); } },
-                ...(isAdmin ? [{ label: "Move", icon: ICONS.move, onClick: () => setMoving(f.id) }] : []),
+                { label: "Move", icon: ICONS.move, onClick: () => setMoving(f.id) },
                 { label: "Manage", icon: ICONS.manage, onClick: () => { setMoving(null); setManaging(f.id); } },
               ]}
             />
@@ -252,7 +252,7 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onP
       {subFolders(tree, null).map((f) => folderRows(f))}
       {folderDrawings(tree, null).named.map(({ d, label }) => looseDrawing(d, label))}
       {!tree.folders.length && !tree.drawings.length && !topAdd ? (
-        <p className="px-2 py-3 text-[15px] text-muted">{canEdit ? "No folders yet. Use the dots next to Markups to add one, like A1." : "No drawings yet."}</p>
+        <p className="px-2 py-3 text-[15px] text-muted">{isAdmin ? "No folders yet. Use the dots next to Markups to add one, like A1." : "No drawings yet."}</p>
       ) : null}
       {error ? (
         <p role="alert" className="mt-2 rounded-2xl bg-orange-tint px-3 py-2 text-sm font-semibold text-orange-dark">

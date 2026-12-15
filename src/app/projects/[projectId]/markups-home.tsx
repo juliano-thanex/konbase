@@ -100,7 +100,7 @@ export function DashboardView({ nav, companyId, projectId, cards, feed, tree, ca
       <div className="flex w-full flex-col px-5 pb-16 lg:mx-auto lg:max-w-[1180px] lg:px-10 lg:pt-9 lg:pb-12">
         <h1 className="mt-[22px] text-[32px] font-extrabold tracking-[-0.8px] lg:mt-0 lg:text-[34px]">Dashboard</h1>
 
-        {!cards.length ? <FirstDrawing projectId={projectId} canEdit={canEdit} /> : (
+        {!cards.length ? <FirstDrawing projectId={projectId} canEdit={isAdmin} /> : (
           <div className="mt-4 grid grid-cols-3 gap-2.5 lg:mt-6 lg:gap-3.5">
             <Stat value={String(totals.done)} label="Done" cls="text-green-dark" />
             <Stat value={String(totals.ip)} label="In progress" cls="text-[#B5560F]" />
@@ -173,12 +173,12 @@ export function MarkupsView({ nav, companyId, projectId, cards, tree: initialTre
       <div className="flex w-full flex-col px-5 pb-16 lg:mx-auto lg:max-w-[760px] lg:px-10 lg:pt-9 lg:pb-12">
         <div className="mt-[22px] flex flex-wrap items-center gap-3.5 lg:mt-0">
           <h1 className="mr-auto text-[32px] font-extrabold tracking-[-0.8px] lg:text-[34px]">Markups</h1>
-          {canEdit ? <span className="lg:hidden"><DotsMenu big label="More for Markups" items={[{ label: "Folder", icon: ICONS.folder, onClick: () => setTopAdd(true) }]} /></span> : null}
+          {isAdmin ? <span className="lg:hidden"><DotsMenu big label="More for Markups" items={[{ label: "Folder", icon: ICONS.folder, onClick: () => setTopAdd(true) }]} /></span> : null}
         </div>
         <p className="mt-1 text-[15px] text-muted">Open a folder, then tap a layer or a mark. Use the dots for everything else.</p>
 
         {!cards.length && !tree.folders.length ? (
-          <p className="mt-4 text-[15px] text-muted">{canEdit ? "Use the dots to make your first folder, like A1 or Drainage. Then use its dots to upload a drawing." : "No drawings on this project yet."}</p>
+          <p className="mt-4 text-[15px] text-muted">{isAdmin ? "Use the dots to make your first folder, like A1 or Drainage. Then use its dots to upload a drawing." : "No drawings on this project yet."}</p>
         ) : null}
 
         <div className="mt-4 rounded-[22px] border border-line-soft bg-cream p-2 lg:hidden">

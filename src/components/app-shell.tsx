@@ -340,7 +340,7 @@ export function ProjectSideNav({ projectId, active, tree, onTree, current, onPic
         <Link href={`/projects/${projectId}/markups`} onClick={onNavigate} aria-current={active === "markups" ? "page" : undefined} className={`${row(active === "markups")} min-w-0 grow`}>
           <MarkupsIcon /> Markups
         </Link>
-        {canEdit ? <DotsMenu label="More for Markups" items={[{ label: "Folder", icon: ICONS.folder, onClick: () => setTopAdd(true) }]} /> : null}
+        {isAdmin ? <DotsMenu label="More for Markups" items={[{ label: "Folder", icon: ICONS.folder, onClick: () => setTopAdd(true) }]} /> : null}
       </div>
       <div className="mt-1 flex flex-col">
         <DrawingTree
