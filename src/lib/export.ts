@@ -10,8 +10,8 @@ import { bbox, shapesOf, toPage, type Layer, type Mark, type PageViewport, type 
 /**
  * Download as a ZIP: one mark, one layer or the whole drawing, laid out as
  *   {Location}/
- *     {Location} - drawing with marks.pdf
  *     {Location} - all marks.csv
+ *     {Layer}/{Location} - {Layer}.pdf   (the drawing with only that layer's marks)
  *     {Layer}/{Reference}/{Reference} - card.pdf
  *     {Layer}/{Reference}/Photos/{Reference} - 1.jpg
  *     {Layer}/{Reference}/Documents/{Reference} - QA form.pdf
@@ -158,7 +158,7 @@ export async function buildExport(input: ExportInput, onProgress: (p: ExportProg
     }
   }
 
-  const total = jobs.length + marks.length + 2;
+  const total = jobs.length + marks.length + new Set(marks.map((m) => m.layer_id)).size + 1;
   let done = 0;
   const tick = (text: string) => onProgress({ text, done: ++done, total });
 
@@ -179,16 +179,28 @@ export async function buildExport(input: ExportInput, onProgress: (p: ExportProg
     entry.push(data, true);
   };
 
-  // 5. The drawing with the marks drawn on.
-  onProgress({ text: "Drawing the marks on the drawing", done, total });
+  // 5. One markup per layer, in that layer's folder, showing only that layer's marks.
   const drawingBytes = new Uint8Array(await fetchDrawing(markup.pdf_path));
+  const layerIds = [...new Set(marks.map((m) => m.layer_id))];
+  let src: PDFDocument | null = null;
   try {
-    add(`${loc}/${loc} - drawing with marks.pdf`, await markedDrawing(drawingBytes, markup.page_number, marks));
+    src = await PDFDocument.load(drawingBytes, { ignoreEncryption: true });
   } catch {
-    // A drawing pdf-lib cannot read still goes in, as it was uploaded.
-    add(`${loc}/${loc} - drawing.pdf`, drawingBytes);
+    src = null;
   }
-  tick("Drawing ready");
+  for (const lid of layerIds) {
+    const lname = cleanName(layerOf.get(lid)?.name ?? "Layer");
+    onProgress({ text: `Drawing the ${lname} markup`, done, total });
+    const path = `${loc}/${lname}/${loc} - ${lname}.pdf`;
+    try {
+      if (!src) throw new Error("Unreadable drawing");
+      add(path, await markedDrawing(src, markup.page_number, marks.filter((m) => m.layer_id === lid)));
+    } catch {
+      // A drawing pdf-lib cannot read still goes in, as it was uploaded.
+      add(path, drawingBytes);
+    }
+    tick(`${lname} markup ready`);
+  }
 
   // 6. Photos and documents.
   const urls = {
@@ -284,8 +296,7 @@ function pathOf(sh: Shape): string {
   return sh.type === "shape" ? `${d} Z` : d;
 }
 
-async function markedDrawing(bytes: Uint8Array, pageNumber: number, marks: MarkRow[]) {
-  const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
+async function markedDrawing(src: PDFDocument, pageNumber: number, marks: MarkRow[]) {
   const out = await PDFDocument.create();
   const [page] = await out.copyPages(src, [pageNumber - 1]);
   out.addPage(page);
@@ -388,10 +399,11 @@ async function cropAround(canvas: HTMLCanvasElement, vp: PageViewport, m: Mark):
   if (!all.length) return null;
   const b = bbox(all);
   const ratio = 2.4; // width : height of the picture on the card
-  let w = Math.max(b.w * 1.8, b.h * 1.8 * ratio, 700);
+  // The mark with room around it, always the same shape, never bigger than the page.
+  let w = Math.max(b.w * 1.6, b.h * 1.6 * ratio, 600);
   let h = w / ratio;
-  w = Math.min(w, canvas.width);
-  h = Math.min(h, canvas.height);
+  if (w > canvas.width) { w = canvas.width; h = w / ratio; }
+  if (h > canvas.height) { h = canvas.height; w = Math.min(canvas.width, h * ratio); }
   const x = Math.max(0, Math.min(canvas.width - w, b.x1 + b.w / 2 - w / 2));
   const y = Math.max(0, Math.min(canvas.height - h, b.y1 + b.h / 2 - h / 2));
   const outW = 1400;

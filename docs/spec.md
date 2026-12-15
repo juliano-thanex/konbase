@@ -49,7 +49,7 @@ Project > Markup (an uploaded drawing page with the user's own free-text referen
 - Everyone gives their full name once, on first sign-in. The Team list shows name, email and one level (Owner, Admin, Can mark or Can view). One level per person across all their projects.
 - **Manage** on a person opens their card: Permission (change), Projects (remove from one, add to one), Remove from company. The Owner's own card has Transfer the company instead.
 - **Download (15 Dec 2026):** a Download button on the drawing (top right) offers Just this mark, All of this layer, or The whole drawing; the Mark card has Download {reference}. It makes one ZIP on the device, opened as a folder:
-  - `{Location}/{Location} - drawing with marks.pdf` (the original page with the marks drawn in their colours and references on tags)
+  - `{Location}/{Layer}/{Location} - {Layer}.pdf` (one markup per layer: the original page with only that layer's marks, in their colours, references on tags)
   - `{Location}/{Location} - all marks.csv` (one row per mark, for filling a QA platform)
   - `{Location}/{Layer}/{Reference}/{Reference} - card.pdf` (one page: status, dates, who, notes, a crop of the drawing, small photos, documents)
   - `{Location}/{Layer}/{Reference}/Photos/{Reference} - 1.jpg` and `Documents/{Reference} - QA form.pdf`
