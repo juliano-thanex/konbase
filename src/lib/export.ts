@@ -387,7 +387,7 @@ async function cropAround(canvas: HTMLCanvasElement, vp: PageViewport, m: Mark):
   const all = shapes.flatMap((s) => s.px);
   if (!all.length) return null;
   const b = bbox(all);
-  const ratio = 2; // width : height of the picture on the card
+  const ratio = 2.4; // width : height of the picture on the card
   let w = Math.max(b.w * 1.8, b.h * 1.8 * ratio, 700);
   let h = w / ratio;
   w = Math.min(w, canvas.width);
@@ -523,14 +523,15 @@ async function markCard(o: {
     ["Added", `${when(o.mark.created_at)}${o.addedBy ? ` by ${o.addedBy}` : ""}`],
     ["Last changed", when(o.mark.updated_at)],
   ].filter((r): r is [string, string] => !!r[1]);
-  page.drawRectangle({ x: M, y: y - rows.length * 22 - 8, width: W - 2 * M, height: rows.length * 22 + 8, color: CREAM, borderColor: LINE, borderWidth: 1 });
-  y -= 8;
+  const RH = 19;
+  page.drawRectangle({ x: M, y: y - rows.length * RH - 8, width: W - 2 * M, height: rows.length * RH + 8, color: CREAM, borderColor: LINE, borderWidth: 1 });
+  y -= 6;
   for (const [k, v] of rows) {
-    page.drawText(k, { x: M + 14, y: y - 14, size: 10, font: bold, color: MUTED });
-    page.drawText(winAnsi(v).slice(0, 90), { x: M + 110, y: y - 14, size: 11, font: regular, color: INK });
-    y -= 22;
+    page.drawText(k, { x: M + 14, y: y - 13, size: 10, font: bold, color: MUTED });
+    page.drawText(winAnsi(v).slice(0, 90), { x: M + 110, y: y - 13, size: 10.5, font: regular, color: INK });
+    y -= RH;
   }
-  y -= 18;
+  y -= 20;
 
   // Notes
   if (o.mark.notes?.trim()) {
@@ -549,7 +550,7 @@ async function markCard(o: {
     y -= 4;
     page.drawImage(img, { x: M, y: y - h, width: w, height: h });
     page.drawRectangle({ x: M, y: y - h, width: w, height: h, borderColor: LINE, borderWidth: 1 });
-    y -= h + 18;
+    y -= h + 14;
   }
 
   // Photos
@@ -566,7 +567,7 @@ async function markCard(o: {
     }
     for (let i = 0; i < shown.length; i += cols) {
       const row = shown.slice(i, i + cols);
-      const rh = Math.min(cw * 0.75, Math.max(...row.map((img) => (img.height / img.width) * cw)));
+      const rh = Math.min(cw * 0.62, Math.max(...row.map((img) => (img.height / img.width) * cw)));
       need(rh + gap);
       row.forEach((img, j) => {
         const s = Math.min(cw / img.width, rh / img.height);
@@ -576,9 +577,8 @@ async function markCard(o: {
       });
       y -= rh + gap;
     }
-    y -= 4;
     text(o.photos.length > shown.length ? `All ${o.photos.length} photos, full size, are in the Photos folder.` : "Full size photos are in the Photos folder.", 9, regular, MUTED);
-    y -= 10;
+    y -= 6;
   }
 
   // Documents
