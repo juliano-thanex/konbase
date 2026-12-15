@@ -87,3 +87,4 @@ Project > Markup (an uploaded drawing page with the user's own free-text referen
 - Every drawing in a location puts its layers straight under that location. Each layer opens its own drawing.
 - One layer name per location: a second Slabs in the same location is not allowed. The upload form greys out names already used there, and the database refuses them too (Add a layer, renaming a layer, or moving a drawing into a location).
 - Admins can move a location into another one, or back to the top, from its dots menu.
+- New drawing flow: tap the location's dots, then **Drawing** (or "+ Drawing" on an empty location). The screen shows the location under the title, then the PDF and the layers. No location or name to type: the drawing is stamped with the location path. Dots menu items are equal tiles with an icon and one word: Drawing, Folder, Rename, Move, Delete.

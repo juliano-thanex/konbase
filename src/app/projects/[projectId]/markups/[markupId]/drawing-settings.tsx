@@ -34,7 +34,7 @@ export function DrawingSettings({
 }) {
   const router = useRouter();
   const me = tree.drawings.find((d) => d.id === markupId);
-  const [ref, setRef] = useState(me ? ownName(tree, me) : reference);
+  const ref = me ? ownName(tree, me) : "";
   const [editing, setEditing] = useState<string | null>(null);
   const [layerName, setLayerName] = useState("");
   const [confirm, setConfirm] = useState<Confirm>(null);
@@ -52,18 +52,7 @@ export function DrawingSettings({
   const marksOn = (layerId: string) => marks.filter((m) => m.layer_id === layerId);
   const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-  async function rename() {
-    const clean = referenceFor(tree, currentFolder, ref);
-    if (!clean) return setError("Give it a name, or move it into a location first.");
-    if (clean === reference) return;
-    setBusy("rename");
-    setError(null);
-    const { data, error: e } = await createClient().from("markups").update({ reference: clean }).eq("id", markupId).select("id");
-    setBusy(null);
-    if (e || !data?.length) return setError("Could not rename the drawing. Check your signal and try again.");
-    onRenamed(clean);
-    router.refresh();
-  }
+
 
   async function move() {
     const to = folder || null;
@@ -175,16 +164,6 @@ export function DrawingSettings({
               </div>
             </section>
 
-            <section className="mt-6">
-              <label htmlFor="drawing-location" className="text-[17px] font-extrabold">Drawing name</label>
-              <p className="text-[14px] text-muted">Leave it empty when the location says it all. Photos already taken keep their old stamp.</p>
-              <div className="mt-2 flex items-center gap-2">
-                <input id="drawing-location" value={ref} maxLength={60} placeholder="Like DR-101" onChange={(e) => setRef(e.target.value)} onKeyDown={(e) => e.key === "Enter" && rename()} className={field} />
-                <button type="button" onClick={rename} disabled={!!busy || referenceFor(tree, currentFolder, ref) === reference} className={small}>
-                  {busy === "rename" ? "Saving" : "Save"}
-                </button>
-              </div>
-            </section>
 
             <section className="mt-6">
               <h3 className="text-[17px] font-extrabold">Layers</h3>

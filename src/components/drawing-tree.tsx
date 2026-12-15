@@ -230,12 +230,26 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onA
           ) : null}
         </div>
         {menu === f.id ? (
-          <div className="my-1 flex flex-wrap gap-1.5 pr-2" style={{ paddingLeft: 6 + (depth + 1) * 18 }}>
-            <Link href={`/projects/${projectId}/add-drawing?folder=${f.id}`} onClick={() => { setMenu(null); onNavigate?.(); }} className={menuPrimary}>Upload a drawing here</Link>
-            <MenuBtn onClick={() => { setMenu(null); setAdding(f.id); if (!open.has(f.id)) toggle(f.id); }}>New folder inside</MenuBtn>
-            {isAdmin ? <MenuBtn onClick={() => { setMenu(null); setRenaming(f.id); }}>Rename</MenuBtn> : null}
-            {isAdmin ? <MenuBtn onClick={() => { setMenu(null); setMoving(f.id); }}>Move</MenuBtn> : null}
-            {isAdmin ? <MenuBtn danger onClick={() => remove(f)}>Delete</MenuBtn> : null}
+          <div className="my-1 mr-2 grid grid-cols-3 gap-1.5" style={{ marginLeft: 6 + (depth + 1) * (roomy ? 18 : 14) }}>
+            <Link href={`/projects/${projectId}/add-drawing?folder=${f.id}`} onClick={() => { setMenu(null); onNavigate?.(); }} aria-label={`Upload a drawing to ${f.name}`} className={`${tileBase} border-indigo bg-indigo text-white hover:bg-indigo-dark hover:text-white`}>
+              <TileIcon d="M12 16V4M7 9l5-5 5 5M5 20h14" /> Drawing
+            </Link>
+            <button type="button" aria-label={`New folder inside ${f.name}`} onClick={() => { setMenu(null); setAdding(f.id); if (!open.has(f.id)) toggle(f.id); }} className={tile}>
+              <TileIcon d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5zM12 11v6M9 14h6" /> Folder
+            </button>
+            {isAdmin ? (
+              <>
+                <button type="button" aria-label={`Rename ${f.name}`} onClick={() => { setMenu(null); setRenaming(f.id); }} className={tile}>
+                  <TileIcon d="M4 20h4L19 9l-4-4L4 16z" /> Rename
+                </button>
+                <button type="button" aria-label={`Move ${f.name}`} onClick={() => { setMenu(null); setMoving(f.id); }} className={tile}>
+                  <TileIcon d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3" /> Move
+                </button>
+                <button type="button" aria-label={`Delete ${f.name}`} onClick={() => remove(f)} className={`${tileBase} border-[#E9B4AD] bg-white text-[#B4372A] hover:border-[#B4372A]`}>
+                  <TileIcon d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /> Delete
+                </button>
+              </>
+            ) : null}
           </div>
         ) : null}
         {moving === f.id ? (
@@ -265,7 +279,7 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onA
             {!inline.length && !subs.length && !named.length && adding !== f.id ? (
               canEdit ? (
                 <Link href={`/projects/${projectId}/add-drawing?folder=${f.id}`} onClick={onNavigate} className={`flex ${rowH} items-center gap-2 rounded-xl pr-3 text-[15px] font-bold text-indigo no-underline hover:bg-paper`} style={pad(depth + 1)}>
-                  <span className="ml-1 text-lg leading-none">+</span> Upload a drawing here
+                  <span className="ml-1 text-lg leading-none">+</span> Drawing
                 </Link>
               ) : (
                 <p className="py-2 text-sm text-muted" style={pad(depth + 1)}>Nothing here yet.</p>
@@ -293,20 +307,20 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onA
       ) : null}
       {canEdit && !searching && adding !== null ? (
         <button type="button" onClick={() => setAdding(null)} className={`mt-1 flex ${rowH} items-center gap-2 rounded-xl px-2 text-left text-[15px] font-bold text-indigo hover:bg-paper`}>
-          <span className="text-lg leading-none">+</span> New folder
+          <span className="text-lg leading-none">+</span> Folder
         </button>
       ) : null}
     </div>
   );
 }
 
-const menuCls = "flex h-11 items-center rounded-full border-2 border-line bg-white px-3.5 text-sm font-bold text-ink no-underline hover:border-indigo hover:text-ink";
-const menuPrimary = "flex h-11 items-center rounded-full bg-indigo px-4 text-sm font-bold text-white no-underline hover:bg-indigo-dark hover:text-white";
-function MenuBtn({ children, onClick, danger }: { children: ReactNode; onClick: () => void; danger?: boolean }) {
+const tileBase = "flex h-[58px] flex-col items-center justify-center gap-1 rounded-2xl border-2 text-[13px] font-bold no-underline";
+const tile = `${tileBase} border-line bg-white text-ink hover:border-indigo hover:text-ink`;
+function TileIcon({ d }: { d: string }) {
   return (
-    <button type="button" onClick={onClick} className={`${menuCls} ${danger ? "border-[#E9B4AD] text-[#B4372A]" : ""}`}>
-      {children}
-    </button>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={d} />
+    </svg>
   );
 }
 

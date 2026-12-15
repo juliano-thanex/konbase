@@ -38,7 +38,6 @@ export function AddDrawingForm({ projectId, revision, tree: initialTree = EMPTY_
   const [thumbs, setThumbs] = useState<Record<number, string>>({});
   const [dragging, setDragging] = useState(false);
 
-  const [drawingName, setDrawingName] = useState("");
   const [layers, setLayers] = useState<string[]>(DEFAULT_LAYERS);
   const [customLayers, setCustomLayers] = useState<string[]>([]);
   const [addingOwn, setAddingOwn] = useState(false);
@@ -54,7 +53,9 @@ export function AddDrawingForm({ projectId, revision, tree: initialTree = EMPTY_
   const [folderId, setFolderId] = useState<string | null>(initialFolderId);
   const [picking, setPicking] = useState(!initialFolderId);
   const [newFolder, setNewFolder] = useState<string | null>(null);
-  const reference = referenceFor(tree, folderId, drawingName);
+  // Started from a location's + Drawing: it goes there, nothing to ask.
+  const fixedFolder = !!initialFolderId && tree.folders.some((f) => f.id === initialFolderId);
+  const reference = referenceFor(tree, folderId, "");
   // A layer name is used once per location: names other drawings here already have cannot be picked.
   const taken = takenLayerNames(tree, folderId);
   const isTaken = (n: string) => taken.has(n.trim().toLowerCase());
@@ -91,7 +92,6 @@ export function AddDrawingForm({ projectId, revision, tree: initialTree = EMPTY_
     setSaving(null);
     setError(null);
     setSavedDrawing(null);
-    setDrawingName("");
     setLayers(DEFAULT_LAYERS);
   }
 
@@ -306,7 +306,15 @@ export function AddDrawingForm({ projectId, revision, tree: initialTree = EMPTY_
     <form onSubmit={save} className="flex flex-1 flex-col" noValidate>
       <div className="flex items-center gap-3">
         <CloseLink href={revision ? `/projects/${projectId}/markups/${revision.markupId}` : `/projects/${projectId}/markups`} />
-        <h1 className="text-2xl font-extrabold tracking-[-0.5px] lg:text-[28px] lg:tracking-[-0.6px]">{revision ? `New revision of ${revision.reference}` : "Add a drawing"}</h1>
+        <div className="flex min-w-0 flex-col">
+          <h1 className="text-2xl font-extrabold tracking-[-0.5px] lg:text-[28px] lg:tracking-[-0.6px]">{revision ? `New revision of ${revision.reference}` : "New drawing"}</h1>
+          {!revision && fixedFolder ? (
+            <span className="flex min-w-0 items-center gap-1.5 text-[15px] font-bold text-muted">
+              <FolderGlyph />
+              <span className="truncate">{folderPath(tree, folderId).map((f) => f.name).join(" › ")}</span>
+            </span>
+          ) : null}
+        </div>
       </div>
       {revision ? (
         <p className="mt-2 text-[15px] leading-snug text-muted">Pick the newer PDF. Every mark, photo and document stays where it is, so use the same sheet at the same size.</p>
@@ -411,6 +419,8 @@ export function AddDrawingForm({ projectId, revision, tree: initialTree = EMPTY_
 
       {revision ? null : (
       <>
+      {fixedFolder ? null : (
+      <>
       <span className="mt-[22px] text-lg font-extrabold lg:text-[17px]">Location</span>
       <span className="mt-1 text-sm text-muted">Where it goes under Markups, like A1, then Level 7.</span>
       <div className="mt-2 overflow-hidden rounded-[22px] border-2 border-line bg-white">
@@ -480,24 +490,8 @@ export function AddDrawingForm({ projectId, revision, tree: initialTree = EMPTY_
         ) : null}
       </div>
 
-      <label htmlFor="dname" className="mt-[22px] text-lg font-extrabold lg:text-[17px]">
-        Drawing name <span className="font-semibold text-muted">(if it needs one)</span>
-      </label>
-      <span className="mt-1 text-sm text-muted">Leave it empty when the location says it all. Use it for sheets, like DR-101.</span>
-      <input
-        id="dname"
-        autoComplete="off"
-        maxLength={60}
-        placeholder={folderId ? "Leave empty, or like DR-101" : "Like Level 2 or DR-101"}
-        className={`${inputClass} mt-2 h-14 text-[17px] font-bold`}
-        value={drawingName}
-        onChange={(e) => setDrawingName(e.target.value)}
-      />
-      {reference ? (
-        <span className="mt-2 text-sm text-muted">
-          Photos will say: <b className="font-bold text-ink">{reference}</b>
-        </span>
-      ) : null}
+      </>
+      )}
 
       <span className="mt-6 text-lg font-extrabold lg:text-[17px]">Layers on this drawing</span>
       <span className="mt-1 text-sm text-muted">
