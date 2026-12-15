@@ -31,7 +31,7 @@ export function AccountButton({ email, up = false, team = false }: { email: stri
         </svg>
       </RoundButton>
       {open ? (
-        <div className={`absolute z-20 w-[300px] ${up ? "bottom-[52px] left-0" : "top-[52px] right-0"} rounded-card border border-line-soft bg-cream p-4 shadow-[0_12px_32px_rgba(26,25,23,0.14)]`}>
+        <div className={`absolute z-20 w-[280px] ${up ? "bottom-[52px] left-0" : "top-[52px] right-0"} rounded-card border border-line-soft bg-cream p-4 shadow-[0_12px_32px_rgba(26,25,23,0.14)]`}>
           <p className="text-[13px] text-muted">Signed in as</p>
           <p className="mt-0.5 truncate text-[15px] font-semibold">{email}</p>
           {team ? (
@@ -46,7 +46,7 @@ export function AccountButton({ email, up = false, team = false }: { email: stri
                 <path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5" />
               </svg>
               <span className="grow truncate text-[15px]">
-                <b className="font-bold">Team</b> <span className="text-muted">· Manage your team</span>
+                <b className="font-bold">Manage your team</b>
               </span>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-muted">
                 <path d="m9 6 6 6-6 6" />
