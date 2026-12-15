@@ -52,7 +52,6 @@ export function AppShell({
           <Slash />
           <div className="w-[280px]">{projectMenu}</div>
           <div className="grow" />
-          <span className="truncate text-sm text-muted">{nav.email}</span>
           <AccountButton email={nav.email} team={admin} />
         </div>
         {/* Phone: logo and profile, then the two switchers side by side */}
