@@ -16,7 +16,7 @@ Project > Markup (an uploaded drawing page with the user's own free-text referen
 - Sign in: work email, magic link, or "I have a 6-digit code". Tip to add to home screen.
 - Projects: project cards (markups count, done, in progress). New project button.
 - New project: name, optional location. Then straight to adding a drawing.
-- Markups: **Latest** feed at the top (every mark across all markups, newest first: photo, name, status, layer · reference, date, photo count, file count; tap to open). **All markups** list below (reference, layers, progress bar done/in progress). Search by reference. Add drawing button.
+- Markups: **Latest** feed at the top (every mark across all markups, newest first: photo, name, status, layer · reference, date, photo count, file count; tap to open). **All markups** list below (reference, layers, progress bar done/in progress). Search by location (shown as soon as there is one drawing; words match in any order). Add drawing button.
 - Add a drawing: pick PDF and page, type reference (earlier ones offered), choose layers.
 - Markup: reference and "x of y done" at top, layer tabs with counts (+ to add a layer), the drawing with only the open layer's marks, status counts, "Add a mark to <layer>" button. Tap a mark to open it.
 - Draw a mark: top bar shows "<layer> · <suggested name>". Tools: Box, Square, Circle, Shape, Line, Arrow, Pen, Text, Undo. Cancel / Done.

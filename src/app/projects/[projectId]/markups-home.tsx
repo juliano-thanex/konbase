@@ -173,7 +173,11 @@ export function MarkupsView({ nav, companyId, projectId, cards, canEdit }: HomeP
   const [q, setQ] = useState("");
   const { bar, preview } = useParts(projectId);
   const query = q.trim().toLowerCase();
-  const shown = useMemo(() => (query ? cards.filter((c) => c.reference.toLowerCase().includes(query)) : cards), [cards, query]);
+  // Every word must appear somewhere in the location, in any order: "level 2 block a" finds "Block A Level 2".
+  const shown = useMemo(() => {
+    const words = query.split(/\s+/).filter(Boolean);
+    return words.length ? cards.filter((c) => words.every((w) => c.reference.toLowerCase().includes(w))) : cards;
+  }, [cards, query]);
 
   return (
     <AppShell nav={nav} companyId={companyId} projectId={projectId} active="markups">
@@ -184,13 +188,28 @@ export function MarkupsView({ nav, companyId, projectId, cards, canEdit }: HomeP
         </div>
         <p className="mt-1 text-[15px] text-muted">Your drawings. Tap one to open it.</p>
 
-        {cards.length > 3 ? (
-          <label className="mt-4 flex h-12 items-center gap-2.5 rounded-full border-2 border-line bg-white px-4 focus-within:border-indigo lg:w-96">
+        {cards.length ? (
+          <label className="mt-4 flex h-[52px] items-center gap-2.5 rounded-full border-2 border-line bg-white pr-1 pl-4 focus-within:border-indigo lg:w-96">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5E5A52" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
               <circle cx="11" cy="11" r="7" />
               <path d="m20 20-4-4" />
             </svg>
-            <input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search by location" placeholder="Search by location" className="min-w-0 grow bg-transparent text-base outline-none" />
+            <input
+              type="search"
+              enterKeyHint="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              aria-label="Search by location"
+              placeholder="Search by location"
+              className="min-w-0 grow bg-transparent text-base outline-none [&::-webkit-search-cancel-button]:hidden"
+            />
+            {q ? (
+              <button type="button" onClick={() => setQ("")} aria-label="Clear search" className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-paper hover:text-ink">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </button>
+            ) : null}
           </label>
         ) : null}
 
