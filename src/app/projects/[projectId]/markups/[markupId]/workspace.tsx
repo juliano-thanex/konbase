@@ -597,7 +597,7 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
     }
 
     return (
-      <div className="flex h-dvh flex-col overflow-hidden bg-paper">
+      <div className="fixed inset-0 flex flex-col overflow-hidden bg-paper">
         <header className="flex min-h-[76px] flex-wrap items-center gap-3.5 border-b border-line-soft bg-cream px-6 py-3.5">
           <Link href={back} aria-label="Back to markups" className="flex size-11 items-center justify-center rounded-full border-2 border-line text-ink hover:border-indigo">
             <BackIcon />
@@ -636,11 +636,11 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
             </aside>
           ) : null}
           {markView ? (
-            <main className="min-h-0 min-w-0 flex-1 overflow-y-auto px-8 py-6">{markPage}</main>
+            <main className="relative min-h-0 min-w-0 flex-1 overflow-y-auto px-8 py-6">{markPage}</main>
           ) : (
             <>
               <div className="relative min-h-0 min-w-0 flex-1">{drawingView}</div>
-              <aside className="w-[400px] shrink-0 overflow-y-auto border-l border-line-soft bg-paper p-6">{body}</aside>
+              <aside className="relative w-[400px] shrink-0 overflow-y-auto border-l border-line-soft bg-paper p-6">{body}</aside>
             </>
           )}
         </div>
@@ -732,7 +732,7 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
             <span className="truncate text-[13px] text-muted">{layer.name} · {trail.join(" › ")}</span>
           </div>
         </div>
-        <div className={`min-h-0 grow overflow-y-auto px-4 pt-4 ${bottomPad}`}>
+        <div className={`relative min-h-0 grow overflow-y-auto px-4 pt-4 ${bottomPad}`}>
           {markCrop}
           <div className="mt-4">{markSheet(false)}</div>
         </div>
