@@ -463,7 +463,7 @@ export function DrawingView(props: Props) {
   return (
     <div
       ref={box}
-      className={`relative h-full w-full touch-none overflow-hidden bg-[#ECE8DF] select-none ${drawing ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing"}`}
+      className={`relative h-full w-full touch-none overflow-clip bg-[#ECE8DF] select-none ${drawing ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing"}`}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -521,7 +521,7 @@ export function DrawingView(props: Props) {
 
       {v
         ? (() => {
-            const plan = planLabels(visible, scr, selectedId);
+            const plan = planLabels(visible, scr, selectedId, (longEdge / LABEL_PART) * v.s);
             return visible.map((m) => {
               const spot = plan.get(m.id);
               const sel = m.id === selectedId;
@@ -547,7 +547,7 @@ export function DrawingView(props: Props) {
                       role="button"
                       aria-label={`${m.name}, ${m.status === "done" ? "done" : "in progress"}`}
                       className={`absolute flex -translate-x-1/2 -translate-y-1/2 items-center rounded-full bg-white/90 leading-none font-extrabold whitespace-nowrap text-ink shadow-[0_1px_3px_rgba(26,25,23,0.25)] ${clickable}`}
-                      style={{ left: spot.x, top: spot.y, fontSize: spot.fs, padding: `${spot.fs * 0.22}px ${spot.fs * 0.5}px`, gap: spot.fs * 0.25, border: `${Math.max(1.5, spot.fs * 0.1)}px solid ${edge}` }}
+                      style={{ left: spot.x, top: spot.y, fontSize: spot.fs, padding: `${spot.fs * 0.22}px ${spot.fs * 0.5}px`, gap: spot.fs * 0.25, border: `${Math.max(0.5, spot.fs * 0.1)}px solid ${edge}` }}
                     >
                       {m.name}
                       {m.status === "done" ? <Tick size={Math.round(spot.fs * 0.85)} /> : null}
@@ -715,15 +715,16 @@ const shapeSize = (type: ShapeType, pts: Pt[]) => {
 };
 
 /**
- * Labels sit in the middle of their mark at one steady screen size (readable at Fit, never bigger when
- * zoomed in), so many marks do not clutter the drawing.
- * Labels never cover each other; bigger marks win. The selected mark always shows its label.
+ * Labels sit in the middle of their mark and are part of the drawing, like its own text: a fixed
+ * 1/110 of the page's long edge, so they shrink when zoomed out and grow when zoomed in, never
+ * outgrowing the marks. Labels never cover each other; bigger marks win. The selected mark always shows.
  */
-const LABEL_PX = 11;
+const LABEL_PART = 110;
 function planLabels(
   marks: { id: string; name: string; status: Status; items: { type: ShapeType; pts: Pt[] }[] }[],
   scr: (pts: Pt[]) => Pt[],
   selectedId: string | null | undefined,
+  fs: number,
 ): Map<string, { x: number; y: number; fs: number }> {
   const out = new Map<string, { x: number; y: number; fs: number }>();
   const cands: { id: string; size: number; x: number; y: number; fs: number; w: number; h: number; sel: boolean }[] = [];
@@ -731,7 +732,6 @@ function planLabels(
     const shapes = m.items.filter((it) => it.type !== "text" && it.pts.length);
     if (!shapes.length) continue;
     const sel = m.id === selectedId;
-    const fs = LABEL_PX;
     const biggest = shapes.reduce((a, b) => (shapeSize(b.type, b.pts) > shapeSize(a.type, a.pts) ? b : a));
     const [[x, y]] = scr([labelSpot(biggest.type, biggest.pts)]);
     const w = (m.name.length * 0.62 + 1.1 + (m.status === "done" ? 1.1 : 0)) * fs;
