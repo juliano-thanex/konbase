@@ -179,7 +179,10 @@ export async function buildExport(input: ExportInput, onProgress: (p: ExportProg
     else chunks.push(chunk);
     if (final || err) resolveZip();
   });
-  const add = (path: string, data: Uint8Array, compress = false) => {
+  // No top folder inside the ZIP: unzipping then makes a folder named after the ZIP file itself,
+  // so a name typed when saving ("Block A 222.zip") is the folder name too, on Mac, Windows and iPhone.
+  const add = (fullPath: string, data: Uint8Array, compress = false) => {
+    const path = fullPath.startsWith(`${root}/`) ? fullPath.slice(root.length + 1) : fullPath;
     const entry = compress ? new ZipDeflate(path, { level: 6 }) : new ZipPassThrough(path);
     entry.mtime = new Date();
     zip.add(entry);
