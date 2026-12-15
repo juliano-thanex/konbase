@@ -9,6 +9,7 @@ import { ButtonDots } from "@/components/loading-logo";
 import { ErrorText } from "@/components/ui";
 import { StatusSwitch } from "./status-switch";
 import { CameraIcon, DocRows, FileAddIcon, FileIcon, ImageIcon } from "./mark-form";
+import { DownloadIcon } from "./download-panel";
 import { PhotoViewer } from "./photo-viewer";
 import { pendingDocs, pendingPhotos, queueUploads, photoStamp, type PendingDoc } from "./uploads";
 
@@ -30,7 +31,7 @@ function Section({ title, count, children }: { title: string; count?: string; ch
 
 /** The Mark card: Reference, Status, Photos, Documents, each in its own section. */
 export function MarkSheet({
-  mark, location, layerName, projectId, markupId, onStatus, onEdit, onRedraw, compact, canEdit = true,
+  mark, location, layerName, projectId, markupId, onStatus, onEdit, onRedraw, onDownload, compact, canEdit = true,
 }: {
   mark: Mark;
   location: string;
@@ -40,6 +41,7 @@ export function MarkSheet({
   onStatus: (s: Status) => void;
   onEdit: () => void;
   onRedraw: () => void;
+  onDownload: () => void;
   compact?: boolean;
   canEdit?: boolean;
 }) {
@@ -245,6 +247,10 @@ export function MarkSheet({
           </>
         ) : null}
       </Section>
+
+      <button type="button" onClick={onDownload} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full border-2 border-line bg-white text-base font-bold hover:border-indigo">
+        <DownloadIcon /> Download {mark.name}
+      </button>
 
       {error ? <ErrorText>{error}</ErrorText> : null}
 

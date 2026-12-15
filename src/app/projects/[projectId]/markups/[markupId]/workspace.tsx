@@ -10,6 +10,8 @@ import { Logo } from "@/components/ui";
 import { DrawingView, type Item, type Session, type ShownMark } from "./drawing-view";
 import { MarkForm } from "./mark-form";
 import { MarkSheet } from "./mark-sheet";
+import { DownloadIcon, DownloadPanel } from "./download-panel";
+import type { ExportScope } from "@/lib/export";
 
 type Markup = { id: string; reference: string; pdf_path: string; page_number: number; page_width: number; page_height: number };
 
@@ -68,6 +70,8 @@ export function Workspace({ projectId, projectName, markup, previewUrl, layers: 
   const [vp, setVp] = useState<PageViewport | null>(null);
   const [addingLayer, setAddingLayer] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // Download: null = closed, "choose" = pick what, or straight to one mark.
+  const [download, setDownload] = useState<null | "choose" | ExportScope>(null);
 
   const layer = layers.find((l) => l.id === layerId) ?? layers[0];
   const session: Session = history.length ? history[history.length - 1] : [];
@@ -329,6 +333,9 @@ export function Workspace({ projectId, projectName, markup, previewUrl, layers: 
         </div>
         <div className="mr-auto">{tabs}</div>
         {statusChips("h-10 bg-paper px-3.5")}
+        <button type="button" onClick={() => setDownload("choose")} className="flex h-11 items-center gap-2 rounded-full border-2 border-line bg-white px-4 text-[15px] font-bold hover:border-indigo">
+          <DownloadIcon /> Download
+        </button>
       </header>
     );
   } else if (mode === "draw" || mode === "redraw") {
@@ -378,6 +385,9 @@ export function Workspace({ projectId, projectName, markup, previewUrl, layers: 
             <span className="truncate text-xl font-extrabold">{markup.reference}</span>
             <span className="text-[13px] text-muted">{sub}</span>
           </div>
+          <button type="button" aria-label="Download" onClick={() => setDownload("choose")} className="flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-line bg-cream text-ink">
+            <DownloadIcon />
+          </button>
         </div>
         {tabs}
       </>
@@ -462,6 +472,7 @@ export function Workspace({ projectId, projectName, markup, previewUrl, layers: 
           onStatus={(s) => changeStatus(selected, s)}
           onEdit={() => setMode("edit")}
           onRedraw={() => startRedraw(selected)}
+          onDownload={() => setDownload({ kind: "mark", markId: selected.id })}
         />
       );
     } else {
@@ -516,7 +527,7 @@ export function Workspace({ projectId, projectName, markup, previewUrl, layers: 
           </button>
         </div>
         <div className="overflow-y-auto px-5 pb-[max(env(safe-area-inset-bottom),24px)]">
-          <MarkSheet key={selected.id} mark={selected} location={markup.reference} layerName={layer.name} projectId={projectId} markupId={markup.id} canEdit={canEdit} onStatus={(s) => changeStatus(selected, s)} onEdit={() => setMode("edit")} onRedraw={() => startRedraw(selected)} />
+          <MarkSheet key={selected.id} mark={selected} location={markup.reference} layerName={layer.name} projectId={projectId} markupId={markup.id} canEdit={canEdit} onStatus={(s) => changeStatus(selected, s)} onEdit={() => setMode("edit")} onRedraw={() => startRedraw(selected)} onDownload={() => setDownload({ kind: "mark", markId: selected.id })} />
         </div>
       </div>
     ) : null;
@@ -551,6 +562,19 @@ export function Workspace({ projectId, projectName, markup, previewUrl, layers: 
         {panel}
       </div>
       {sheet}
+      {download ? (
+        <DownloadPanel
+          projectId={projectId}
+          projectName={projectName}
+          markup={markup}
+          layers={layers}
+          marks={marks}
+          layerId={layer?.id ?? ""}
+          markId={selectedId}
+          start={download === "choose" ? null : download}
+          onClose={() => setDownload(null)}
+        />
+      ) : null}
       {addingLayer ? (
         <AddLayerDialog
           markupId={markup.id}
