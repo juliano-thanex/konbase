@@ -15,7 +15,8 @@ export const pendingPhotos = (list: FileList | null): PendingPhoto[] =>
   [...(list ?? [])].map((file) => ({ key: crypto.randomUUID(), url: URL.createObjectURL(file), file }));
 
 /** The stamp on each photo: date and time, then Block A Level 2, then Column 4. */
-export const photoStamp = (location: string, reference: string): PhotoStamp => ({ location, reference });
+/** site: "Project name · address", the first row of the stamp. */
+export const photoStamp = (site: string, location: string, reference: string): PhotoStamp => ({ site, location, reference });
 
 export const pendingDocs = (list: FileList | null): PendingDoc[] => [...(list ?? [])].map((file) => ({ key: crypto.randomUUID(), file, name: "" }));
 

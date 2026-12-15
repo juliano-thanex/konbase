@@ -2,11 +2,11 @@
 
 /**
  * Photo prep on the device: shrink to about 2000px on the long edge, read the EXIF date,
- * and stamp the bottom with date and time, location and reference.
+ * and stamp the bottom with project and address, date and time, location and reference.
  */
 
 /** What goes on a photo stamp; the date and time are added from the photo. */
-export type PhotoStamp = { location: string; reference: string };
+export type PhotoStamp = { site?: string; location: string; reference: string };
 
 export type PreparedImage = { blob: Blob; type: string; width: number | null; height: number | null; takenAt: string | null };
 
@@ -33,7 +33,7 @@ export async function prepareImage(file: File, longEdge = 2000, stamp?: PhotoSta
   }
 }
 
-/** A dark strip along the bottom, three rows: date and time, location, reference. */
+/** A dark strip along the bottom: project and address, date and time, location, reference. */
 function drawStamp(ctx: CanvasRenderingContext2D, w: number, h: number, stamp: PhotoStamp, at: Date) {
   const size = Math.max(14, Math.round(Math.min(w, h) * 0.032));
   const pad = Math.round(size * 0.75);
@@ -41,6 +41,7 @@ function drawStamp(ctx: CanvasRenderingContext2D, w: number, h: number, stamp: P
   const font = '"Helvetica Neue", Helvetica, Arial, sans-serif';
   const when = `${at.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}, ${at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
   const rows = [
+    { text: stamp.site ?? "", weight: 700 },
     { text: when, weight: 500 },
     { text: stamp.location, weight: 500 },
     { text: stamp.reference, weight: 800 },

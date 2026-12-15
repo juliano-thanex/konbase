@@ -18,6 +18,8 @@ type Markup = { id: string; reference: string; pdf_path: string; page_number: nu
 type Props = {
   projectId: string;
   projectName: string;
+  /** "Project name · address", the first row of every photo stamp. */
+  projectSite: string;
   markup: Markup;
   previewUrl: string | null;
   layers: Layer[];
@@ -56,7 +58,7 @@ function useIsDesktop() {
   );
 }
 
-export function Workspace({ projectId, projectName, markup, previewUrl, layers: initialLayers, marks: initialMarks, initialLayerId, initialMarkId, canEdit }: Props) {
+export function Workspace({ projectId, projectName, projectSite, markup, previewUrl, layers: initialLayers, marks: initialMarks, initialLayerId, initialMarkId, canEdit }: Props) {
   const isDesktop = useIsDesktop();
   const [layers, setLayers] = useState(initialLayers);
   const [marks, setMarks] = useState(initialMarks);
@@ -400,6 +402,7 @@ export function Workspace({ projectId, projectName, markup, previewUrl, layers: 
     projectId,
     markupId: markup.id,
     layerName: layer.name,
+    site: projectSite,
     location: markup.reference,
     suggestedName: suggested,
     takenNames: layerMarks.map((m) => m.name),
@@ -463,6 +466,7 @@ export function Workspace({ projectId, projectName, markup, previewUrl, layers: 
         <MarkSheet
           key={selected.id}
           mark={selected}
+          site={projectSite}
           location={markup.reference}
           layerName={layer.name}
           projectId={projectId}
@@ -527,7 +531,7 @@ export function Workspace({ projectId, projectName, markup, previewUrl, layers: 
           </button>
         </div>
         <div className="overflow-y-auto px-5 pb-[max(env(safe-area-inset-bottom),24px)]">
-          <MarkSheet key={selected.id} mark={selected} location={markup.reference} layerName={layer.name} projectId={projectId} markupId={markup.id} canEdit={canEdit} onStatus={(s) => changeStatus(selected, s)} onEdit={() => setMode("edit")} onRedraw={() => startRedraw(selected)} onDownload={() => setDownload({ kind: "mark", markId: selected.id })} />
+          <MarkSheet key={selected.id} mark={selected} site={projectSite} location={markup.reference} layerName={layer.name} projectId={projectId} markupId={markup.id} canEdit={canEdit} onStatus={(s) => changeStatus(selected, s)} onEdit={() => setMode("edit")} onRedraw={() => startRedraw(selected)} onDownload={() => setDownload({ kind: "mark", markId: selected.id })} />
         </div>
       </div>
     ) : null;

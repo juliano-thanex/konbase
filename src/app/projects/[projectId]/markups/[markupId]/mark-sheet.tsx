@@ -31,9 +31,11 @@ function Section({ title, count, children }: { title: string; count?: string; ch
 
 /** The Mark card: Reference, Status, Photos, Documents, each in its own section. */
 export function MarkSheet({
-  mark, location, layerName, projectId, markupId, onStatus, onEdit, onRedraw, onDownload, compact, canEdit = true,
+  mark, site, location, layerName, projectId, markupId, onStatus, onEdit, onRedraw, onDownload, compact, canEdit = true,
 }: {
   mark: Mark;
+  /** "Project name · address" for the photo stamp. */
+  site: string;
   location: string;
   layerName: string;
   projectId: string;
@@ -97,7 +99,7 @@ export function MarkSheet({
     if (!picked.length) return;
     setError(null);
     try {
-      await queueUploads(where, picked, [], photoStamp(location, mark.name));
+      await queueUploads(where, picked, [], photoStamp(site, location, mark.name));
     } catch {
       setError("Could not add the photo. Try again.");
     } finally {

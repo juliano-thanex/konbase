@@ -17,6 +17,8 @@ type Props = {
   markupId: string;
   layerName: string;
   /** The drawing's location, e.g. Block A Level 2. With the reference it makes the mark unique. */
+  /** "Project name · address", the first row of the photo stamp. */
+  site: string;
   location: string;
   suggestedName: string;
   /** References already used on this layer of this drawing. */
@@ -51,7 +53,7 @@ const clean = (s: string) => s.trim().replace(/\s+/g, " ");
  * New mark: three short steps, Reference, Photos, Documents. Only the reference is needed.
  * Edit: reference, status, date and note on one screen (photos and documents are added from the Mark card).
  */
-export function MarkForm({ projectId, markupId, layerName, location, suggestedName, takenNames, create, edit, canSave = true, onSaved, onCancel, top }: Props) {
+export function MarkForm({ projectId, markupId, layerName, site, location, suggestedName, takenNames, create, edit, canSave = true, onSaved, onCancel, top }: Props) {
   const isNew = !edit;
   const [step, setStep] = useState(0);
   const [status, setStatus] = useState<Status>(edit?.status ?? "in_progress");
@@ -126,7 +128,7 @@ export function MarkForm({ projectId, markupId, layerName, location, suggestedNa
             .single(),
         );
       } else return;
-      await queueUploads({ projectId, markupId, markId: mark.id }, photos, docs, photoStamp(location, mark.name));
+      await queueUploads({ projectId, markupId, markId: mark.id }, photos, docs, photoStamp(site, location, mark.name));
       onSaved(mark);
     } catch (e) {
       setSaving(false);

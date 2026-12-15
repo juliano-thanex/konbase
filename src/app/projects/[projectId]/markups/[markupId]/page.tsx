@@ -35,7 +35,7 @@ async function Markup({
   const supabase = await createClient();
   const { data: markup } = await supabase
     .from("markups")
-    .select("id, reference, pdf_path, page_number, page_width, page_height, preview_path, projects(name), layers(id, name, sort_order)")
+    .select("id, reference, pdf_path, page_number, page_width, page_height, preview_path, projects(name, location), layers(id, name, sort_order)")
     .eq("id", markupId)
     .eq("project_id", projectId)
     .maybeSingle();
@@ -64,12 +64,13 @@ async function Markup({
   const wantMark = one("mark");
   const markLayer = wantMark ? (marks ?? []).find((m) => m.id === wantMark)?.layer_id : null;
   const initialLayerId = markLayer ?? (layers.some((l) => l.id === wantLayer) ? wantLayer : null);
-  const project = markup.projects as unknown as { name: string } | null;
+  const project = markup.projects as unknown as { name: string; location: string | null } | null;
 
   return (
     <Workspace
       projectId={projectId}
       projectName={project?.name ?? ""}
+      projectSite={[project?.name, project?.location?.trim()].filter(Boolean).join(" · ")}
       markup={{
         id: markup.id,
         reference: markup.reference,
