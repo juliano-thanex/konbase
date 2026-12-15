@@ -10,7 +10,7 @@
  */
 
 import { createClient } from "@/lib/supabase/client";
-import type { Bucket } from "@/lib/storage";
+import { alreadyThere, type Bucket } from "@/lib/storage";
 
 type Meta = {
   id: string; // also the database row id, so a retry never adds the row twice
@@ -129,8 +129,8 @@ export function processQueue(): Promise<void> {
         try {
           const up = await supabase.storage
             .from(item.bucket)
-            .upload(item.path, new Blob([body], { type: item.contentType }), { contentType: item.contentType, upsert: true });
-          if (up.error) throw up.error;
+            .upload(item.path, new Blob([body], { type: item.contentType }), { contentType: item.contentType, upsert: false });
+          if (up.error && !alreadyThere(up.error)) throw up.error;
           const table = item.kind === "photo" ? "mark_photos" : "mark_files";
           const ins = await supabase.from(table).insert({ id: item.id, ...item.row });
           if (ins.error && ins.error.code !== "23505") throw ins.error; // 23505: already saved

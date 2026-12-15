@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEven
 import { useRouter } from "next/navigation";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { createClient } from "@/lib/supabase/client";
+import { uploadWithRetry } from "@/lib/storage";
 import { canvasToBlob, openPdf, pageSize, renderPageToCanvas } from "@/lib/pdf";
 import { DEFAULT_LAYERS, STANDARD_LAYERS } from "@/lib/layers";
 import { ButtonDots } from "@/components/loading-logo";
@@ -14,19 +15,6 @@ const PREVIEW_LONG_EDGE = 1600;
 const THUMB_LONG_EDGE = 180;
 
 type Loaded = { file: File; bytes: ArrayBuffer; doc: PDFDocumentProxy; numPages: number };
-
-/** Upload with a few retries: site signal comes and goes. */
-async function uploadWithRetry(bucket: string, path: string, body: Blob, contentType: string, tries = 3) {
-  const supabase = createClient();
-  let lastError: unknown = null;
-  for (let i = 0; i < tries; i++) {
-    const { error } = await supabase.storage.from(bucket).upload(path, body, { contentType, upsert: true });
-    if (!error) return;
-    lastError = error;
-    await new Promise((r) => setTimeout(r, 1000 * 2 ** i));
-  }
-  throw lastError;
-}
 
 function pdfErrorMessage(err: unknown) {
   const name = (err as { name?: string })?.name ?? "";

@@ -14,7 +14,7 @@ A starting point for a fresh Supabase project. Adjust if building shows a better
 ### project_members
 - project_id uuid references projects on delete cascade
 - user_id uuid references auth.users
-- role text check (role in ('owner','member','viewer')) default 'member'
+- role text check (role in ('member','viewer')) default 'member'. Admins come from `company_members`, never from this table.
 - primary key (project_id, user_id)
 
 ### markups
@@ -75,9 +75,7 @@ Private buckets: `drawings` (PDFs and page previews), `photos`, `files`. Path pa
 
 ## Row level security
 
-- A user can read anything in a project they are a member of.
-- Members and owners can insert and update markups, layers, marks, photos and files. Viewers read only.
-- Only the owner can delete a project or manage members.
+- A user can read anything in a project they are a member of. See "Roles" below for who can change what.
 - Storage policies follow the same membership check using the project_id at the start of the path.
 
 ## Next number suggestion
@@ -111,6 +109,15 @@ Enforced in the database, not only in the app:
 - `company_members_protect_owner` blocks removing or demoting the Owner; only `transfer_company` (Owner only) changes `owner_id` (column grants allow updating `companies.name` only).
 - `keep_parent` triggers stop rows moving to another parent (project to another company, drawing to another project, mark to another layer, photo or file to another mark).
 - Signed-out (`anon`) has no table or function access; nobody can `TRUNCATE`.
+
+Pre-launch review (15 Dec 2026, migration `20261215130000_pre_launch_hardening`):
+- `created_by` / `created_at` on markups, marks, photos and files, and `status_changed_by` / `status_changed_at` on marks, are set by the database. Nobody can fake or rewrite who did what.
+- Stored files: Can mark adds new files only. Only Admins can overwrite or delete them. The app uploads with `upsert: false` and treats "already exists" as success, so a retry on poor signal never fails.
+- A photo, file or drawing row must point at a path inside its own project; a drawing's `pdf_path` and `page_number` never change.
+- Pending invites (other people's emails) are seen by Admins only.
+- `accept_invites()` uses the confirmed email from `auth.users`, not the email in the sign-in token.
+- A company is seen by its members and its Owner only.
+- Tested with a rolled-back SQL script acting as Owner, Admin, Can mark, Can view, a company member with no projects, an outsider, an unconfirmed email and signed-out: 66 of 66 checks pass.
 
 ## profiles
 

@@ -43,10 +43,10 @@ export function DateField({ value, onChange, label = "Date" }: { value: string; 
         setOpen(false);
       } else if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
-    document.addEventListener("mousedown", close);
+    document.addEventListener("pointerdown", close, true);
     document.addEventListener("keydown", close);
     return () => {
-      document.removeEventListener("mousedown", close);
+      document.removeEventListener("pointerdown", close, true);
       document.removeEventListener("keydown", close);
     };
   }, [open]);
@@ -98,7 +98,7 @@ export function DateField({ value, onChange, label = "Date" }: { value: string; 
 
       {open ? (
         <>
-          <div className="fixed inset-0 z-40 bg-ink/30 lg:hidden" aria-hidden="true" />
+          <div className="fixed inset-0 z-40 bg-ink/30 lg:hidden" aria-hidden="true" onClick={() => setOpen(false)} />
           <div
             role="dialog"
             aria-label={`Pick the ${label.toLowerCase()}`}

@@ -7,7 +7,8 @@ export const ROLE_HINT: Record<Role, string> = {
   member: "Marks, adds drawings, photos and files",
   viewer: "Sees everything, changes nothing",
 };
-export const ROLES: Role[] = ["member", "viewer", "owner"];
+/** Project-level roles people can be given. Admins come from the company, not the project. */
+export const ROLES: Role[] = ["member", "viewer"];
 
 export const canEdit = (r: Role | null | undefined) => r === "owner" || r === "member";
 

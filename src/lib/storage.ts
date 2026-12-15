@@ -4,13 +4,22 @@ import { createClient } from "@/lib/supabase/client";
 
 export type Bucket = "drawings" | "photos" | "files";
 
+/**
+ * True when the upload failed only because the file is already there (an earlier try got through).
+ * Paths are new every time, so that counts as success. Uploads never overwrite: only admins may replace files.
+ */
+export function alreadyThere(error: unknown) {
+  const e = error as { status?: number; statusCode?: string | number; message?: string } | null;
+  return Number(e?.statusCode ?? e?.status ?? 0) === 409 || /already exists|duplicate/i.test(e?.message ?? "");
+}
+
 /** Upload with a few retries: site signal comes and goes. */
 export async function uploadWithRetry(bucket: Bucket, path: string, body: Blob, contentType: string, tries = 3) {
   const supabase = createClient();
   let lastError: unknown = null;
   for (let i = 0; i < tries; i++) {
-    const { error } = await supabase.storage.from(bucket).upload(path, body, { contentType, upsert: true });
-    if (!error) return;
+    const { error } = await supabase.storage.from(bucket).upload(path, body, { contentType, upsert: false });
+    if (!error || alreadyThere(error)) return;
     lastError = error;
     if (i < tries - 1) await new Promise((r) => setTimeout(r, 1000 * 2 ** i));
   }

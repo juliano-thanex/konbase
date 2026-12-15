@@ -127,10 +127,10 @@ function Dropdown({ label, value, title, children }: { label: string; value: str
     const close = (e: MouseEvent | KeyboardEvent) => {
       if (e instanceof KeyboardEvent ? e.key === "Escape" : !ref.current?.contains(e.target as Node)) setOpen(false);
     };
-    document.addEventListener("mousedown", close);
+    document.addEventListener("pointerdown", close, true);
     document.addEventListener("keydown", close);
     return () => {
-      document.removeEventListener("mousedown", close);
+      document.removeEventListener("pointerdown", close, true);
       document.removeEventListener("keydown", close);
     };
   }, [open]);
@@ -153,7 +153,7 @@ function Dropdown({ label, value, title, children }: { label: string; value: str
       </button>
       {open ? (
         <>
-          <div className="fixed inset-0 z-30 bg-ink/30 lg:hidden" aria-hidden="true" />
+          <div className="fixed inset-0 z-30 bg-ink/30 lg:hidden" aria-hidden="true" onClick={() => setOpen(false)} />
           <div
             role="dialog"
             aria-label={title}
