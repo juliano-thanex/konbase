@@ -4,13 +4,14 @@ import { canEdit } from "@/lib/roles";
 import { loadNav, companyOf } from "@/lib/nav";
 import type { FeedItem, MarkupCard } from "./markups-home";
 import { loadTree } from "@/lib/tree-load";
+import { shapesOf, type Mark } from "@/lib/marks";
 
 /** Everything the Dashboard and the Markups list show for one project. Null when the project is not found. */
 export async function loadProjectHome(projectId: string) {
   const supabase = await createClient();
   const [{ data: project }, { data: markups }, { data: progress }, { data: latest }, nav, role, tree] = await Promise.all([
     supabase.from("projects").select("id, name").eq("id", projectId).maybeSingle(),
-    supabase.from("markups").select("id, reference, preview_path, created_at, layers(name, sort_order)").eq("project_id", projectId).order("created_at", { ascending: false }),
+    supabase.from("markups").select("id, reference, preview_path, pdf_path, page_number, page_width, page_height, created_at, layers(name, sort_order)").eq("project_id", projectId).order("created_at", { ascending: false }),
     supabase.from("markup_progress").select("markup_id, done_count, in_progress_count, total_count").eq("project_id", projectId),
     supabase
       .from("latest_marks")
@@ -32,10 +33,15 @@ export async function loadProjectHome(projectId: string) {
     const { data } = await supabase.storage.from(bucket).createSignedUrls(list, 60 * 60);
     return Object.fromEntries((data ?? []).filter((r) => r.path && r.signedUrl).map((r) => [r.path!, r.signedUrl]));
   };
-  const [previews, photos] = await Promise.all([
+  const [previews, photos, { data: shapes }] = await Promise.all([
     sign("drawings", (markups ?? []).map((m) => m.preview_path)),
     sign("photos", (latest ?? []).map((m) => m.latest_photo_path)),
+    (latest ?? []).length
+      ? supabase.from("marks").select("id, shape_type, geometry, label_text").in("id", (latest ?? []).map((k) => k.id))
+      : Promise.resolve({ data: [] as { id: string; shape_type: string; geometry: unknown; label_text: string | null }[] }),
   ]);
+  const shapeOf = new Map((shapes ?? []).map((k) => [k.id, k]));
+  const sheetOf = new Map((markups ?? []).map((m) => [m.id, m]));
 
   const prog = new Map((progress ?? []).map((p) => [p.markup_id, p]));
   const cards: MarkupCard[] = (markups ?? []).map((m) => {
@@ -61,6 +67,21 @@ export async function loadProjectHome(projectId: string) {
     markupId: k.markup_id,
     reference: k.reference,
     photoUrl: k.latest_photo_path ? photos[k.latest_photo_path] ?? null : null,
+    spot: (() => {
+      const m = sheetOf.get(k.markup_id);
+      const g = shapeOf.get(k.id);
+      if (!m || !g || !m.pdf_path || !m.page_width || !m.page_height) return null;
+      const list = shapesOf(g as unknown as Pick<Mark, "shape_type" | "geometry" | "label_text">);
+      if (!list.length) return null;
+      return {
+        pdfPath: m.pdf_path,
+        page: m.page_number ?? 1,
+        w: Number(m.page_width),
+        h: Number(m.page_height),
+        previewUrl: m.preview_path ? previews[m.preview_path] ?? null : null,
+        shapes: list.map((sh) => ({ type: sh.type, points: sh.points })),
+      };
+    })(),
     photos: Number(k.photo_count ?? 0),
     files: Number(k.file_count ?? 0),
   }));

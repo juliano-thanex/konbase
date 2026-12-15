@@ -8,12 +8,15 @@ import { dayMonth } from "@/lib/marks";
 import type { Tree } from "@/lib/tree";
 import { DotsMenu, ICONS } from "@/components/dots-menu";
 import { DrawingTree } from "@/components/drawing-tree";
+import { MarkSpot, type Spot } from "@/components/mark-spot";
 
 export type MarkupCard = { id: string; reference: string; layers: string[]; done: number; inProgress: number; previewUrl: string | null };
 export type FeedItem = {
   id: string; name: string; done: boolean; pourDate: string | null; at: string;
   layerId: string; layerName: string; markupId: string; reference: string;
   photoUrl: string | null; photos: number; files: number;
+  /** The mark on its drawing, for the row's picture. */
+  spot: Spot | null;
 };
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
@@ -114,10 +117,14 @@ export function DashboardView({ nav, companyId, projectId, cards, feed, tree, ca
               <h2 className="text-[19px] font-extrabold lg:text-[22px]">Latest</h2>
               <span className="text-sm text-muted">Newest first</span>
             </div>
-            <div className="mt-2.5 flex flex-col rounded-[22px] border border-line-soft bg-cream px-3.5 py-1 lg:hidden">
-              {feed.slice(0, more ? feed.length : 6).map((f) => (
-                <Link key={f.id} href={markHref(f)} className="flex items-center gap-3 border-b border-[#EEE9DF] py-3 text-ink no-underline last:border-b-0 hover:text-ink">
-                  {thumb(f, "size-14 shrink-0 rounded-[14px]")}
+            <div className="mt-2.5 flex flex-col rounded-[22px] border border-line-soft bg-cream px-3.5 py-1 lg:mt-3 lg:px-2 lg:py-2">
+              {feed.slice(0, more ? feed.length : 10).map((f) => (
+                <Link key={f.id} href={markHref(f)} className="flex items-center gap-3 border-b border-[#EEE9DF] py-3 text-ink no-underline last:border-b-0 hover:text-ink lg:gap-4 lg:rounded-2xl lg:border-b-0 lg:px-2.5 lg:py-2.5 lg:hover:bg-paper">
+                  {f.spot ? (
+                    <MarkSpot spot={f.spot} done={f.done} className="size-16 shrink-0 overflow-hidden rounded-[14px] border border-line-soft lg:h-20 lg:w-32" />
+                  ) : (
+                    thumb(f, "size-16 shrink-0 rounded-[14px] lg:h-20 lg:w-32")
+                  )}
                   <span className="flex min-w-0 grow flex-col gap-[3px]">
                     <span className="flex items-center gap-2">
                       <span className="truncate text-[17px] font-extrabold">{f.name}</span>
@@ -126,34 +133,17 @@ export function DashboardView({ nav, companyId, projectId, cards, feed, tree, ca
                     {where(f)}
                     {feedMeta(f)}
                   </span>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="hidden shrink-0 text-muted lg:block">
+                    <path d="m9 6 6 6-6 6" />
+                  </svg>
                 </Link>
               ))}
-              {feed.length > 6 ? (
+              {feed.length > 10 ? (
                 <button type="button" onClick={() => setMore((m) => !m)} className="h-12 border-t border-[#EEE9DF] text-[15px] font-bold text-indigo">
                   {more ? "Show fewer" : "Show more"}
                 </button>
               ) : null}
             </div>
-            <div className="mt-3 hidden grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3.5 lg:grid">
-              {feed.slice(0, more ? feed.length : 12).map((f) => (
-                <Link key={f.id} href={markHref(f)} className="flex flex-col overflow-hidden rounded-[22px] border border-line-soft bg-cream text-ink no-underline hover:border-indigo hover:text-ink">
-                  {thumb(f, "h-[120px] w-full")}
-                  <span className="flex flex-col gap-1 p-3.5">
-                    <span className="flex items-center justify-between gap-2">
-                      <span className="truncate text-[17px] font-extrabold">{f.name}</span>
-                      {statusPill(f.done)}
-                    </span>
-                    {where(f)}
-                    {feedMeta(f)}
-                  </span>
-                </Link>
-              ))}
-            </div>
-            {feed.length > 12 ? (
-              <button type="button" onClick={() => setMore((m) => !m)} className="mt-3 hidden h-11 rounded-full border-2 border-line bg-cream px-5 text-[15px] font-bold hover:border-indigo lg:inline-flex lg:items-center">
-                {more ? "Show fewer" : "Show more"}
-              </button>
-            ) : null}
           </section>
         ) : cards.length ? (
           <p className="mt-6 text-[15px] text-muted">No marks yet. Open a drawing in Markups and add your first one.</p>

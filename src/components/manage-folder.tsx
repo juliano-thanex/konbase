@@ -161,7 +161,7 @@ export function ManageFolder({
         role="dialog"
         aria-modal="true"
         aria-label={`Manage ${where}`}
-        className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-cream lg:inset-auto lg:top-1/2 lg:left-1/2 lg:max-h-[min(820px,88dvh)] lg:w-[min(920px,calc(100vw-64px))] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[28px] lg:shadow-[0_20px_60px_rgba(26,25,23,0.25)]"
+        className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-cream lg:inset-auto lg:top-1/2 lg:left-1/2 lg:max-h-[min(820px,88dvh)] lg:w-[min(760px,calc(100vw-64px))] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[28px] lg:shadow-[0_20px_60px_rgba(26,25,23,0.25)]"
       >
         <div className="flex items-center gap-3 border-b border-line-soft px-4 pt-[max(env(safe-area-inset-top),12px)] pb-3 lg:px-7 lg:pt-5 lg:pb-4">
           <div className="flex min-w-0 grow flex-col">
@@ -196,7 +196,7 @@ export function ManageFolder({
           </div>
           {!drawings.length ? <p className="mt-2 text-[15px] text-muted">No drawings here yet.</p> : null}
 
-        <div className="mt-3 grid gap-3 lg:grid-cols-2">
+        <div className="mt-3 flex flex-col gap-3">
           {drawings.map((d, i) => {
             const label = ownName(tree, d) || (drawings.length > 1 ? `Drawing ${i + 1}` : "Drawing");
             return (
