@@ -119,3 +119,4 @@ Project > Markup (an uploaded drawing page with the user's own free-text referen
 - **Dashboard Latest:** one card per mark, stacked as rows with space between, newest first, on phone and laptop. Each row's picture is a crop of the drawing with the mark drawn on it, so you see where it is. Rows are easier to read than cards.
 - **Manage drawings:** listed one under another as rows, not side by side.
 - **Markups in the side menu:** tapping Markups opens and closes the folder tree (remembered on the device). It has no dots. Admins add a top folder with **+ Folder** under the last folder, on the side menu and on the phone's Markups page.
+- **Photo stamp:** lines in order: project and address, date and time, location, reference, then the note at the bottom. The note wraps within the left half of the photo (up to 5 lines) so it never runs into the logo. The Konbase logo is bigger (two lines tall) and sits bottom right.

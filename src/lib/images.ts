@@ -2,7 +2,7 @@
 
 /**
  * Photo prep on the device: shrink to about 2000px on the long edge, read the EXIF date,
- * and stamp the bottom with project and address, date and time, location and reference.
+ * and stamp the bottom with project and address, date and time, location, reference and note.
  */
 
 /** What goes on a photo stamp; the date and time are added from the photo. */
@@ -33,54 +33,93 @@ export async function prepareImage(file: File, longEdge = 2000, stamp?: PhotoSta
   }
 }
 
-/** A dark strip along the bottom: project and address, date and time, location, the photo's note, reference, with the Konbase logo bottom right. */
+/**
+ * A dark strip along the bottom: project and address, date and time, location, reference, then the photo's note.
+ * The Konbase logo sits bottom right. The note wraps within the left half so it never runs into the logo,
+ * and any other line that shares height with the logo stops short of it.
+ */
 function drawStamp(ctx: CanvasRenderingContext2D, w: number, h: number, stamp: PhotoStamp, at: Date) {
   const size = Math.max(14, Math.round(Math.min(w, h) * 0.032));
   const pad = Math.round(size * 0.75);
   const gap = Math.round(size * 0.35);
   const font = '"Helvetica Neue", Helvetica, Arial, sans-serif';
   const when = `${at.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}, ${at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
-  const rows = [
+
+  // Logo: a tile two lines tall with the name beside it.
+  const tile = Math.round(size * 2.2);
+  const nameSize = Math.round(size * 1.45);
+  ctx.font = `800 ${nameSize}px ${font}`;
+  const nameGap = Math.round(size * 0.5);
+  const brandW = tile + nameGap + ctx.measureText("Konbase").width;
+
+  const lines: { text: string; weight: number }[] = [
     { text: stamp.site ?? "", weight: 700 },
     { text: when, weight: 500 },
     { text: stamp.location, weight: 500 },
-    { text: stamp.note?.trim() ? `Note: ${stamp.note.trim()}` : "", weight: 600 },
     { text: stamp.reference, weight: 800 },
   ].filter((r) => r.text);
-  const band = rows.length * size + (rows.length - 1) * gap + pad * 2;
+  const note = stamp.note?.trim().replace(/\s+/g, " ");
+  if (note) {
+    ctx.font = `600 ${size}px ${font}`;
+    for (const text of wrap(ctx, `Note: ${note}`, w / 2 - pad, 5)) lines.push({ text, weight: 600 });
+  }
 
+  const textH = lines.length * size + Math.max(0, lines.length - 1) * gap;
+  const band = Math.max(textH, tile) + pad * 2;
   ctx.fillStyle = "rgba(20, 20, 18, 0.62)";
   ctx.fillRect(0, h - band, w, band);
-  ctx.fillStyle = "#FFFFFF";
-  ctx.textBaseline = "top";
-  // Konbase logo and name, bottom right, on the same line as the reference (the last row).
-  const lastTop = h - band + pad + (rows.length - 1) * (size + gap);
-  const tile = Math.round(size * 1.2);
-  ctx.font = `800 ${Math.round(size * 0.9)}px ${font}`;
-  const nameW = ctx.measureText("Konbase").width;
-  const brandW = tile + Math.round(size * 0.4) + nameW;
+
+  const logoTop = h - pad - tile;
   const bx = w - pad - brandW;
-  drawLogo(ctx, bx, lastTop + size / 2 - tile / 2, tile);
+  drawLogo(ctx, bx, logoTop, tile);
   ctx.fillStyle = "#FFFFFF";
   ctx.textBaseline = "middle";
-  ctx.fillText("Konbase", bx + tile + Math.round(size * 0.4), lastTop + size / 2);
-  ctx.textBaseline = "top";
+  ctx.font = `800 ${nameSize}px ${font}`;
+  ctx.fillText("Konbase", bx + tile + nameGap, logoTop + tile / 2);
 
-  // Only the reference row shares its line with the logo, so only it stops short.
+  // Text sits at the bottom of the strip, lined up with the logo's bottom edge.
+  ctx.textBaseline = "top";
   const full = w - pad * 2;
-  const beside = full - brandW - pad;
-  rows.forEach((r, i) => {
-    const top = h - band + pad + i * (size + gap);
-    const max = i === rows.length - 1 ? beside : full;
+  const beside = bx - pad * 2;
+  const first = h - pad - textH;
+  lines.forEach((r, i) => {
+    const top = first + i * (size + gap);
+    const max = top + size > logoTop ? beside : full;
     ctx.font = `${r.weight} ${size}px ${font}`;
-    // Shorten with an ellipsis if it does not fit.
-    let line = r.text;
-    if (ctx.measureText(line).width > max) {
-      while (line.length > 1 && ctx.measureText(`${line}…`).width > max) line = line.slice(0, -1);
-      line = `${line.trimEnd()}…`;
-    }
-    ctx.fillText(line, pad, top);
+    ctx.fillText(fit(ctx, r.text, max), pad, top);
   });
+}
+
+/** Shorten with an ellipsis if it does not fit. */
+function fit(ctx: CanvasRenderingContext2D, text: string, max: number) {
+  if (ctx.measureText(text).width <= max) return text;
+  let line = text;
+  while (line.length > 1 && ctx.measureText(`${line}…`).width > max) line = line.slice(0, -1);
+  return `${line.trimEnd()}…`;
+}
+
+/** Break text into lines no wider than max, at most `most` lines (the last one shortened if needed). */
+function wrap(ctx: CanvasRenderingContext2D, text: string, max: number, most: number) {
+  const out: string[] = [];
+  let line = "";
+  for (const word of text.split(" ")) {
+    const next = line ? `${line} ${word}` : word;
+    if (ctx.measureText(next).width <= max) { line = next; continue; }
+    if (line) out.push(line);
+    line = word;
+    // A single word longer than the line: cut it.
+    while (ctx.measureText(line).width > max && line.length > 1) {
+      let cut = line.length - 1;
+      while (cut > 1 && ctx.measureText(line.slice(0, cut)).width > max) cut--;
+      out.push(line.slice(0, cut));
+      line = line.slice(cut);
+    }
+  }
+  if (line) out.push(line);
+  if (out.length <= most) return out;
+  const kept = out.slice(0, most);
+  kept[most - 1] = fit(ctx, `${kept[most - 1]} ${out.slice(most).join(" ")}`, max);
+  return kept;
 }
 
 /** The Konbase logo: indigo rounded tile, orange dot over two cream dots (public/logo.svg). */
