@@ -3,7 +3,11 @@ import type { Metadata } from "next";
 import { Logo } from "@/components/ui";
 import { SignInForm } from "./sign-in-form";
 
-export const metadata: Metadata = { title: "Sign in · Konbase" };
+export const metadata: Metadata = {
+  title: "Konbase · Progress markup and QA photos with one reference",
+  description:
+    "Mark construction progress on your drawings. Every photo is stamped with the date, the location and the same reference as the drawing, so quality checks and client sign-off are simple.",
+};
 
 export default function SignInPage() {
   return (
@@ -20,22 +24,24 @@ export default function SignInPage() {
           <span className="text-[28px] font-extrabold tracking-[-0.5px]">Konbase</span>
         </div>
         <div className="grow" />
-        <h1 className="max-w-[560px] text-[56px] leading-[1.05] font-extrabold tracking-[-1.6px]">
-          Every pour on the drawing. Dated, photographed, signed off.
+        <h1 className="max-w-[600px] text-[52px] leading-[1.05] font-extrabold tracking-[-1.5px]">
+          One reference on the drawing, the mark and every photo.
         </h1>
-        <p className="mt-6 max-w-[520px] text-[19px] leading-normal text-[#DCDDF7]">
-          Mark it on site from your phone. Check it from the office here.
+        <p className="mt-6 max-w-[540px] text-[19px] leading-normal text-[#DCDDF7]">
+          Quality checks now ask for drawings and photos that show the same reference for each element. Konbase does that for you.
         </p>
-        <div className="mt-10 flex flex-wrap gap-3">
-          <span className="flex h-10 items-center gap-2 rounded-full bg-cream/14 px-4 text-[15px] font-bold">
-            <span className="size-3 rounded-full bg-orange" />
-            In progress
-          </span>
-          <span className="flex h-10 items-center gap-2 rounded-full bg-cream/14 px-4 text-[15px] font-bold">
-            <span className="size-3 rounded-full bg-[#4CC27E]" />
-            Done
-          </span>
-        </div>
+        <ol className="mt-9 flex max-w-[540px] flex-col gap-3">
+          {[
+            "Mark the element on the drawing and give it a reference, like C12.",
+            "Take the photos. Each one is stamped with the date, the location and C12.",
+            "Keep the QA forms and delivery tickets on the same mark, ready to show the client.",
+          ].map((t, i) => (
+            <li key={t} className="flex items-start gap-3.5 rounded-[18px] bg-cream/10 px-4 py-3 text-[16px] leading-snug font-semibold">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-orange text-sm font-extrabold text-ink">{i + 1}</span>
+              {t}
+            </li>
+          ))}
+        </ol>
         <div className="grow" />
       </aside>
 
