@@ -106,7 +106,7 @@ Project > Markup (an uploaded drawing page with the user's own free-text referen
 
 ## Mark view and lighter screens (16 Dec 2026)
 
-- **Mark labels** are part of the drawing, like its own text: a fixed 1/110 of the page's long edge. Zoomed out they shrink with the drawing (never bigger than the marks); zoomed in they grow with it.
+- **Mark labels** are part of the drawing, like its own text: a fixed 1/160 of the page's long edge. Zoomed out they shrink with the drawing (never bigger than the marks); zoomed in they grow with it.
 - **Opening a mark** (tap it on the drawing, or pick it in the side tree) opens the mark on its own page: a back arrow to the layer, the drawing zoomed to that mark with only that mark shown, then its details. Back, or picking a layer, returns to the drawing.
 - **Side tree highlight:** only the exact place you are is highlighted in deep indigo: the mark if one is open, otherwise the layer. Folders are not highlighted.
 - **Dots menus** (folders and Markups) open a small floating card with a list: Folder, Move, Manage. Tap outside or pick one and it closes.

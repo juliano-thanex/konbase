@@ -716,10 +716,10 @@ const shapeSize = (type: ShapeType, pts: Pt[]) => {
 
 /**
  * Labels sit in the middle of their mark and are part of the drawing, like its own text: a fixed
- * 1/110 of the page's long edge, so they shrink when zoomed out and grow when zoomed in, never
+ * 1/160 of the page's long edge, so they shrink when zoomed out and grow when zoomed in, never
  * outgrowing the marks. Labels never cover each other; bigger marks win. The selected mark always shows.
  */
-const LABEL_PART = 110;
+const LABEL_PART = 160;
 function planLabels(
   marks: { id: string; name: string; status: Status; items: { type: ShapeType; pts: Pt[] }[] }[],
   scr: (pts: Pt[]) => Pt[],
