@@ -52,25 +52,25 @@ function drawStamp(ctx: CanvasRenderingContext2D, w: number, h: number, stamp: P
   ctx.fillRect(0, h - band, w, band);
   ctx.fillStyle = "#FFFFFF";
   ctx.textBaseline = "top";
-  // Konbase logo and name, bottom right of the strip.
-  const tile = Math.round(size * 1.5);
-  ctx.font = `800 ${Math.round(size * 0.95)}px ${font}`;
+  // Konbase logo and name, bottom right, on the same line as the reference (the last row).
+  const lastTop = h - band + pad + (rows.length - 1) * (size + gap);
+  const tile = Math.round(size * 1.2);
+  ctx.font = `800 ${Math.round(size * 0.9)}px ${font}`;
   const nameW = ctx.measureText("Konbase").width;
-  const brandW = tile + Math.round(size * 0.45) + nameW;
+  const brandW = tile + Math.round(size * 0.4) + nameW;
   const bx = w - pad - brandW;
-  const by = h - pad - tile;
-  drawLogo(ctx, bx, by, tile);
+  drawLogo(ctx, bx, lastTop + size / 2 - tile / 2, tile);
   ctx.fillStyle = "#FFFFFF";
   ctx.textBaseline = "middle";
-  ctx.fillText("Konbase", bx + tile + Math.round(size * 0.45), by + tile / 2);
+  ctx.fillText("Konbase", bx + tile + Math.round(size * 0.4), lastTop + size / 2);
   ctx.textBaseline = "top";
 
-  // Rows stop short of the logo on the lines it sits beside.
+  // Only the reference row shares its line with the logo, so only it stops short.
   const full = w - pad * 2;
   const beside = full - brandW - pad;
   rows.forEach((r, i) => {
     const top = h - band + pad + i * (size + gap);
-    const max = top + size > by ? beside : full;
+    const max = i === rows.length - 1 ? beside : full;
     ctx.font = `${r.weight} ${size}px ${font}`;
     // Shorten with an ellipsis if it does not fit.
     let line = r.text;
