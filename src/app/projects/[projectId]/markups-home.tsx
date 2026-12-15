@@ -117,9 +117,9 @@ export function DashboardView({ nav, companyId, projectId, cards, feed, tree, ca
               <h2 className="text-[19px] font-extrabold lg:text-[22px]">Latest</h2>
               <span className="text-sm text-muted">Newest first</span>
             </div>
-            <div className="mt-2.5 flex flex-col rounded-[22px] border border-line-soft bg-cream px-3.5 py-1 lg:mt-3 lg:px-2 lg:py-2">
+            <div className="mt-2.5 flex flex-col gap-2.5 lg:mt-3 lg:gap-3">
               {feed.slice(0, more ? feed.length : 10).map((f) => (
-                <Link key={f.id} href={markHref(f)} className="flex items-center gap-3 border-b border-[#EEE9DF] py-3 text-ink no-underline last:border-b-0 hover:text-ink lg:gap-4 lg:rounded-2xl lg:border-b-0 lg:px-2.5 lg:py-2.5 lg:hover:bg-paper">
+                <Link key={f.id} href={markHref(f)} className="flex items-center gap-3 rounded-[20px] border border-line-soft bg-cream p-3 text-ink no-underline shadow-[0_1px_2px_rgba(26,25,23,0.04)] hover:border-indigo hover:text-ink lg:gap-4 lg:p-3.5">
                   {f.spot ? (
                     <MarkSpot spot={f.spot} done={f.done} className="size-16 shrink-0 overflow-hidden rounded-[14px] border border-line-soft lg:h-20 lg:w-32" />
                   ) : (
@@ -139,7 +139,7 @@ export function DashboardView({ nav, companyId, projectId, cards, feed, tree, ca
                 </Link>
               ))}
               {feed.length > 10 ? (
-                <button type="button" onClick={() => setMore((m) => !m)} className="h-12 border-t border-[#EEE9DF] text-[15px] font-bold text-indigo">
+                <button type="button" onClick={() => setMore((m) => !m)} className="h-12 rounded-full border-2 border-line bg-cream text-[15px] font-bold text-indigo hover:border-indigo">
                   {more ? "Show fewer" : "Show more"}
                 </button>
               ) : null}
