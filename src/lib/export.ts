@@ -9,8 +9,8 @@ import { bbox, shapesOf, toPage, type Layer, type Mark, type PageViewport, type 
 
 /**
  * Download as a ZIP: one mark, one layer or the whole drawing, laid out as
- *   {Location}/
- *     {Location} - all marks.csv
+ *   {ZIP name}/            (Location, Location - Layer, or Location - Layer - Reference)
+ *     {ZIP name} - all marks.csv
  *     {Layer}/{Location} - {Layer}.pdf   (the drawing with only that layer's marks)
  *     {Layer}/{Reference}/{Reference} - card.pdf
  *     {Layer}/{Reference}/Photos/{Reference} - 1.jpg
@@ -97,7 +97,9 @@ export async function buildExport(input: ExportInput, onProgress: (p: ExportProg
   const { scope, markup } = input;
   const supabase = createClient();
   const loc = cleanName(markup.reference);
-  const fileName = `${exportName(input)}.zip`;
+  // The top folder has the ZIP's own name, so unzipping gives a folder called exactly that.
+  const root = exportName(input);
+  const fileName = `${root}.zip`;
 
   // 1. Which marks.
   const inScope = input.marks.filter((m) =>
@@ -132,7 +134,7 @@ export async function buildExport(input: ExportInput, onProgress: (p: ExportProg
   const who = (uid: string | null) => (uid ? people.get(uid) ?? "" : "");
 
   // 3. Where each file goes.
-  const folderOf = (m: MarkRow) => `${loc}/${cleanName(layerOf.get(m.layer_id)?.name ?? "Layer")}/${cleanName(m.name)}`;
+  const folderOf = (m: MarkRow) => `${root}/${cleanName(layerOf.get(m.layer_id)?.name ?? "Layer")}/${cleanName(m.name)}`;
   type Job = { url?: string; path: string; zipPath: string; bucket: "photos" | "files"; markId: string };
   const jobs: Job[] = [];
   const byMark = new Map<string, { photos: Job[]; docs: Job[] }>();
@@ -190,7 +192,7 @@ export async function buildExport(input: ExportInput, onProgress: (p: ExportProg
   for (const lid of layerIds) {
     const lname = cleanName(layerOf.get(lid)?.name ?? "Layer");
     onProgress({ text: `Drawing the ${lname} markup`, done, total });
-    const path = `${loc}/${lname}/${loc} - ${lname}.pdf`;
+    const path = `${root}/${lname}/${loc} - ${lname}.pdf`;
     try {
       if (!src) throw new Error("Unreadable drawing");
       add(path, await markedDrawing(src, markup.page_number, marks.filter((m) => m.layer_id === lid)));
@@ -266,10 +268,10 @@ export async function buildExport(input: ExportInput, onProgress: (p: ExportProg
     m.notes ?? "",
     String(byMark.get(m.id)!.photos.length),
     byMark.get(m.id)!.docs.map((j) => j.zipPath.split("/").pop()).join("; "),
-    folderOf(m).slice(loc.length + 1),
+    folderOf(m).slice(root.length + 1),
   ]);
   const csv = "﻿" + [head, ...rows].map((r) => r.map((c) => (/[",\n\r]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(",")).join("\r\n");
-  add(`${loc}/${loc} - all marks.csv`, new TextEncoder().encode(csv), true);
+  add(`${root}/${root} - all marks.csv`, new TextEncoder().encode(csv), true);
   tick("Packing the ZIP");
 
   zip.end();
