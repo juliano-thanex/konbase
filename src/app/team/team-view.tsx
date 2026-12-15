@@ -366,12 +366,16 @@ function PersonCard({
   const [picked, setPicked] = useState<string[]>(access.map((a) => a.project_id));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Asked on the card itself, not with a browser pop-up (home screen apps and some browsers block those).
+  const [confirming, setConfirming] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const mixed = person.role !== "admin" && new Set(access.map((a) => asLevel(a.role))).size > 1;
 
   function toggle() {
     setLevel(startLevel);
     setPicked(access.map((a) => a.project_id));
     setError(null);
+    setConfirming(false);
     onOpen();
   }
 
@@ -407,10 +411,14 @@ function PersonCard({
   }
 
   async function remove() {
-    if (!window.confirm(person.is_me ? `Leave ${companyName}? You lose all its projects.` : `Remove ${person.email} from the team? They can no longer open any ${companyName} project.`)) return;
     setError(null);
+    setRemoving(true);
     const { error: e } = await createClient().from("company_members").delete().eq("company_id", companyId).eq("user_id", person.user_id);
-    if (e) return setError(e.message.includes("at least one admin") ? "Your team needs at least one admin. Make someone else an admin first." : "Could not remove them. Try again.");
+    setRemoving(false);
+    if (e) {
+      setConfirming(false);
+      return setError(e.message.includes("at least one admin") ? "Your team needs at least one admin. Make someone else an admin first." : "Could not remove them. Try again.");
+    }
     onRemoved();
   }
 
@@ -448,10 +456,27 @@ function PersonCard({
               Save
             </button>
             <span className="grow" />
-            <button type="button" disabled={onlyAdmin} onClick={remove} className="h-12 rounded-full px-4 text-[15px] font-bold text-orange-dark hover:text-ink disabled:opacity-40">
+            <button type="button" disabled={onlyAdmin || confirming} onClick={() => setConfirming(true)} className="h-12 rounded-full px-4 text-[15px] font-bold text-orange-dark hover:text-ink disabled:opacity-40">
               {person.is_me ? "Leave the team" : "Remove from team"}
             </button>
           </div>
+          {confirming ? (
+            <div className="mt-3 rounded-[18px] border-2 border-orange bg-orange-tint p-4">
+              <p className="text-base font-extrabold">{person.is_me ? `Leave ${companyName}?` : `Remove ${person.email}?`}</p>
+              <p className="mt-1 text-[15px]">
+                {person.is_me ? "You lose every project in it." : `They can no longer open any ${companyName} project. Their marks and photos stay.`}
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" onClick={remove} disabled={removing} className="flex h-12 grow items-center justify-center gap-2 rounded-full bg-orange-dark px-5 text-base font-bold text-white disabled:opacity-60 sm:grow-0">
+                  {removing ? <ButtonDots /> : null}
+                  {person.is_me ? "Yes, leave" : "Yes, remove"}
+                </button>
+                <button type="button" onClick={() => setConfirming(false)} className="h-12 grow rounded-full border-2 border-line bg-white px-5 text-base font-bold hover:border-indigo sm:grow-0">
+                  {person.is_me ? "Stay" : "Keep them"}
+                </button>
+              </div>
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>
