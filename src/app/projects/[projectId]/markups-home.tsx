@@ -6,6 +6,7 @@ import { AppShell } from "@/components/app-shell";
 import type { Nav } from "@/lib/nav";
 import { dayMonth } from "@/lib/marks";
 import type { Tree } from "@/lib/tree";
+import { DotsMenu, ICONS } from "@/components/dots-menu";
 import { DrawingTree } from "@/components/drawing-tree";
 
 export type MarkupCard = { id: string; reference: string; layers: string[]; done: number; inProgress: number; previewUrl: string | null };
@@ -165,7 +166,6 @@ export function DashboardView({ nav, companyId, projectId, cards, feed, tree, ca
 /** Markups: the drawings as a tree, Block > Level > layers. Tap a layer to open it. */
 export function MarkupsView({ nav, companyId, projectId, cards, tree: initialTree, canEdit, isAdmin }: HomeProps) {
   const [tree, setTree] = useState(initialTree);
-  const [topMenu, setTopMenu] = useState(false);
   const [topAdd, setTopAdd] = useState(false);
 
   return (
@@ -173,20 +173,8 @@ export function MarkupsView({ nav, companyId, projectId, cards, tree: initialTre
       <div className="flex w-full flex-col px-5 pb-16 lg:mx-auto lg:max-w-[760px] lg:px-10 lg:pt-9 lg:pb-12">
         <div className="mt-[22px] flex flex-wrap items-center gap-3.5 lg:mt-0">
           <h1 className="mr-auto text-[32px] font-extrabold tracking-[-0.8px] lg:text-[34px]">Markups</h1>
-          {canEdit ? (
-            <button type="button" aria-label="More for Markups" aria-expanded={topMenu} onClick={() => setTopMenu((o) => !o)} className="flex size-12 items-center justify-center rounded-full border-2 border-line bg-white text-ink lg:hidden">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
-            </button>
-          ) : null}
+          {canEdit ? <span className="lg:hidden"><DotsMenu big label="More for Markups" items={[{ label: "Folder", icon: ICONS.folder, onClick: () => setTopAdd(true) }]} /></span> : null}
         </div>
-        {topMenu ? (
-          <div className="mt-3 grid grid-cols-3 gap-1.5 lg:hidden">
-            <button type="button" onClick={() => { setTopMenu(false); setTopAdd(true); }} aria-label="New top folder, like a block" className="flex h-[58px] flex-col items-center justify-center gap-1 rounded-2xl border-2 border-line bg-white text-[13px] font-bold text-ink">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5zM12 11v6M9 14h6" /></svg>
-              Folder
-            </button>
-          </div>
-        ) : null}
         <p className="mt-1 text-[15px] text-muted">Open a folder, then tap a layer or a mark. Use the dots for everything else.</p>
 
         {!cards.length && !tree.folders.length ? (

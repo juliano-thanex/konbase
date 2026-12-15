@@ -103,3 +103,11 @@ Project > Markup (an uploaded drawing page with the user's own free-text referen
   - **Delete folder** (admins, empty folders only).
 - The drawing screen no longer has an Edit button; that all lives in Manage.
 - The add button inside a layer just says **+ Mark**.
+
+## Mark view and lighter screens (16 Dec 2026)
+
+- **Mark labels** on the drawing are one small, steady size on screen (readable at Fit) and do not grow when you zoom in.
+- **Opening a mark** (tap it on the drawing, or pick it in the side tree) opens the mark on its own page: a back arrow to the layer, the drawing zoomed to that mark with only that mark shown, then its details. Back, or picking a layer, returns to the drawing.
+- **Side tree highlight:** only the exact place you are is highlighted in deep indigo: the mark if one is open, otherwise the layer. Folders are not highlighted.
+- **Dots menus** (folders and Markups) open a small floating card with a list: Folder, Move, Manage. Tap outside or pick one and it closes.
+- **Mark card:** Photos has two round icon buttons in its header (camera with + to take photos, gallery with + to add from the phone or computer). Documents has a round + button. Download and Delete sit side by side with one word each.

@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { DotsMenu, ICONS } from "@/components/dots-menu";
 import { ManageFolder } from "@/components/manage-folder";
 import { drawingCount, folderCount, folderDrawings, folderPath, moveTargets, subFolders, type Tree, type TreeDrawing, type TreeFolder, type TreeLayer } from "@/lib/tree";
 
@@ -39,7 +40,6 @@ const openKey = (projectId: string) => `kb:tree-open:${projectId}`;
 export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onPickMark, onDrawingChanged, topAdd, onTopAddDone, onNavigate, canEdit, isAdmin, roomy }: Props) {
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [adding, setAdding] = useState<string | null>(null);
-  const [menu, setMenu] = useState<string | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
   const [managing, setManaging] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -100,8 +100,6 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onP
     if (parentId) toggle(parentId, true);
   }
 
-  const openDrawing = current ? tree.drawings.find((d) => d.id === current.markupId) ?? null : null;
-  const onPath = new Set(openDrawing ? folderPath(tree, openDrawing.folderId).map((f) => f.id) : []);
   const rowH = roomy ? "min-h-[52px]" : "min-h-11";
   const text = roomy ? "text-[17px]" : "text-[15px]";
 
@@ -124,9 +122,9 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onP
                 onNavigate?.();
               }}
               aria-current={on ? "true" : undefined}
-              className={`flex min-h-10 items-center gap-2 rounded-lg pr-2 pl-2 no-underline ${on ? "bg-indigo-tint text-indigo-dark hover:text-indigo-dark" : "text-ink hover:bg-paper hover:text-ink"}`}
+              className={`flex min-h-11 items-center gap-2 rounded-xl pr-2 pl-2.5 no-underline ${on ? "bg-indigo text-white hover:text-white" : "text-ink hover:bg-paper hover:text-ink"}`}
             >
-              <span className={`size-2 shrink-0 rotate-45 rounded-[2px] ${m.done ? "bg-green" : "bg-orange"}`} aria-hidden="true" />
+              <span className={`size-2 shrink-0 rotate-45 rounded-[2px] ${m.done ? "bg-green" : "bg-orange"} ${on ? "ring-2 ring-white" : ""}`} aria-hidden="true" />
               <span className={`min-w-0 grow truncate text-[14px] ${on ? "font-bold" : "font-medium"}`}>{m.name}</span>
               <span className="sr-only">{m.done ? "Done" : "In progress"}</span>
             </Link>
@@ -137,7 +135,7 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onP
   }
 
   function layerRow(d: TreeDrawing, l: TreeLayer) {
-    const on = current?.markupId === d.id && current.layerId === l.id;
+    const on = current?.markupId === d.id && current.layerId === l.id && !current.markId;
     const here = current?.markupId === d.id && !!onPickLayer;
     const o = open.has(l.id);
     return (
@@ -178,38 +176,26 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onP
     const { inline, named } = folderDrawings(tree, f.id);
     const subs = subFolders(tree, f.id);
     const c = folderCount(tree, f.id);
-    const here = onPath.has(f.id);
     return (
       <div key={f.id}>
         <div className="flex items-center">
-          <button type="button" onClick={() => toggle(f.id)} aria-expanded={o} className={`flex ${rowH} min-w-0 grow items-center gap-2 rounded-xl pr-2 pl-1 text-left ${here ? "bg-indigo-tint text-indigo-dark" : "text-ink hover:bg-paper"}`}>
+          <button type="button" onClick={() => toggle(f.id)} aria-expanded={o} className={`flex ${rowH} min-w-0 grow items-center gap-2 rounded-xl pr-2 pl-1 text-left text-ink hover:bg-paper`}>
             <Chevron open={o} />
             <FolderIcon open={o} />
             <span className={`min-w-0 grow truncate ${text} font-extrabold`}>{f.name}</span>
             {c.total ? <Count done={c.done} total={c.total} /> : null}
           </button>
           {canEdit ? (
-            <button type="button" aria-label={`More for ${f.name}`} aria-expanded={menu === f.id} onClick={() => { setMenu(menu === f.id ? null : f.id); setMoving(null); }} className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-paper hover:text-ink">
-              <DotsIcon />
-            </button>
+            <DotsMenu
+              label={`More for ${f.name}`}
+              items={[
+                { label: "Folder", icon: ICONS.folder, onClick: () => { setMoving(null); setAdding(f.id); toggle(f.id, true); } },
+                ...(isAdmin ? [{ label: "Move", icon: ICONS.move, onClick: () => setMoving(f.id) }] : []),
+                { label: "Manage", icon: ICONS.manage, onClick: () => { setMoving(null); setManaging(f.id); } },
+              ]}
+            />
           ) : null}
         </div>
-
-        {menu === f.id ? (
-          <div className={`my-1 mr-2 ml-7 grid gap-1.5 ${isAdmin ? "grid-cols-3" : "grid-cols-2"}`}>
-            <button type="button" aria-label={`New folder inside ${f.name}`} onClick={() => { setMenu(null); setAdding(f.id); toggle(f.id, true); }} className={tile}>
-              <TileIcon d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5zM12 11v6M9 14h6" /> Folder
-            </button>
-            {isAdmin ? (
-              <button type="button" aria-label={`Move ${f.name}`} onClick={() => { setMenu(null); setMoving(f.id); }} className={tile}>
-                <TileIcon d="M5 12h14M13 6l6 6-6 6" /> Move
-              </button>
-            ) : null}
-            <button type="button" aria-label={`Manage ${f.name}`} onClick={() => { setMenu(null); setManaging(f.id); }} className={`${tileBase} border-indigo bg-indigo text-white hover:bg-indigo-dark`}>
-              <TileIcon d="M4 6h16M4 12h16M4 18h10" /> Manage
-            </button>
-          </div>
-        ) : null}
 
         {moving === f.id ? (
           <div className="my-1 mr-2 ml-7 rounded-2xl border-2 border-indigo bg-white p-1.5">
@@ -249,7 +235,7 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onP
     const c = drawingCount(d);
     return (
       <div key={d.id}>
-        <button type="button" onClick={() => toggle(d.id)} aria-expanded={o} className={`flex ${rowH} w-full items-center gap-2 rounded-xl pr-2 pl-1 text-left ${current?.markupId === d.id ? "bg-indigo-tint text-indigo-dark" : "text-ink hover:bg-paper"}`}>
+        <button type="button" onClick={() => toggle(d.id)} aria-expanded={o} className={`flex ${rowH} w-full items-center gap-2 rounded-xl pr-2 pl-1 text-left text-ink hover:bg-paper`}>
           <Chevron open={o} />
           <SheetIcon />
           <span className={`min-w-0 grow truncate ${text} font-bold`}>{label}</span>
@@ -292,17 +278,6 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onP
 /** Children of a row, indented with a guide line so each level reads at a glance. */
 function Branch({ children }: { children: ReactNode }) {
   return <div className="ml-[18px] flex flex-col border-l-2 border-line-soft pl-1.5">{children}</div>;
-}
-
-const tileBase = "flex h-[58px] flex-col items-center justify-center gap-1 rounded-2xl border-2 text-[13px] font-bold no-underline";
-const tile = `${tileBase} border-line bg-white text-ink hover:border-indigo hover:text-ink`;
-
-function TileIcon({ d }: { d: string }) {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={d} />
-    </svg>
-  );
 }
 
 function NameInput({ label, placeholder, onDone }: { label: string; placeholder?: string; onDone: (name: string) => void }) {
@@ -355,15 +330,6 @@ function SheetIcon() {
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-muted">
       <path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z" />
       <path d="M14 3v5h5" />
-    </svg>
-  );
-}
-function DotsIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <circle cx="5" cy="12" r="2" />
-      <circle cx="12" cy="12" r="2" />
-      <circle cx="19" cy="12" r="2" />
     </svg>
   );
 }

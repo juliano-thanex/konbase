@@ -79,7 +79,6 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
   const [treeOpen, setTreeOpen] = useState(false);
   const [sideOpen, setSideOpen] = useState(true);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [sheetFull, setSheetFull] = useState(!!initialMarkId);
   // Every change in a marking session is a step, so Undo walks back one at a time.
   const [history, setHistory] = useState<Session[]>([]);
   const [savingShape, setSavingShape] = useState(false);
@@ -188,8 +187,7 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
     if (mode !== "view") cancelDraw();
     setLayerId(lid);
     setSelectedId(markId);
-    setFocusMarkId(markId);
-    setSheetFull(true);
+    setFocusMarkId(null);
   }
 
   function pickLayer(id: string) {
@@ -497,6 +495,37 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
     </>
   );
 
+  // ---------- one mark: its shapes on the drawing on top, then its details ----------
+  const markView = mode === "view" && selected;
+  const backToDrawing = () => { setFocusMarkId(null); setSelectedId(null); };
+  const markCrop = selected ? (
+    <div className="relative h-[300px] overflow-hidden rounded-[22px] border border-line-soft bg-[#ECE8DF] lg:h-[380px]">
+      <DrawingView
+        key={selected.id}
+        pdfPath={markup.pdf_path}
+        pageNumber={markup.page_number}
+        pageW={markup.page_width}
+        pageH={markup.page_height}
+        previewUrl={previewUrl}
+        marks={shown.filter((m) => m.id === selected.id)}
+        selectedId={selected.id}
+        focusId={selected.id}
+        mode="view"
+        onViewport={setVp}
+        desktopControls
+      />
+    </div>
+  ) : null;
+  const markPage = selected ? (
+    <div className="mx-auto flex w-full max-w-[720px] flex-col gap-4">
+      <button type="button" onClick={backToDrawing} className="flex h-11 items-center gap-2 self-start rounded-full border-2 border-line bg-white pr-4 pl-2.5 text-[15px] font-bold hover:border-indigo">
+        <BackIcon /> {layer.name}
+      </button>
+      {markCrop}
+      <div className="rounded-[22px] bg-paper">{markSheet(false)}</div>
+    </div>
+  ) : null;
+
   // ---------- desktop ----------
   if (isDesktop) {
     let body: React.ReactNode;
@@ -606,8 +635,14 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
               />
             </aside>
           ) : null}
-          <div className="relative min-h-0 min-w-0 flex-1">{drawingView}</div>
-          <aside className="w-[400px] shrink-0 overflow-y-auto border-l border-line-soft bg-paper p-6">{body}</aside>
+          {markView ? (
+            <main className="min-h-0 min-w-0 flex-1 overflow-y-auto px-8 py-6">{markPage}</main>
+          ) : (
+            <>
+              <div className="relative min-h-0 min-w-0 flex-1">{drawingView}</div>
+              <aside className="w-[400px] shrink-0 overflow-y-auto border-l border-line-soft bg-paper p-6">{body}</aside>
+            </>
+          )}
         </div>
         {dialogs}
       </div>
@@ -687,19 +722,20 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
     );
   } else if (selected) {
     overlay = (
-      <div className={`absolute inset-x-0 bottom-0 z-20 flex flex-col rounded-t-[26px] bg-paper shadow-[0_-8px_30px_rgba(26,25,23,0.2)] ${sheetFull ? "max-h-[92dvh]" : "max-h-[48dvh]"} ${sheetSide}`}>
-        <div className="flex items-center justify-between px-3 pt-1.5">
-          <span className="w-11" />
-          <button type="button" aria-label={sheetFull ? "Show less" : "Show more"} onClick={() => setSheetFull((f) => !f)} className="flex h-11 w-24 items-center justify-center short:hidden">
-            <span className="h-[5px] w-11 rounded-full bg-[#CFC8B8]" />
+      <div className="absolute inset-0 z-20 flex flex-col bg-paper">
+        <div className={`flex items-center gap-2.5 border-b border-line-soft bg-cream px-3 pb-2 ${topPad}`}>
+          <button type="button" aria-label={`Back to ${layer.name}`} onClick={backToDrawing} className="flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-line bg-white">
+            <BackIcon />
           </button>
-          <button type="button" aria-label="Close" onClick={() => { setSelectedId(null); setSheetFull(false); }} className="flex size-11 items-center justify-center rounded-full">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
-              <path d="M6 6l12 12M18 6 6 18" />
-            </svg>
-          </button>
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate text-[17px] font-extrabold">{selected.name}</span>
+            <span className="truncate text-[13px] text-muted">{layer.name} · {trail.join(" › ")}</span>
+          </div>
         </div>
-        <div className={`overflow-y-auto px-5 ${bottomPad}`}>{markSheet(false)}</div>
+        <div className={`min-h-0 grow overflow-y-auto px-4 pt-4 ${bottomPad}`}>
+          {markCrop}
+          <div className="mt-4">{markSheet(false)}</div>
+        </div>
       </div>
     );
   } else if (chrome) {
@@ -759,7 +795,7 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
 
   return (
     <div className="fixed inset-0 overflow-hidden bg-[#ECE8DF]">
-      <div className="absolute inset-0">{drawingView}</div>
+      {markView ? null : <div className="absolute inset-0">{drawingView}</div>}
       {overlay}
       {treeOpen ? (
         <div className="fixed inset-0 z-40">

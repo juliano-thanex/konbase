@@ -8,7 +8,7 @@ import { datedLabel, dayMonth, longDate, shapesOf, type Mark, type Status } from
 import { ButtonDots } from "@/components/loading-logo";
 import { ErrorText } from "@/components/ui";
 import { StatusSwitch } from "./status-switch";
-import { CameraIcon, DocRows, FileAddIcon, FileIcon, ImageIcon } from "./mark-form";
+import { DocRows, FileIcon } from "./mark-form";
 import { DownloadIcon } from "./download-panel";
 import { PhotoViewer } from "./photo-viewer";
 import { pendingDocs, pendingPhotos, queueUploads, photoStamp, type PendingDoc } from "./uploads";
@@ -19,12 +19,13 @@ type Photo = { id: string; url: string | null; path?: string; waiting?: boolean 
 type FileRow = { id: string; name: string; storage_path: string; mime_type: string | null; created_at: string; waiting?: boolean };
 
 /** A titled block of the Mark card. */
-function Section({ title, count, children }: { title: string; count?: string; children: ReactNode }) {
+function Section({ title, count, action, children }: { title: string; count?: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="mt-3 rounded-[22px] border border-line-soft bg-cream p-4">
-      <div className="flex items-baseline justify-between gap-2">
+      <div className="flex min-h-11 items-center gap-2">
         <h3 className="text-[13px] font-extrabold tracking-[0.4px] text-muted uppercase">{title}</h3>
         {count ? <span className="text-sm text-muted">{count}</span> : null}
+        {action ? <span className="ml-auto flex items-center gap-1.5">{action}</span> : null}
       </div>
       {children}
     </section>
@@ -232,7 +233,22 @@ export function MarkSheet({
       </Section>
 
       {/* Photos */}
-      <Section title="Photos" count={photos === null ? "Loading" : String(allPhotos.length)}>
+      <Section
+        title="Photos"
+        count={photos === null ? "Loading" : String(allPhotos.length)}
+        action={
+          canEdit ? (
+            <>
+              <button type="button" aria-label="Take photos" title="Take photos" onClick={() => setCameraOpen(true)} className={`${roundBtn} bg-indigo text-white hover:bg-indigo-dark`}>
+                <Glyph d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 10.5v5M9.5 13h5" />
+              </button>
+              <button type="button" aria-label="Add photos from your gallery" title="Add from gallery" onClick={() => library.current?.click()} className={`${roundBtn} border-2 border-line bg-white text-ink hover:border-indigo`}>
+                <Glyph d="M13 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8M4 17l5-5 4 4 2-2 5 5M18 2.5v6M15 5.5h6" />
+              </button>
+            </>
+          ) : null
+        }
+      >
         {allPhotos.length ? (
           <div className={`mt-2.5 grid gap-2 ${compact ? "grid-cols-3" : "grid-cols-4"}`}>
             {shown.map((p, i) => {
@@ -254,14 +270,6 @@ export function MarkSheet({
         ) : null}
         {canEdit ? (
           <>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => setCameraOpen(true)} className={`${addBtn} bg-ink text-white`}>
-                <CameraIcon /> Take photos
-              </button>
-              <button type="button" onClick={() => library.current?.click()} className={`${addBtn} border-2 border-line bg-white hover:border-indigo`}>
-                <ImageIcon /> <span className="lg:hidden">From phone</span><span className="hidden lg:inline">From computer</span>
-              </button>
-            </div>
             {cameraOpen ? <Camera title={mark.name} subtitle={`${layerName} · ${location}`} onDone={(sh) => void addShots(sh)} onClose={() => setCameraOpen(false)} /> : null}
             <input ref={library} type="file" accept="image/*" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { void addPhotos(e.target.files); e.target.value = ""; }} />
           </>
@@ -269,7 +277,17 @@ export function MarkSheet({
       </Section>
 
       {/* Documents */}
-      <Section title="Documents" count={files === null ? "Loading" : String(allFiles.length)}>
+      <Section
+        title="Documents"
+        count={files === null ? "Loading" : String(allFiles.length)}
+        action={
+          canEdit ? (
+            <button type="button" aria-label="Add a document" title="Add a document" onClick={() => docInput.current?.click()} className={`${roundBtn} border-2 border-line bg-white text-ink hover:border-indigo`}>
+              <Glyph d="M12 5v14M5 12h14" />
+            </button>
+          ) : null
+        }
+      >
         {allFiles.length ? (
           <div className="mt-1.5 flex flex-col">
             {allFiles.map((f) =>
@@ -307,37 +325,34 @@ export function MarkSheet({
             {docs.length ? (
               <button type="button" onClick={saveDocs} disabled={busy} className={`${addBtn} mt-3 w-full bg-indigo text-white hover:bg-indigo-dark disabled:opacity-60`}>
                 {busy ? <ButtonDots /> : null}
-                {docs.length === 1 ? "Add this document" : `Add these ${docs.length} documents`}
+                Save
               </button>
-            ) : (
-              <button type="button" onClick={() => docInput.current?.click()} className={`${addBtn} mt-3 w-full border-2 border-dashed border-[#C9C2B2] bg-white hover:border-indigo`}>
-                <FileAddIcon /> Add a document
-              </button>
-            )}
+            ) : null}
             <input ref={docInput} type="file" accept="application/pdf,.pdf,image/*" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { const picked = pendingDocs(e.target.files); setDocs((d) => [...d, ...picked]); e.target.value = ""; }} />
           </>
         ) : null}
       </Section>
 
-      <button type="button" onClick={onDownload} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full border-2 border-line bg-white text-base font-bold hover:border-indigo">
-        <DownloadIcon /> Download {mark.name}
-      </button>
-
-      {isAdmin && onDeleted ? (
-        markConfirm ? (
-          <div className="rounded-[22px] border-2 border-[#E9B4AD] bg-[#FCE4E1] p-4">
-            <p className="text-[17px] font-extrabold text-[#7A2219]">Delete {mark.name}?</p>
-            <p className="mt-1 text-[15px] leading-snug text-[#7A2219]">The mark and every photo and document on it go for good. It cannot be undone.</p>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <button type="button" disabled={deleting} onClick={removeMark} className="h-[52px] rounded-full bg-[#B4372A] text-base font-extrabold text-white disabled:opacity-60">{deleting ? "Deleting" : "Delete for good"}</button>
-              <button type="button" disabled={deleting} onClick={() => setMarkConfirm(false)} className="h-[52px] rounded-full border-2 border-line bg-white text-base font-bold">Keep it</button>
-            </div>
-          </div>
-        ) : (
-          <button type="button" onClick={() => setMarkConfirm(true)} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full border-2 border-[#E9B4AD] bg-white text-base font-bold text-[#B4372A] hover:border-[#B4372A]">
-            <BinIcon /> Delete {mark.name}
+      <div className="mt-3 flex gap-2">
+        <button type="button" onClick={onDownload} className="flex h-12 grow basis-0 items-center justify-center gap-2 rounded-full border-2 border-line bg-white text-[15px] font-bold hover:border-indigo">
+          <DownloadIcon /> Download
+        </button>
+        {isAdmin && onDeleted && !markConfirm ? (
+          <button type="button" onClick={() => setMarkConfirm(true)} className="flex h-12 grow basis-0 items-center justify-center gap-2 rounded-full border-2 border-[#E9B4AD] bg-white text-[15px] font-bold text-[#B4372A] hover:border-[#B4372A]">
+            <BinIcon /> Delete
           </button>
-        )
+        ) : null}
+      </div>
+
+      {isAdmin && onDeleted && markConfirm ? (
+        <div className="mt-3 rounded-[22px] border-2 border-[#E9B4AD] bg-[#FCE4E1] p-4">
+          <p className="text-[17px] font-extrabold text-[#7A2219]">Delete {mark.name}?</p>
+          <p className="mt-1 text-[15px] leading-snug text-[#7A2219]">The mark and every photo and document on it go for good. It cannot be undone.</p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button type="button" disabled={deleting} onClick={removeMark} className="h-[52px] rounded-full bg-[#B4372A] text-base font-extrabold text-white disabled:opacity-60">{deleting ? "Deleting" : "Delete for good"}</button>
+            <button type="button" disabled={deleting} onClick={() => setMarkConfirm(false)} className="h-[52px] rounded-full border-2 border-line bg-white text-base font-bold">Keep it</button>
+          </div>
+        </div>
       ) : null}
 
       {error ? <ErrorText>{error}</ErrorText> : null}
@@ -346,6 +361,16 @@ export function MarkSheet({
         <PhotoViewer photos={allPhotos} index={Math.min(viewer, allPhotos.length - 1)} onIndex={setViewer} onClose={() => setViewer(null)} onDelete={isAdmin ? removePhoto : undefined} />
       ) : null}
     </div>
+  );
+}
+
+const roundBtn = "flex size-11 items-center justify-center rounded-full";
+
+function Glyph({ d }: { d: string }) {
+  return (
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={d} />
+    </svg>
   );
 }
 

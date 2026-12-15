@@ -519,7 +519,7 @@ export function DrawingView(props: Props) {
 
       {v
         ? (() => {
-            const plan = planLabels(visible, scr, selectedId, longEdge / 95, v.s);
+            const plan = planLabels(visible, scr, selectedId);
             return visible.map((m) => {
               const spot = plan.get(m.id);
               const sel = m.id === selectedId;
@@ -708,26 +708,23 @@ const shapeSize = (type: ShapeType, pts: Pt[]) => {
 };
 
 /**
- * Labels sit in the middle of their mark at one steady size, tied to the drawing like its own text
- * (about 1/95 of the page's long edge), so they grow and shrink with zoom. Too small to read: hidden.
+ * Labels sit in the middle of their mark at one steady screen size (readable at Fit, never bigger when
+ * zoomed in), so many marks do not clutter the drawing.
  * Labels never cover each other; bigger marks win. The selected mark always shows its label.
  */
+const LABEL_PX = 11;
 function planLabels(
   marks: { id: string; name: string; status: Status; items: { type: ShapeType; pts: Pt[] }[] }[],
   scr: (pts: Pt[]) => Pt[],
   selectedId: string | null | undefined,
-  pageFont: number,
-  scale: number,
 ): Map<string, { x: number; y: number; fs: number }> {
-  const base = Math.min(30, pageFont * scale);
   const out = new Map<string, { x: number; y: number; fs: number }>();
   const cands: { id: string; size: number; x: number; y: number; fs: number; w: number; h: number; sel: boolean }[] = [];
   for (const m of marks) {
     const shapes = m.items.filter((it) => it.type !== "text" && it.pts.length);
     if (!shapes.length) continue;
     const sel = m.id === selectedId;
-    const fs = sel ? Math.max(13, base) : base;
-    if (fs < 9) continue;
+    const fs = LABEL_PX;
     const biggest = shapes.reduce((a, b) => (shapeSize(b.type, b.pts) > shapeSize(a.type, a.pts) ? b : a));
     const [[x, y]] = scr([labelSpot(biggest.type, biggest.pts)]);
     const w = (m.name.length * 0.62 + 1.1 + (m.status === "done" ? 1.1 : 0)) * fs;

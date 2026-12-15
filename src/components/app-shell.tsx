@@ -8,6 +8,7 @@ import { Logo } from "@/components/ui";
 import type { Nav } from "@/lib/nav";
 import { rememberProject } from "@/lib/last-project";
 import { NameGate } from "@/components/name-gate";
+import { DotsMenu, ICONS } from "@/components/dots-menu";
 import { DrawingTree } from "@/components/drawing-tree";
 import type { Tree } from "@/lib/tree";
 
@@ -327,7 +328,6 @@ type SideNavProps = {
 export function ProjectSideNav({ projectId, active, tree, onTree, current, onPickLayer, onPickMark, onDrawingChanged, onNavigate, canEdit, isAdmin }: SideNavProps) {
   const [own, setOwn] = useState(tree);
   const t = onTree ? tree : own;
-  const [topMenu, setTopMenu] = useState(false);
   const [topAdd, setTopAdd] = useState(false);
   const row = (on: boolean) =>
     `flex h-12 items-center gap-3 rounded-full px-4 text-[15px] no-underline ${on ? "bg-indigo-tint font-bold text-indigo-dark hover:text-indigo-dark" : "font-semibold text-muted hover:bg-paper hover:text-ink"}`;
@@ -340,20 +340,8 @@ export function ProjectSideNav({ projectId, active, tree, onTree, current, onPic
         <Link href={`/projects/${projectId}/markups`} onClick={onNavigate} aria-current={active === "markups" ? "page" : undefined} className={`${row(active === "markups")} min-w-0 grow`}>
           <MarkupsIcon /> Markups
         </Link>
-        {canEdit ? (
-          <button type="button" aria-label="More for Markups" aria-expanded={topMenu} onClick={() => setTopMenu((o) => !o)} className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-paper hover:text-ink">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
-          </button>
-        ) : null}
+        {canEdit ? <DotsMenu label="More for Markups" items={[{ label: "Folder", icon: ICONS.folder, onClick: () => setTopAdd(true) }]} /> : null}
       </div>
-      {topMenu ? (
-        <div className="ml-3 grid grid-cols-3 gap-1.5">
-          <button type="button" onClick={() => { setTopMenu(false); setTopAdd(true); }} aria-label="New top folder, like a block" className="flex h-[58px] flex-col items-center justify-center gap-1 rounded-2xl border-2 border-line bg-white text-[13px] font-bold text-ink hover:border-indigo">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5zM12 11v6M9 14h6" /></svg>
-            Folder
-          </button>
-        </div>
-      ) : null}
       <div className="mt-1 flex flex-col">
         <DrawingTree
           projectId={projectId}
