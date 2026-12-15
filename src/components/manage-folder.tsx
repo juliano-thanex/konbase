@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { deleteDrawing, deleteLayer } from "@/lib/remove";
 import { ButtonDots } from "@/components/loading-logo";
+import { DrawingPreview } from "@/components/drawing-preview";
 import { drawingsIn, folderOptions, folderPath, ownName, referenceFor, referencesAfter, saveReferences, subFolders, takenLayerNames, type Tree, type TreeDrawing, type TreeLayer } from "@/lib/tree";
 
 type Ask = null | { kind: "layer"; d: TreeDrawing; l: TreeLayer } | { kind: "drawing"; d: TreeDrawing; label: string } | { kind: "folder" };
@@ -36,6 +38,7 @@ export function ManageFolder({
   const empty = !drawings.length && !subFolders(tree, folderId).length;
   const [name, setName] = useState(folder?.name ?? "");
   const [movingDrawing, setMovingDrawing] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{ d: TreeDrawing; label: string } | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [text, setText] = useState("");
@@ -44,10 +47,10 @@ export function ManageFolder({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === "Escape" && !busy && onClose();
+    const key = (e: KeyboardEvent) => e.key === "Escape" && !busy && !preview && onClose();
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [onClose, busy]);
+  }, [onClose, busy, preview]);
 
   const put = (d: TreeDrawing, layers: TreeLayer[]) => onTree?.({ ...tree, drawings: tree.drawings.map((x) => (x.id === d.id ? { ...x, layers } : x)) });
   const clash = (d: TreeDrawing, name: string, except?: string) =>
@@ -149,28 +152,31 @@ export function ManageFolder({
 
   const iconBtn = "flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-paper hover:text-ink";
 
-  return (
+  // Drawn at the top of the page so the side menu or top bar never sit over it.
+  if (typeof document === "undefined") return null;
+  return createPortal(
     <>
       <div className="fixed inset-0 z-40 bg-ink/40" aria-hidden="true" onClick={() => !busy && onClose()} />
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={`Drawings in ${where}`}
-        className="fixed inset-x-0 bottom-0 z-50 max-h-[92dvh] overflow-y-auto rounded-t-[28px] bg-cream px-5 pt-3 pb-[max(env(safe-area-inset-bottom),24px)] shadow-[0_-12px_32px_rgba(26,25,23,0.18)] lg:inset-auto lg:top-1/2 lg:left-1/2 lg:max-h-[86dvh] lg:w-[540px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[28px] lg:px-7 lg:py-6"
+        aria-label={`Manage ${where}`}
+        className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-cream lg:inset-auto lg:top-1/2 lg:left-1/2 lg:max-h-[min(820px,88dvh)] lg:w-[min(920px,calc(100vw-64px))] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[28px] lg:shadow-[0_20px_60px_rgba(26,25,23,0.25)]"
       >
-        <span className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-line lg:hidden" aria-hidden="true" />
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-col">
-            <h2 className="truncate text-[24px] font-extrabold tracking-[-0.5px]">{folder?.name ?? "Folder"}</h2>
-            {where !== folder?.name ? <p className="truncate text-[15px] font-bold text-muted">{where}</p> : null}
+        <div className="flex items-center gap-3 border-b border-line-soft px-4 pt-[max(env(safe-area-inset-top),12px)] pb-3 lg:px-7 lg:pt-5 lg:pb-4">
+          <div className="flex min-w-0 grow flex-col">
+            <span className="text-[11px] font-extrabold tracking-[0.6px] text-indigo uppercase">Manage</span>
+            <h2 className="truncate text-[22px] font-extrabold tracking-[-0.5px] lg:text-[26px]">{folder?.name ?? "Folder"}</h2>
+            <p className="truncate text-[14px] font-semibold text-muted">{where}</p>
           </div>
-          <button type="button" aria-label="Close" disabled={busy} onClick={onClose} className="flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-paper">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          <button type="button" aria-label="Close" disabled={busy} onClick={onClose} className="flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-line bg-white hover:border-indigo">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
           </button>
         </div>
+        <div className="relative min-h-0 grow overflow-y-auto px-4 pb-[max(env(safe-area-inset-bottom),24px)] lg:px-7 lg:pb-7">
 
         {isAdmin ? (
-          <section className="mt-5">
+          <section className="mt-4 lg:max-w-[520px]">
             <h3 className={h3}>Name</h3>
             <form className="mt-2 flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); void renameFolder(); }}>
               <input aria-label="Folder name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} className="h-12 min-w-0 grow rounded-full border-2 border-line bg-white px-4 text-base font-bold outline-none focus:border-indigo" />
@@ -179,7 +185,7 @@ export function ManageFolder({
           </section>
         ) : null}
 
-        <section className="mt-6">
+        <section className="mt-5">
           <div className="flex items-center justify-between gap-2">
             <h3 className={h3}>Drawings</h3>
             {canEdit ? (
@@ -190,23 +196,20 @@ export function ManageFolder({
           </div>
           {!drawings.length ? <p className="mt-2 text-[15px] text-muted">No drawings here yet.</p> : null}
 
-        <div className="mt-3 flex flex-col gap-3">
+        <div className="mt-3 grid gap-3 lg:grid-cols-2">
           {drawings.map((d, i) => {
             const label = ownName(tree, d) || (drawings.length > 1 ? `Drawing ${i + 1}` : "Drawing");
-            const first = d.layers[0];
             return (
-              <section key={d.id} className="rounded-[22px] border border-line-soft bg-white p-2">
+              <section key={d.id} className="flex flex-col rounded-[22px] border border-line-soft bg-white p-2">
                 <div className="flex items-center gap-2 pl-2">
                   <SheetIcon />
                   <span className="min-w-0 grow truncate text-[17px] font-extrabold">{label}</span>
-                  {first ? (
-                    <Link href={`/projects/${projectId}/markups/${d.id}?layer=${first.id}`} onClick={onClose} className="flex h-11 items-center rounded-full px-4 text-[15px] font-bold text-indigo no-underline hover:bg-paper">
-                      Open
-                    </Link>
-                  ) : null}
+                  <button type="button" onClick={() => setPreview({ d, label })} className="flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[15px] font-bold text-indigo hover:bg-paper">
+                    <Icon d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" /> Preview
+                  </button>
                 </div>
 
-                <ul className="mt-1 flex flex-col">
+                <ul className="mt-1 flex grow flex-col">
                   {d.layers.map((l) =>
                     editing === l.id ? (
                       <li key={l.id}>
@@ -298,7 +301,7 @@ export function ManageFolder({
         </section>
 
         {isAdmin ? (
-          <section className="mt-6 border-t border-line-soft pt-5">
+          <section className="mt-6 border-t border-line-soft pt-5 lg:max-w-[520px]">
             {ask?.kind === "folder" ? (
               <div className="rounded-[18px] border-2 border-[#E9B4AD] bg-[#FCE4E1] p-3">
                 <p className="text-[17px] font-extrabold text-[#7A2219]">Delete {folder?.name}?</p>
@@ -323,13 +326,16 @@ export function ManageFolder({
             {error}
           </p>
         ) : null}
+        </div>
       </div>
-    </>
+      {preview ? <DrawingPreview projectId={projectId} drawing={preview.d} title={preview.label} where={where} onClose={() => setPreview(null)} /> : null}
+    </>,
+    document.body,
   );
 }
 
 const h3 = "text-xs font-extrabold tracking-[0.5px] text-muted uppercase";
-const tileBase = "flex h-[58px] flex-col items-center justify-center gap-1 rounded-2xl border-2 text-[13px] font-bold no-underline";
+const tileBase = "flex h-[52px] flex-col items-center justify-center gap-0.5 rounded-2xl border-2 text-[12px] font-bold no-underline lg:h-[58px] lg:gap-1 lg:text-[13px]";
 const tile = `${tileBase} border-line bg-white text-ink hover:border-indigo hover:text-ink`;
 
 function NameForm({ value, onChange, busy, label, placeholder, onSave, onCancel }: { value: string; onChange: (v: string) => void; busy: boolean; label: string; placeholder?: string; onSave: () => void; onCancel: () => void }) {
