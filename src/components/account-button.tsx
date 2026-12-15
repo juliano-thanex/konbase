@@ -31,7 +31,7 @@ export function AccountButton({ email, up = false, team = false }: { email: stri
         </svg>
       </RoundButton>
       {open ? (
-        <div className={`absolute z-20 w-[260px] ${up ? "bottom-[52px] left-0" : "top-[52px] right-0"} rounded-card border border-line-soft bg-cream p-4 shadow-[0_12px_32px_rgba(26,25,23,0.14)]`}>
+        <div className={`absolute z-20 w-[300px] ${up ? "bottom-[52px] left-0" : "top-[52px] right-0"} rounded-card border border-line-soft bg-cream p-4 shadow-[0_12px_32px_rgba(26,25,23,0.14)]`}>
           <p className="text-[13px] text-muted">Signed in as</p>
           <p className="mt-0.5 truncate text-[15px] font-semibold">{email}</p>
           {team ? (
