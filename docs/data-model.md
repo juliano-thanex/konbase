@@ -139,3 +139,7 @@ Pre-launch review (15 Dec 2026, migration `20261215130000_pre_launch_hardening`)
 - Mark geometry shapes can carry `width` (line thickness, PDF units) for Line and Pen.
 - Photo notes are stamped on the image only. There is no note column on `mark_photos` yet.
 - One layer name per location (migration `20261216120000_layer_names_per_location`): triggers on `layers` (insert, rename) and on `markups.folder_id` (move) refuse a layer name, ignoring case and spaces, that another drawing in the same folder already has (error 23505).
+
+### Folders are admin only (16 Dec 2026)
+
+Migration `20261216150000_admins_add_folders`: adding a folder now needs `private.is_owner(project_id)`, the same as renaming, moving and deleting. Members can still read folders.
