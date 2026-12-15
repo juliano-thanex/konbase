@@ -114,3 +114,4 @@ Project > Markup (an uploaded drawing page with the user's own free-text referen
 - **Desktop layer view:** no right panel. The drawing uses the full width and **+ Mark** floats at its bottom right. The right panel only appears while drawing, naming or editing a mark.
 - **Dots are for admins only.** Only admins see the dots on Markups and on folders (Folder, Move, Manage). Editors and viewers see the tree and open layers and marks; editors still add marks, photos and documents.
 - **Moving or renaming a folder** keeps everything inside it as it is: sub-folders, drawings, layers and marks. The app also updates each drawing's reference to the new path (A1 - LEVEL 7 moved under BLOCK A becomes BLOCK A - A1 - LEVEL 7), so photo stamps and downloads show the new place.
+- **Reorder folders:** a folder's dots also have **Up** and **Down**, to move it one place among the folders next to it. Up is hidden on the first one, Down on the last.

@@ -105,6 +105,27 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onP
     if (parentId) toggle(parentId, true);
   }
 
+  // Up or down one place among the folders next to it. Every neighbour gets a clean number so the order sticks.
+  async function reorder(f: TreeFolder, step: -1 | 1) {
+    const sibs = subFolders(tree, f.parentId);
+    const i = sibs.findIndex((x) => x.id === f.id);
+    const j = i + step;
+    if (i < 0 || j < 0 || j >= sibs.length) return;
+    const order = [...sibs];
+    [order[i], order[j]] = [order[j], order[i]];
+    const changes = order.map((x, k) => ({ id: x.id, sort: k })).filter((c) => sibs.find((x) => x.id === c.id)!.sort !== c.sort);
+    const sortOf = new Map(changes.map((c) => [c.id, c.sort]));
+    const before = tree;
+    onTree?.({ ...tree, folders: tree.folders.map((x) => (sortOf.has(x.id) ? { ...x, sort: sortOf.get(x.id)! } : x)) });
+    setError(null);
+    const client = createClient();
+    const results = await Promise.all(changes.map((c) => client.from("folders").update({ sort_order: c.sort }).eq("id", c.id).select("id")));
+    if (results.some((r) => r.error || !r.data?.length)) {
+      onTree?.(before);
+      setError("Could not change the order. Check your signal and try again.");
+    }
+  }
+
   const rowH = roomy ? "min-h-[52px]" : "min-h-11";
   const text = roomy ? "text-[17px]" : "text-[15px]";
 
@@ -181,6 +202,9 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onP
     const { inline, named } = folderDrawings(tree, f.id);
     const subs = subFolders(tree, f.id);
     const c = folderCount(tree, f.id);
+    const sibs = subFolders(tree, f.parentId);
+    const first = sibs[0]?.id === f.id;
+    const last = sibs[sibs.length - 1]?.id === f.id;
     return (
       <div key={f.id}>
         <div className="flex items-center">
@@ -194,6 +218,8 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onP
             <DotsMenu
               label={`More for ${f.name}`}
               items={[
+                ...(first ? [] : [{ label: "Up", icon: ICONS.up, onClick: () => void reorder(f, -1) }]),
+                ...(last ? [] : [{ label: "Down", icon: ICONS.down, onClick: () => void reorder(f, 1) }]),
                 { label: "Folder", icon: ICONS.folder, onClick: () => { setMoving(null); setAdding(f.id); toggle(f.id, true); } },
                 { label: "Move", icon: ICONS.move, onClick: () => setMoving(f.id) },
                 { label: "Manage", icon: ICONS.manage, onClick: () => { setMoving(null); setManaging(f.id); } },
