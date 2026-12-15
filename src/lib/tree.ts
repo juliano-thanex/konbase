@@ -76,12 +76,13 @@ export function drawingTrail(tree: Tree, d: TreeDrawing): string[] {
 }
 
 /**
- * A folder's drawings: the ones with no name of their own put their layers straight under the folder
- * (two drawings on one level, Slabs on one and Walls on the other, read as one list); named ones show by name.
+ * A location's drawings put their layers straight under it: two drawings on one level, Slabs on one and
+ * Walls on the other, read as one list, each layer opening its own drawing. A layer name is used once per
+ * location (the database checks it). Only drawings with no location show by name.
  */
 export function folderDrawings(tree: Tree, folderId: string | null): { inline: TreeDrawing[]; named: { d: TreeDrawing; label: string }[] } {
   const ds = drawingsIn(tree, folderId);
-  const inline = folderId ? ds.filter((d) => !ownName(tree, d)) : [];
+  const inline = folderId ? ds : [];
   const named = ds.filter((d) => !inline.includes(d)).map((d) => ({ d, label: ownName(tree, d) || d.reference }));
   return { inline, named };
 }
@@ -98,4 +99,21 @@ export function folderOptions(tree: Tree): { id: string; name: string; label: st
   };
   walk(null, []);
   return out;
+}
+
+/** Layer names already used in a location, by drawings other than `exceptMarkupId`, in lower case. */
+export function takenLayerNames(tree: Tree, folderId: string | null, exceptMarkupId?: string): Set<string> {
+  if (!folderId) return new Set();
+  return new Set(drawingsIn(tree, folderId).filter((d) => d.id !== exceptMarkupId).flatMap((d) => d.layers.map((l) => l.name.trim().toLowerCase())));
+}
+
+/** Folders a folder can move into: anywhere except itself and what is inside it. */
+export function moveTargets(tree: Tree, folderId: string) {
+  const inside = new Set<string>([folderId]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const f of tree.folders) if (f.parentId && inside.has(f.parentId) && !inside.has(f.id)) { inside.add(f.id); grew = true; }
+  }
+  return folderOptions(tree).filter((o) => !inside.has(o.id));
 }

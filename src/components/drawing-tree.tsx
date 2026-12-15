@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { drawingCount, drawingsIn, folderCount, folderDrawings, folderPath, subFolders, type Tree, type TreeDrawing, type TreeFolder, type TreeLayer } from "@/lib/tree";
+import { drawingCount, drawingsIn, folderCount, folderDrawings, folderPath, moveTargets, subFolders, type Tree, type TreeDrawing, type TreeFolder, type TreeLayer } from "@/lib/tree";
 
 type Props = {
   projectId: string;
@@ -36,6 +36,7 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onA
   const [adding, setAdding] = useState<string | null | undefined>(undefined); // folder id, null for the top, undefined when closed
   const [menu, setMenu] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [moving, setMoving] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Remember what was opened out, and always open the way down to the current drawing.
@@ -104,6 +105,17 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onA
     const { data, error: e } = await createClient().from("folders").update({ name }).eq("id", f.id).select("id");
     if (e || !data?.length) return setError(e?.code === "23505" ? `There is already a folder called ${name} here.` : "Could not rename the folder. Try again.");
     onTree?.({ ...tree, folders: tree.folders.map((x) => (x.id === f.id ? { ...x, name } : x)) });
+  }
+
+  async function moveTo(f: TreeFolder, parentId: string | null) {
+    setMoving(null);
+    if (parentId === f.parentId) return;
+    setError(null);
+    const sort = Math.max(-1, ...subFolders(tree, parentId).map((x) => x.sort)) + 1;
+    const { data, error: e } = await createClient().from("folders").update({ parent_id: parentId, sort_order: sort }).eq("id", f.id).select("id");
+    if (e || !data?.length) return setError(e?.code === "23505" ? `There is already a ${f.name} there.` : "Could not move the location. Try again.");
+    onTree?.({ ...tree, folders: tree.folders.map((x) => (x.id === f.id ? { ...x, parentId, sort } : x)) });
+    if (parentId && !open.has(parentId)) toggle(parentId);
   }
 
   async function remove(f: TreeFolder) {
@@ -219,10 +231,29 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onA
         </div>
         {menu === f.id ? (
           <div className="my-1 flex flex-wrap gap-1.5 pr-2" style={{ paddingLeft: 6 + (depth + 1) * 18 }}>
-            <Link href={`/projects/${projectId}/add-drawing?folder=${f.id}`} onClick={() => { setMenu(null); onNavigate?.(); }} className={`${menuCls} border-indigo bg-indigo text-white hover:text-white`}>Upload a drawing here</Link>
+            <Link href={`/projects/${projectId}/add-drawing?folder=${f.id}`} onClick={() => { setMenu(null); onNavigate?.(); }} className={menuPrimary}>Upload a drawing here</Link>
             <MenuBtn onClick={() => { setMenu(null); setAdding(f.id); if (!open.has(f.id)) toggle(f.id); }}>New folder inside</MenuBtn>
             {isAdmin ? <MenuBtn onClick={() => { setMenu(null); setRenaming(f.id); }}>Rename</MenuBtn> : null}
+            {isAdmin ? <MenuBtn onClick={() => { setMenu(null); setMoving(f.id); }}>Move</MenuBtn> : null}
             {isAdmin ? <MenuBtn danger onClick={() => remove(f)}>Delete</MenuBtn> : null}
+          </div>
+        ) : null}
+        {moving === f.id ? (
+          <div className="my-1 mr-2 rounded-2xl border-2 border-indigo bg-white p-1.5" style={{ marginLeft: 6 + (depth + 1) * (roomy ? 18 : 14) }}>
+            <p className="px-2 pt-1 pb-1.5 text-sm font-extrabold">Move {f.name} into</p>
+            <div className="max-h-[260px] overflow-y-auto">
+              <button type="button" onClick={() => moveTo(f, null)} className={`flex h-11 w-full items-center gap-2 rounded-xl px-2 text-left text-[15px] font-bold ${f.parentId === null ? "text-muted" : "hover:bg-paper"}`} disabled={f.parentId === null}>
+                The top, under Markups
+              </button>
+              {moveTargets(tree, f.id).map((t) => (
+                <button key={t.id} type="button" disabled={t.id === f.parentId} onClick={() => moveTo(f, t.id)} className={`flex h-11 w-full items-center gap-2 rounded-xl pr-2 text-left text-[15px] font-bold ${t.id === f.parentId ? "text-muted" : "hover:bg-paper"}`} style={{ paddingLeft: 8 + t.depth * 16 }}>
+                  <FolderIcon open={false} />
+                  <span className="min-w-0 grow truncate">{t.name}</span>
+                  {t.id === f.parentId ? <span className="text-xs">Here now</span> : null}
+                </button>
+              ))}
+            </div>
+            <button type="button" onClick={() => setMoving(null)} className="mt-1 h-11 w-full rounded-full text-[15px] font-bold text-muted hover:bg-paper">Cancel</button>
           </div>
         ) : null}
         {o ? (
@@ -270,6 +301,7 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onA
 }
 
 const menuCls = "flex h-11 items-center rounded-full border-2 border-line bg-white px-3.5 text-sm font-bold text-ink no-underline hover:border-indigo hover:text-ink";
+const menuPrimary = "flex h-11 items-center rounded-full bg-indigo px-4 text-sm font-bold text-white no-underline hover:bg-indigo-dark hover:text-white";
 function MenuBtn({ children, onClick, danger }: { children: ReactNode; onClick: () => void; danger?: boolean }) {
   return (
     <button type="button" onClick={onClick} className={`${menuCls} ${danger ? "border-[#E9B4AD] text-[#B4372A]" : ""}`}>

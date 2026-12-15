@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { STANDARD_LAYERS } from "@/lib/layers";
 import { rememberProject } from "@/lib/last-project";
 import { LINE_WIDTHS, bbox, isUsable, shapesOf, suggestName, toPage, toPdf, type Layer, type Mark, type PageViewport, type ShapeType, type Status } from "@/lib/marks";
-import { drawingTrail, type Tree } from "@/lib/tree";
+import { drawingTrail, takenLayerNames, type Tree } from "@/lib/tree";
 import { DrawingTree } from "@/components/drawing-tree";
 import { ProjectSideNav } from "@/components/app-shell";
 import { Logo } from "@/components/ui";
@@ -497,6 +497,7 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
         <AddLayerDialog
           markupId={markup.id}
           existing={layers}
+          taken={takenLayerNames(liveTree, liveTree.drawings.find((d) => d.id === markup.id)?.folderId ?? null, markup.id)}
           onClose={() => setAddingLayer(false)}
           onAdded={(l) => {
             setLayers((ls) => [...ls, l]);
@@ -844,23 +845,23 @@ function BackIcon() {
   );
 }
 
-function AddLayerDialog({ markupId, existing, onClose, onAdded }: { markupId: string; existing: Layer[]; onClose: () => void; onAdded: (l: Layer) => void }) {
+function AddLayerDialog({ markupId, existing, taken, onClose, onAdded }: { markupId: string; existing: Layer[]; taken: Set<string>; onClose: () => void; onAdded: (l: Layer) => void }) {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const have = new Set(existing.map((l) => l.name.toLowerCase()));
+  const have = new Set([...existing.map((l) => l.name.toLowerCase()), ...taken]);
   const offers = STANDARD_LAYERS.filter((n) => !have.has(n.toLowerCase()));
 
   async function add(raw: string) {
     const n = raw.trim().replace(/\s+/g, " ");
     if (!n) return setError("Type a name for the layer.");
-    if (have.has(n.toLowerCase())) return setError(`This drawing already has ${n}.`);
+    if (have.has(n.toLowerCase())) return setError(`${n} is already a layer in this location. Pick another name.`);
     setBusy(true);
     setError(null);
     const sort = Math.max(-1, ...existing.map((l) => l.sort_order)) + 1;
     const { data, error: e } = await createClient().from("layers").insert({ markup_id: markupId, name: n, sort_order: sort }).select("id, name, sort_order").single();
     setBusy(false);
-    if (e || !data) return setError("Could not add the layer. Check your signal and try again.");
+    if (e || !data) return setError(e?.code === "23505" ? `${n} is already a layer in this location. Pick another name.` : "Could not add the layer. Check your signal and try again.");
     onAdded(data as Layer);
   }
 

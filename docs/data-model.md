@@ -138,3 +138,4 @@ Pre-launch review (15 Dec 2026, migration `20261215130000_pre_launch_hardening`)
 - View `layer_progress` (security invoker): layer_id, markup_id, project_id, done_count, total_count.
 - Mark geometry shapes can carry `width` (line thickness, PDF units) for Line and Pen.
 - Photo notes are stamped on the image only. There is no note column on `mark_photos` yet.
+- One layer name per location (migration `20261216120000_layer_names_per_location`): triggers on `layers` (insert, rename) and on `markups.folder_id` (move) refuse a layer name, ignoring case and spaces, that another drawing in the same folder already has (error 23505).

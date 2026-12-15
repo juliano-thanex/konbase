@@ -180,9 +180,8 @@ export function MarkupsView({ nav, companyId, projectId, cards, tree: initialTre
       <div className="flex w-full flex-col px-5 pb-16 lg:mx-auto lg:max-w-[760px] lg:px-10 lg:pt-9 lg:pb-12">
         <div className="mt-[22px] flex flex-wrap items-center gap-3.5 lg:mt-0">
           <h1 className="mr-auto text-[32px] font-extrabold tracking-[-0.8px] lg:text-[34px]">Markups</h1>
-          {canEdit ? <AddDrawingLink projectId={projectId} cls="hidden h-12 px-5 text-base lg:flex" /> : null}
         </div>
-        <p className="mt-1 text-[15px] text-muted">Open a location, like a block, then a level, then tap the layer you want. Use the dots on a location to upload a drawing there.</p>
+        <p className="mt-1 text-[15px] text-muted">Open a location, like a block, then a level, then tap the layer you want. Upload a drawing with the dots on any location.</p>
 
         {cards.length ? (
           <label className="mt-4 flex lg:hidden h-[52px] items-center gap-2.5 rounded-full border-2 border-line bg-white pr-1 pl-4 focus-within:border-indigo">
@@ -209,7 +208,9 @@ export function MarkupsView({ nav, companyId, projectId, cards, tree: initialTre
           </label>
         ) : null}
 
-        {!cards.length && !tree.folders.length ? <FirstDrawing projectId={projectId} canEdit={canEdit} /> : null}
+        {!cards.length && !tree.folders.length ? (
+          <p className="mt-4 text-[15px] text-muted">{canEdit ? "Start with a location, like A1 or Drainage. Then use its dots to upload a drawing." : "No drawings on this project yet."}</p>
+        ) : null}
 
         <div className="mt-4 rounded-[22px] border border-line-soft bg-cream p-2 lg:hidden">
           <DrawingTree projectId={projectId} tree={tree} onTree={setTree} canEdit={canEdit} isAdmin={isAdmin} query={q} roomy />
@@ -220,12 +221,11 @@ export function MarkupsView({ nav, companyId, projectId, cards, tree: initialTre
               <path d="M15 18l-6-6 6-6" />
             </svg>
             <p className="text-base text-muted">
-              <b className="font-bold text-ink">Your locations are on the left, under Markups.</b> Open one and pick a layer. To add a drawing, use the dots on the location it belongs to.
+              <b className="font-bold text-ink">Your locations are on the left, under Markups.</b> Open one and pick a layer. To upload a drawing, use the dots on the location it belongs to.
             </p>
           </div>
         ) : null}
 
-        {canEdit ? <AddDrawingLink projectId={projectId} cls="mt-4 h-btn w-full text-lg lg:hidden" /> : null}
       </div>
     </AppShell>
   );

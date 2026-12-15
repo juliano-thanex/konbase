@@ -9,7 +9,7 @@ import { canvasToBlob, openPdf, pageSize, renderPageToCanvas } from "@/lib/pdf";
 import { DEFAULT_LAYERS, STANDARD_LAYERS } from "@/lib/layers";
 import { ButtonDots } from "@/components/loading-logo";
 import { CloseLink, ErrorText, btnPrimary, btnSecondary, chipClass, inputClass } from "@/components/ui";
-import { folderOptions, folderPath, referenceFor, type Tree } from "@/lib/tree";
+import { folderOptions, folderPath, referenceFor, takenLayerNames, type Tree } from "@/lib/tree";
 
 const MAX_PDF_BYTES = 100 * 1024 * 1024; // matches the drawings bucket limit
 const PREVIEW_LONG_EDGE = 1600;
@@ -55,6 +55,10 @@ export function AddDrawingForm({ projectId, revision, tree: initialTree = EMPTY_
   const [picking, setPicking] = useState(!initialFolderId);
   const [newFolder, setNewFolder] = useState<string | null>(null);
   const reference = referenceFor(tree, folderId, drawingName);
+  // A layer name is used once per location: names other drawings here already have cannot be picked.
+  const taken = takenLayerNames(tree, folderId);
+  const isTaken = (n: string) => taken.has(n.trim().toLowerCase());
+  const chosen = layers.filter((n) => !isTaken(n));
   const [savedDrawing, setSavedDrawing] = useState<null | { id: string; reference: string; layers: number }>(null);
 
   async function addFolder() {
@@ -148,6 +152,7 @@ export function AddDrawingForm({ projectId, revision, tree: initialTree = EMPTY_
   }
 
   function toggleLayer(name: string) {
+    if (isTaken(name)) return;
     setLayers((l) => (l.includes(name) ? l.filter((x) => x !== name) : [...l, name]));
   }
 
@@ -155,6 +160,10 @@ export function AddDrawingForm({ projectId, revision, tree: initialTree = EMPTY_
     const name = ownName.trim().replace(/\s+/g, " ");
     if (!name) {
       setAddingOwn(false);
+      return;
+    }
+    if (isTaken(name)) {
+      setError(`${name} is already a layer in this location. Give it another name, like ${name} 2.`);
       return;
     }
     const all = [...STANDARD_LAYERS, ...customLayers];
@@ -175,7 +184,7 @@ export function AddDrawingForm({ projectId, revision, tree: initialTree = EMPTY_
     if (!loaded) return setError("Pick the drawing PDF first.");
     if (revision) return saveRevision(revision, loaded);
     if (!reference) return setError("Pick where this drawing goes, like A1 then Level 7. Or give it a name.");
-    if (layers.length === 0) return setError("Pick at least one layer to mark.");
+    if (chosen.length === 0) return setError("Pick at least one layer to mark.");
 
     const supabase = createClient();
     const markupId = crypto.randomUUID();
@@ -206,13 +215,15 @@ export function AddDrawingForm({ projectId, revision, tree: initialTree = EMPTY_
       if (markupError) throw markupError;
 
       const order = [...STANDARD_LAYERS, ...customLayers];
-      const rows = [...layers]
+      const rows = [...chosen]
         .sort((a, b) => order.indexOf(a as (typeof order)[number]) - order.indexOf(b as (typeof order)[number]))
         .map((name, i) => ({ markup_id: markupId, name, sort_order: i }));
       const { error: layersError } = await supabase.from("layers").insert(rows);
       if (layersError) {
         await supabase.from("markups").delete().eq("id", markupId);
-        throw layersError;
+        await supabase.storage.from("drawings").remove([pdfPath, previewPath]).catch(() => {});
+        setSaving(null);
+        return setError(layersError.code === "23505" ? "One of those layers is already in this location. Untick it and try again." : "Could not save the drawing. Check your signal and try again.");
       }
 
       savedRef.current = true;
@@ -489,12 +500,23 @@ export function AddDrawingForm({ projectId, revision, tree: initialTree = EMPTY_
       ) : null}
 
       <span className="mt-6 text-lg font-extrabold lg:text-[17px]">Layers on this drawing</span>
-      <span className="mt-1 text-sm text-muted">Tap the ones you will mark. You can add more later.</span>
+      <span className="mt-1 text-sm text-muted">
+        Tap the ones you will mark. You can add more later.{taken.size ? " Greyed ones are already on another drawing here." : ""}
+      </span>
       <div className="mt-2.5 flex flex-wrap gap-2">
         {allLayers.map((name) => {
-          const on = layers.includes(name);
+          const used = isTaken(name);
+          const on = !used && layers.includes(name);
           return (
-            <button key={name} type="button" aria-pressed={on} onClick={() => toggleLayer(name)} className={chipClass(on)}>
+            <button
+              key={name}
+              type="button"
+              aria-pressed={on}
+              aria-disabled={used || undefined}
+              aria-label={used ? `${name}, already in this location` : undefined}
+              onClick={() => toggleLayer(name)}
+              className={used ? "h-12 cursor-not-allowed rounded-full border-2 border-dashed border-line px-4 text-base font-bold text-[#A39D90] line-through" : chipClass(on)}
+            >
               {name}
             </button>
           );

@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { deleteDrawing, deleteLayer } from "@/lib/remove";
 import { ButtonDots } from "@/components/loading-logo";
 import { ErrorText } from "@/components/ui";
-import { folderOptions, ownName, referenceFor, type Tree } from "@/lib/tree";
+import { folderOptions, ownName, referenceFor, takenLayerNames, type Tree } from "@/lib/tree";
 
 type L = { id: string; name: string };
 type Confirm = null | { kind: "drawing" } | { kind: "layer"; layer: L };
@@ -74,7 +74,7 @@ export function DrawingSettings({
     if (!next) return setError("Give it a name before taking it out of every location.");
     const { data, error: e } = await createClient().from("markups").update({ folder_id: to, reference: next }).eq("id", markupId).select("id");
     setBusy(null);
-    if (e || !data?.length) return setError("Could not move the drawing. Check your signal and try again.");
+    if (e || !data?.length) return setError(e?.code === "23505" ? "That location already has a layer with the same name as one on this drawing. Rename it first." : "Could not move the drawing. Check your signal and try again.");
     onMoved(to);
     onRenamed(next);
   }
@@ -82,12 +82,13 @@ export function DrawingSettings({
   async function renameLayer(l: L) {
     const clean = layerName.trim().replace(/\s+/g, " ");
     if (!clean || clean === l.name) return setEditing(null);
-    if (layers.some((x) => x.id !== l.id && x.name.toLowerCase() === clean.toLowerCase())) return setError(`There is already a layer called ${clean}.`);
+    if (layers.some((x) => x.id !== l.id && x.name.toLowerCase() === clean.toLowerCase()) || takenLayerNames(tree, currentFolder, markupId).has(clean.toLowerCase()))
+      return setError(`${clean} is already a layer in this location.`);
     setBusy(`layer-${l.id}`);
     setError(null);
     const { data, error: e } = await createClient().from("layers").update({ name: clean }).eq("id", l.id).select("id");
     setBusy(null);
-    if (e || !data?.length) return setError("Could not rename the layer. Try again.");
+    if (e || !data?.length) return setError(e?.code === "23505" ? `${clean} is already a layer in this location.` : "Could not rename the layer. Try again.");
     onLayerRenamed(l.id, clean);
     setEditing(null);
   }

@@ -80,3 +80,10 @@ Project > Markup (an uploaded drawing page with the user's own free-text referen
 - On desktop the locations sit under Markups in the side menu on every project screen, including the drawing screen. The open location is tinted and the open layer filled, so you always see where you are.
 - Upload a drawing from a location's dots ("Upload a drawing here"). The form shows the location with a Change picker laid out like the side menu.
 - Drawings with no name of their own put their layers straight under their location. Two drawings on one level read as one list of layers (Slabs and Columns from drawing 1, Walls and Stairs from drawing 2); each layer opens its own drawing. A layer name used on both says which sheet.
+
+### Locations, final rules (16 Dec 2026)
+
+- Uploading only happens from a location's dots menu ("Upload a drawing here"), on any location at any level. There is no separate Add drawing button.
+- Every drawing in a location puts its layers straight under that location. Each layer opens its own drawing.
+- One layer name per location: a second Slabs in the same location is not allowed. The upload form greys out names already used there, and the database refuses them too (Add a layer, renaming a layer, or moving a drawing into a location).
+- Admins can move a location into another one, or back to the top, from its dots menu.
