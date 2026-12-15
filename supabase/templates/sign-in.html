@@ -1,6 +1,18 @@
-<h2 style="font-family:Inter,Arial,sans-serif;color:#1A1917">Sign in to Konbase</h2>
-<p style="font-family:Inter,Arial,sans-serif;font-size:16px;color:#5E5A52">Tap the button to sign in.</p>
-<p><a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email" style="display:inline-block;background:#4B4FD6;color:#FFFFFF;font-family:Inter,Arial,sans-serif;font-size:17px;font-weight:700;text-decoration:none;padding:16px 28px;border-radius:999px">Sign in to Konbase</a></p>
-<p style="font-family:Inter,Arial,sans-serif;font-size:16px;color:#5E5A52">Or type this code in the app:</p>
-<p style="font-family:Inter,Arial,sans-serif;font-size:32px;font-weight:800;letter-spacing:6px;color:#1A1917">{{ .Token }}</p>
-<p style="font-family:Inter,Arial,sans-serif;font-size:13px;color:#5E5A52">If you did not ask to sign in, you can ignore this email.</p>
+<!-- Supabase > Authentication > Emails > "Magic link". Subject: Your Konbase sign-in -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F2F0EB;padding:32px 16px">
+  <tr><td align="center">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFDF8;border:1px solid #E6E1D6;border-radius:24px">
+      <tr><td style="padding:32px 28px 8px;font-family:Inter,Arial,sans-serif">
+        <div style="font-size:22px;font-weight:800;color:#1A1917">Konbase</div>
+        <h1 style="margin:24px 0 8px;font-size:28px;line-height:1.2;font-weight:800;color:#1A1917">Sign in to Konbase</h1>
+        <p style="margin:0 0 24px;font-size:17px;line-height:1.5;color:#5E5A52">Tap the button and you are in. If your team added you to a new project, it is waiting for you.</p>
+        <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email" style="display:block;background:#4B4FD6;color:#FFFFFF;font-size:18px;font-weight:700;text-decoration:none;text-align:center;padding:18px 28px;border-radius:999px">Sign in</a>
+        <p style="margin:28px 0 6px;font-size:15px;color:#5E5A52">Or type this code in Konbase:</p>
+        <p style="margin:0 0 28px;font-size:32px;font-weight:800;letter-spacing:6px;color:#1A1917">{{ .Token }}</p>
+      </td></tr>
+      <tr><td style="padding:16px 28px 28px;border-top:1px solid #EEE9DF;font-family:Inter,Arial,sans-serif;font-size:13px;line-height:1.5;color:#5E5A52">
+        Sent to {{ .Email }}. If you did not ask to sign in, you can ignore it.
+      </td></tr>
+    </table>
+  </td></tr>
+</table>

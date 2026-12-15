@@ -291,7 +291,8 @@ function InviteCard({
     // The sign-in email doubles as the invite: signing in with this address joins them up.
     const { error: e3 } = await supabase.auth.signInWithOtp({
       email: clean,
-      options: { emailRedirectTo: `${window.location.origin}/auth/confirm`, shouldCreateUser: true },
+      // invited_to is shown in the invite email (Supabase "Confirm signup" template, supabase/templates/invite.html).
+      options: { emailRedirectTo: `${window.location.origin}/auth/confirm`, shouldCreateUser: true, data: { invited_to: companyName } },
     });
     setBusy(false);
     onInvited({ ...(data as Omit<TeamInvite, "projects">), projects: rows.map((r) => ({ project_id: r.project_id, role: r.role })) });
@@ -299,7 +300,7 @@ function InviteCard({
     setSent(
       e3
         ? `${clean} is added, but the email did not send. Ask them to sign in at konbase.com with this email.`
-        : `Done. ${clean} gets an email now. When they sign in, they are in ${companyName}.`,
+        : `Done. ${clean} gets an email now. One tap on Join and they are in ${companyName}.`,
     );
   }
 

@@ -1,0 +1,21 @@
+<!-- Supabase > Authentication > Emails > "Confirm signup". Subject: You are invited to Konbase -->
+<!-- Sent to people signing in for the first time, which is almost always an invite from the Team screen. -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F2F0EB;padding:32px 16px">
+  <tr><td align="center">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFDF8;border:1px solid #E6E1D6;border-radius:24px">
+      <tr><td style="padding:32px 28px 8px;font-family:Inter,Arial,sans-serif">
+        <div style="font-size:22px;font-weight:800;color:#1A1917">Konbase</div>
+        <h1 style="margin:24px 0 8px;font-size:28px;line-height:1.2;font-weight:800;color:#1A1917">
+          You are invited{{ if .Data.invited_to }} to {{ .Data.invited_to }}{{ end }}
+        </h1>
+        <p style="margin:0 0 24px;font-size:17px;line-height:1.5;color:#5E5A52">Konbase keeps the drawings, progress, photos and QA forms for your site in one place. Tap Join to get started. No password needed.</p>
+        <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email&invite=1" style="display:block;background:#4B4FD6;color:#FFFFFF;font-size:18px;font-weight:700;text-decoration:none;text-align:center;padding:18px 28px;border-radius:999px">Join</a>
+        <p style="margin:28px 0 6px;font-size:15px;color:#5E5A52">Or type this code in Konbase:</p>
+        <p style="margin:0 0 28px;font-size:32px;font-weight:800;letter-spacing:6px;color:#1A1917">{{ .Token }}</p>
+      </td></tr>
+      <tr><td style="padding:16px 28px 28px;border-top:1px solid #EEE9DF;font-family:Inter,Arial,sans-serif;font-size:13px;line-height:1.5;color:#5E5A52">
+        Sent to {{ .Email }}. If you were not expecting this, you can ignore it.
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
