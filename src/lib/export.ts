@@ -38,7 +38,6 @@ const GREEN = rgb(0x2e / 255, 0x9d / 255, 0x5b / 255);
 const INDIGO = rgb(0x4b / 255, 0x4f / 255, 0xd6 / 255);
 const INK = rgb(0x1a / 255, 0x19 / 255, 0x17 / 255);
 const MUTED = rgb(0x5e / 255, 0x5a / 255, 0x52 / 255);
-const LINE = rgb(0xe6 / 255, 0xe1 / 255, 0xd6 / 255);
 const CREAM = rgb(0xff / 255, 0xfd / 255, 0xf8 / 255);
 
 /** Safe for Windows, Mac and phones. */
@@ -459,6 +458,41 @@ async function thumb(bytes: Uint8Array): Promise<Uint8Array | null> {
 
 // ---------- the mark's card ----------
 
+const hex = (h: string) => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
+const C = {
+  indigo: INDIGO,
+  indigoDark: hex("#3a3db0"),
+  indigoTint: hex("#e7e7fb"),
+  orange: ORANGE,
+  orangeTint: hex("#fde6d3"),
+  orangeDark: hex("#8a3f08"),
+  green: GREEN,
+  greenTint: hex("#e3f3e9"),
+  greenDark: hex("#1f7a44"),
+  paper: hex("#f4f1ea"),
+  cream: CREAM,
+  line: hex("#e6e1d6"),
+  ink: INK,
+  muted: MUTED,
+  white: rgb(1, 1, 1),
+};
+
+/** A rounded box. `top` is the box's top edge in PDF space (y up). */
+function roundBox(page: PDFPage, x: number, top: number, w: number, h: number, r: number, o: { fill?: RGB; border?: RGB; borderWidth?: number }) {
+  r = Math.min(r, w / 2, h / 2);
+  const d = `M ${r} 0 H ${w - r} A ${r} ${r} 0 0 1 ${w} ${r} V ${h - r} A ${r} ${r} 0 0 1 ${w - r} ${h} H ${r} A ${r} ${r} 0 0 1 0 ${h - r} V ${r} A ${r} ${r} 0 0 1 ${r} 0 Z`;
+  page.drawSvgPath(d, { x, y: top, color: o.fill, borderColor: o.border, borderWidth: o.border ? o.borderWidth ?? 1 : 0 });
+}
+
+/** The Konbase logo: a rounded tile with the orange dot over two cream ones. */
+function logo(page: PDFPage, x: number, top: number, size: number, tile: RGB, dots: RGB) {
+  const k = size / 64;
+  roundBox(page, x, top, size, size, 18 * k, { fill: tile });
+  page.drawCircle({ x: x + 32 * k, y: top - 23 * k, size: 8.5 * k, color: C.orange });
+  page.drawCircle({ x: x + 22 * k, y: top - 41 * k, size: 8.5 * k, color: dots });
+  page.drawCircle({ x: x + 42 * k, y: top - 41 * k, size: 8.5 * k, color: dots });
+}
+
 async function markCard(o: {
   mark: MarkRow;
   location: string;
@@ -475,23 +509,51 @@ async function markCard(o: {
   doc.setCreator("Konbase");
   const regular = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const W = 595.28, H = 841.89, M = 40;
-  let page = doc.addPage([W, H]);
-  let y = H - M;
+  const W = 595.28, H = 841.89, M = 36;
+  const CW = W - 2 * M;
+  const done = o.mark.status === "done";
+  let page = null as unknown as PDFPage; // set by newPage() straight away
+  let y = 0;
 
-  const need = (h: number) => {
-    if (y - h >= M + 20) return;
-    footer();
-    page = doc.addPage([W, H]);
-    y = H - M;
+  const footer = () => {
+    page.drawLine({ start: { x: M, y: 34 }, end: { x: W - M, y: 34 }, thickness: 0.75, color: C.line });
+    page.drawText(winAnsi(`${o.project}  ·  ${o.location}  ·  ${o.layer}  ·  ${o.mark.name}`), { x: M, y: 20, size: 8, font: regular, color: C.muted });
+    const made = "Made with Konbase · konbase.com";
+    page.drawText(made, { x: W - M - regular.widthOfTextAtSize(made, 8), y: 20, size: 8, font: bold, color: C.indigo });
   };
-  const footer = () =>
-    page.drawText(winAnsi(`Konbase · ${o.project} · ${o.location} · ${o.layer} · ${o.mark.name}`), { x: M, y: M - 14, size: 8, font: regular, color: MUTED });
-  const text = (s: string, size: number, font: PDFFont, colour = INK, x = M) => {
-    need(size + 4);
-    y -= size;
-    page.drawText(winAnsi(s), { x, y, size, font, color: colour });
-    y -= 4;
+  const newPage = (first: boolean) => {
+    page = doc.addPage([W, H]);
+    page.drawRectangle({ x: 0, y: 0, width: W, height: H, color: C.cream });
+    // Header band
+    const band = first ? 64 : 44;
+    page.drawRectangle({ x: 0, y: H - band, width: W, height: band, color: C.indigo });
+    const ls = first ? 34 : 24;
+    logo(page, M, H - (band - ls) / 2, ls, hex("#6b6fe0"), C.cream);
+    page.drawText("Konbase", { x: M + ls + 10, y: H - band / 2 - (first ? 7 : 5), size: first ? 20 : 14, font: bold, color: C.cream });
+    const right = first ? "Quality record" : `${winAnsi(o.mark.name)} continued`;
+    page.drawText(right, { x: W - M - bold.widthOfTextAtSize(right, first ? 12 : 10), y: H - band / 2 + (first ? 1 : -4), size: first ? 12 : 10, font: bold, color: C.cream });
+    if (first) {
+      const stamp = `Downloaded ${when(new Date().toISOString())}`;
+      page.drawText(stamp, { x: W - M - regular.widthOfTextAtSize(stamp, 8.5), y: H - band / 2 - 13, size: 8.5, font: regular, color: hex("#d4d5f6") });
+    }
+    y = H - band - 26;
+  };
+  const need = (h: number) => {
+    if (y - h >= 52) return;
+    footer();
+    newPage(false);
+  };
+  const heading = (t: string, count?: number) => {
+    need(30);
+    page.drawText(t, { x: M, y: y - 13, size: 13, font: bold, color: C.ink });
+    if (count !== undefined) {
+      const tw = bold.widthOfTextAtSize(t, 13);
+      const c = String(count);
+      const cw = bold.widthOfTextAtSize(c, 9) + 12;
+      roundBox(page, M + tw + 8, y - 1, cw, 16, 8, { fill: C.indigoTint });
+      page.drawText(c, { x: M + tw + 14, y: y - 12, size: 9, font: bold, color: C.indigoDark });
+    }
+    y -= 22;
   };
   const wrap = (s: string, size: number, font: PDFFont, maxW: number) => {
     const out: string[] = [];
@@ -508,97 +570,129 @@ async function markCard(o: {
     }
     return out;
   };
+  const fit = (s: string, size: number, font: PDFFont, maxW: number) => {
+    const t = winAnsi(s);
+    if (font.widthOfTextAtSize(t, size) <= maxW) return t;
+    let cut = t;
+    while (cut.length > 1 && font.widthOfTextAtSize(`${cut}...`, size) > maxW) cut = cut.slice(0, -1);
+    return `${cut.trimEnd()}...`;
+  };
 
-  // Top line
-  page.drawText("Konbase", { x: M, y: y - 12, size: 13, font: bold, color: INDIGO });
-  const stamp = `Downloaded ${when(new Date().toISOString())}`;
-  page.drawText(stamp, { x: W - M - regular.widthOfTextAtSize(stamp, 9), y: y - 11, size: 9, font: regular, color: MUTED });
-  y -= 30;
+  newPage(true);
 
-  // Reference and status
-  text(o.mark.name, 30, bold);
-  y -= 4;
+  // Reference, with the status pill beside it
+  const ref = winAnsi(o.mark.name);
+  let refSize = 34;
+  while (refSize > 18 && bold.widthOfTextAtSize(ref, refSize) > CW - 150) refSize -= 2;
+  page.drawText(ref, { x: M, y: y - refSize * 0.78, size: refSize, font: bold, color: C.ink });
   const st = statusText(o.mark.status);
-  const stW = bold.widthOfTextAtSize(st, 12) + 28;
-  page.drawRectangle({ x: M, y: y - 24, width: stW, height: 24, color: o.mark.status === "done" ? GREEN : ORANGE });
-  page.drawCircle({ x: M + 11, y: y - 12, size: 3.5, color: rgb(1, 1, 1) });
-  page.drawText(st, { x: M + 20, y: y - 16.5, size: 12, font: bold, color: rgb(1, 1, 1) });
-  y -= 40;
+  const pw = bold.widthOfTextAtSize(st, 12) + 40;
+  const px = W - M - pw;
+  const ptop = y - refSize * 0.78 / 2 + 15;
+  roundBox(page, px, ptop, pw, 30, 15, { fill: done ? C.green : C.orange });
+  if (done) {
+    page.drawSvgPath("M 0 5 L 4 9 L 11 0", { x: px + 13, y: ptop - 10.5, borderColor: C.white, borderWidth: 2.2 });
+  } else page.drawCircle({ x: px + 17, y: ptop - 15, size: 4, color: C.white });
+  page.drawText(st, { x: px + 29, y: ptop - 19.5, size: 12, font: bold, color: C.white });
+  y -= refSize * 0.78 + 14;
 
-  // Details
-  const rows: [string, string][] = [
-    ["Location", o.location],
-    ["Layer", o.layer],
-    ["Project", o.project],
-    ["Date", when(o.mark.pour_date, false)],
-    ["Status", `${st}${o.mark.status_changed_at ? `, ${when(o.mark.status_changed_at)}` : ""}${o.statusBy ? ` by ${o.statusBy}` : ""}`],
-    ["Added", `${when(o.mark.created_at)}${o.addedBy ? ` by ${o.addedBy}` : ""}`],
-    ["Last changed", when(o.mark.updated_at)],
-  ].filter((r): r is [string, string] => !!r[1]);
-  const RH = 19;
-  page.drawRectangle({ x: M, y: y - rows.length * RH - 8, width: W - 2 * M, height: rows.length * RH + 8, color: CREAM, borderColor: LINE, borderWidth: 1 });
-  y -= 6;
-  for (const [k, v] of rows) {
-    page.drawText(k, { x: M + 14, y: y - 13, size: 10, font: bold, color: MUTED });
-    page.drawText(winAnsi(v).slice(0, 90), { x: M + 110, y: y - 13, size: 10.5, font: regular, color: INK });
-    y -= RH;
-  }
-  y -= 20;
+  // Where: Location · Layer · Project
+  const crumbs: [string, RGB][] = [[o.location, C.ink], [o.layer, C.indigo], [o.project, C.muted]];
+  let cx = M;
+  crumbs.forEach(([t, col], i) => {
+    if (i) {
+      page.drawText("/", { x: cx + 6, y: y - 12, size: 12, font: regular, color: C.line });
+      cx += 20;
+    }
+    const s = winAnsi(t);
+    page.drawText(s, { x: cx, y: y - 12, size: 12, font: i === 2 ? regular : bold, color: col });
+    cx += bold.widthOfTextAtSize(s, 12);
+  });
+  y -= 34;
+
+  // Key facts in three tiles
+  const tiles: [string, string, string][] = [
+    ["Date", when(o.mark.pour_date, false) || "Not set", ""],
+    [done ? "Done on" : "Status since", when(o.mark.status_changed_at ?? o.mark.created_at), o.statusBy || o.addedBy],
+    ["Added", when(o.mark.created_at), o.addedBy],
+  ];
+  const gap = 10, tw = (CW - gap * 2) / 3, th = 58;
+  tiles.forEach(([label, value, sub], i) => {
+    const x = M + i * (tw + gap);
+    roundBox(page, x, y, tw, th, 12, { fill: i === 1 ? (done ? C.greenTint : C.orangeTint) : C.white, border: i === 1 ? undefined : C.line });
+    page.drawText(label.toUpperCase(), { x: x + 12, y: y - 17, size: 7.5, font: bold, color: i === 1 ? (done ? C.greenDark : C.orangeDark) : C.muted });
+    page.drawText(fit(value, 12, bold, tw - 24), { x: x + 12, y: y - 33, size: 12, font: bold, color: C.ink });
+    if (sub) page.drawText(fit(`by ${sub}`, 9, regular, tw - 24), { x: x + 12, y: y - 47, size: 9, font: regular, color: C.muted });
+  });
+  y -= th + 22;
 
   // Notes
   if (o.mark.notes?.trim()) {
-    text("Notes", 13, bold);
-    for (const line of wrap(o.mark.notes, 11, regular, W - 2 * M)) text(line, 11, regular);
-    y -= 10;
+    const lines = wrap(o.mark.notes, 10.5, regular, CW - 34);
+    const nh = lines.length * 14 + 34;
+    need(Math.min(nh, 200));
+    roundBox(page, M, y, CW, nh, 12, { fill: C.white, border: C.line });
+    page.drawRectangle({ x: M, y: y - nh + 10, width: 4, height: nh - 20, color: C.indigo });
+    page.drawText("NOTES", { x: M + 17, y: y - 17, size: 7.5, font: bold, color: C.muted });
+    let ny = y - 33;
+    for (const l of lines) {
+      page.drawText(l, { x: M + 17, y: ny, size: 10.5, font: regular, color: C.ink });
+      ny -= 14;
+    }
+    y -= nh + 22;
   }
 
   // Where it is on the drawing
   if (o.crop) {
     const img = await doc.embedJpg(o.crop);
-    const w = W - 2 * M;
-    const h = (img.height / img.width) * w;
-    need(h + 24);
-    text("On the drawing", 13, bold);
-    y -= 4;
-    page.drawImage(img, { x: M, y: y - h, width: w, height: h });
-    page.drawRectangle({ x: M, y: y - h, width: w, height: h, borderColor: LINE, borderWidth: 1 });
-    y -= h + 14;
+    const h = (img.height / img.width) * CW;
+    need(h + 30);
+    heading("On the drawing");
+    page.drawImage(img, { x: M, y: y - h, width: CW, height: h });
+    roundBox(page, M, y, CW, h, 10, { border: C.line, borderWidth: 1.5 });
+    y -= h + 22;
   }
 
   // Photos
   if (o.photos.length) {
-    need(40);
-    text(`Photos (${o.photos.length})`, 13, bold);
-    y -= 4;
-    const cols = 3, gap = 8;
-    const cw = (W - 2 * M - gap * (cols - 1)) / cols;
+    heading("Photos", o.photos.length);
+    const cols = 3, g = 8;
+    const cw = (CW - g * (cols - 1)) / cols;
     const shown: PDFImage[] = [];
     for (const p of o.photos.slice(0, 9)) {
       const t = await thumb(p);
       if (t) shown.push(await doc.embedJpg(t));
     }
     for (let i = 0; i < shown.length; i += cols) {
-      const row = shown.slice(i, i + cols);
-      const rh = Math.min(cw * 0.62, Math.max(...row.map((img) => (img.height / img.width) * cw)));
-      need(rh + gap);
-      row.forEach((img, j) => {
-        const s = Math.min(cw / img.width, rh / img.height);
-        const iw = img.width * s, ih = img.height * s;
-        const x = M + j * (cw + gap) + (cw - iw) / 2;
-        page.drawImage(img, { x, y: y - rh + (rh - ih) / 2, width: iw, height: ih });
+      const rh = cw * 0.66;
+      need(rh + g);
+      shown.slice(i, i + cols).forEach((img, j) => {
+        const x = M + j * (cw + g);
+        roundBox(page, x, y, cw, rh, 8, { fill: C.paper });
+        const sc = Math.min(cw / img.width, rh / img.height);
+        const iw = img.width * sc, ih = img.height * sc;
+        page.drawImage(img, { x: x + (cw - iw) / 2, y: y - rh + (rh - ih) / 2, width: iw, height: ih });
       });
-      y -= rh + gap;
+      y -= rh + g;
     }
-    text(o.photos.length > shown.length ? `All ${o.photos.length} photos, full size, are in the Photos folder.` : "Full size photos are in the Photos folder.", 9, regular, MUTED);
-    y -= 6;
+    need(16);
+    const more = o.photos.length > shown.length ? `All ${o.photos.length} photos, full size, are in the Photos folder.` : "Full size photos are in the Photos folder.";
+    page.drawText(more, { x: M, y: y - 9, size: 8.5, font: regular, color: C.muted });
+    y -= 26;
   }
 
   // Documents
   if (o.docs.length) {
-    need(40);
-    text(`Documents (${o.docs.length})`, 13, bold);
-    for (const d of o.docs) text(`- ${d}`, 11, regular);
-    text("In the Documents folder.", 9, regular, MUTED);
+    heading("Documents", o.docs.length);
+    for (const d of o.docs) {
+      need(30);
+      roundBox(page, M, y, CW, 26, 8, { fill: C.white, border: C.line });
+      roundBox(page, M + 8, y - 5, 16, 16, 4, { fill: C.indigoTint });
+      page.drawText("PDF", { x: M + 9.5, y: y - 16, size: 5.5, font: bold, color: C.indigoDark });
+      page.drawText(fit(d, 10.5, bold, CW - 50), { x: M + 32, y: y - 17, size: 10.5, font: bold, color: C.ink });
+      y -= 31;
+    }
+    page.drawText("In the Documents folder.", { x: M, y: y - 7, size: 8.5, font: regular, color: C.muted });
   }
 
   footer();
