@@ -33,7 +33,7 @@ export async function prepareImage(file: File, longEdge = 2000, stamp?: PhotoSta
   }
 }
 
-/** A dark strip along the bottom: project and address, date and time, location, reference. */
+/** A dark strip along the bottom: project and address, date and time, location, reference, with the Konbase logo bottom right. */
 function drawStamp(ctx: CanvasRenderingContext2D, w: number, h: number, stamp: PhotoStamp, at: Date) {
   const size = Math.max(14, Math.round(Math.min(w, h) * 0.032));
   const pad = Math.round(size * 0.75);
@@ -52,8 +52,25 @@ function drawStamp(ctx: CanvasRenderingContext2D, w: number, h: number, stamp: P
   ctx.fillRect(0, h - band, w, band);
   ctx.fillStyle = "#FFFFFF";
   ctx.textBaseline = "top";
-  const max = w - pad * 2;
+  // Konbase logo and name, bottom right of the strip.
+  const tile = Math.round(size * 1.5);
+  ctx.font = `800 ${Math.round(size * 0.95)}px ${font}`;
+  const nameW = ctx.measureText("Konbase").width;
+  const brandW = tile + Math.round(size * 0.45) + nameW;
+  const bx = w - pad - brandW;
+  const by = h - pad - tile;
+  drawLogo(ctx, bx, by, tile);
+  ctx.fillStyle = "#FFFFFF";
+  ctx.textBaseline = "middle";
+  ctx.fillText("Konbase", bx + tile + Math.round(size * 0.45), by + tile / 2);
+  ctx.textBaseline = "top";
+
+  // Rows stop short of the logo on the lines it sits beside.
+  const full = w - pad * 2;
+  const beside = full - brandW - pad;
   rows.forEach((r, i) => {
+    const top = h - band + pad + i * (size + gap);
+    const max = top + size > by ? beside : full;
     ctx.font = `${r.weight} ${size}px ${font}`;
     // Shorten with an ellipsis if it does not fit.
     let line = r.text;
@@ -61,8 +78,32 @@ function drawStamp(ctx: CanvasRenderingContext2D, w: number, h: number, stamp: P
       while (line.length > 1 && ctx.measureText(`${line}…`).width > max) line = line.slice(0, -1);
       line = `${line.trimEnd()}…`;
     }
-    ctx.fillText(line, pad, h - band + pad + i * (size + gap));
+    ctx.fillText(line, pad, top);
   });
+}
+
+/** The Konbase logo: indigo rounded tile, orange dot over two cream dots (public/logo.svg). */
+function drawLogo(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
+  const k = size / 64;
+  const r = 18 * k;
+  ctx.fillStyle = "#4B4FD6";
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + size, y, x + size, y + size, r);
+  ctx.arcTo(x + size, y + size, x, y + size, r);
+  ctx.arcTo(x, y + size, x, y, r);
+  ctx.arcTo(x, y, x + size, y, r);
+  ctx.closePath();
+  ctx.fill();
+  const dot = (cx: number, cy: number, colour: string) => {
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    ctx.arc(x + cx * k, y + cy * k, 8.5 * k, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  dot(32, 23, "#F08A3E");
+  dot(22, 41, "#FFFDF8");
+  dot(42, 41, "#FFFDF8");
 }
 
 /** DateTimeOriginal from a JPEG's EXIF block, as an ISO string (device local time). */
