@@ -111,3 +111,4 @@ Project > Markup (an uploaded drawing page with the user's own free-text referen
 - **Side tree highlight:** only the exact place you are is highlighted in deep indigo: the mark if one is open, otherwise the layer. Folders are not highlighted.
 - **Dots menus** (folders and Markups) open a small floating card with a list: Folder, Move, Manage. Tap outside or pick one and it closes.
 - **Mark card:** Photos has two round icon buttons in its header (camera with + to take photos, gallery with + to add from the phone or computer). Documents has a round + button. Download and Delete sit side by side with one word each.
+- **Desktop layer view:** no right panel. The drawing uses the full width and **+ Mark** floats at its bottom right. The right panel only appears while drawing, naming or editing a mark.

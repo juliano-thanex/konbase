@@ -39,6 +39,8 @@ type Props = {
   onSelect?: (id: string | null) => void;
   onViewport?: (vp: PageViewport) => void;
   hint?: ReactNode;
+  /** A button floating at the bottom right of the drawing (+ Mark on desktop). */
+  action?: ReactNode;
   desktopControls?: boolean;
   /** Thickness for new lines and pen strokes, in page units. */
   lineWidth?: number;
@@ -53,7 +55,7 @@ type Props = {
 };
 
 export function DrawingView(props: Props) {
-  const { pdfPath, pageNumber, pageW, pageH, previewUrl, marks, selectedId, focusId, tool = "box", session = EMPTY, onSession, hideId, onSelect, onViewport, hint, desktopControls, locked, focus, onEmptyTap, insets } = props;
+  const { pdfPath, pageNumber, pageW, pageH, previewUrl, marks, selectedId, focusId, tool = "box", session = EMPTY, onSession, hideId, onSelect, onViewport, hint, action, desktopControls, locked, focus, onEmptyTap, insets } = props;
   // A locked session is shown like a drawing in progress, but fingers only pan and zoom.
   const mode = locked ? "view" : props.mode;
   const lineWidth = props.lineWidth ?? defaultLineWidth(Math.max(pageW, pageH));
@@ -611,6 +613,11 @@ export function DrawingView(props: Props) {
         ) : null}
         {hint ? <span className="rounded-full bg-ink/80 px-3 py-1.5 text-[13px] font-semibold text-white lg:flex lg:h-11 lg:items-center lg:px-4 lg:text-sm">{hint}</span> : null}
       </div>
+      {action ? (
+        <div className="absolute right-5" style={{ bottom: (insets?.bottom ?? 0) + 20 }} onPointerDown={(e) => e.stopPropagation()}>
+          {action}
+        </div>
+      ) : null}
     </div>
   );
 }

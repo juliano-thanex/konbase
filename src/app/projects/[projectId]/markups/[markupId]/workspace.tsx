@@ -467,7 +467,8 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
       onViewport={setVp}
       desktopControls
       insets={isDesktop ? undefined : { top: 64, bottom: 76 }}
-      hint={isDesktop ? (drawing ? toolDef.hint : `Only ${layer.name} shown · click a mark to open it`) : null}
+      hint={isDesktop && drawing ? toolDef.hint : null}
+      action={isDesktop && mode === "view" && !selected && canEdit ? <AddMarkButton layerName={layer.name} onClick={startDraw} /> : null}
     />
   );
 
@@ -582,18 +583,6 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
           <MarkForm key={`edit-${selected.id}`} {...formCommon} edit={selected} onCancel={() => setMode("view")} />
         </>
       );
-    } else if (selected) {
-      body = markSheet(true);
-    } else {
-      body = (
-        <div className="flex flex-col gap-4">
-          <h2 className="text-[26px] font-extrabold tracking-[-0.5px]">{layer.name}</h2>
-          <p className="text-base leading-normal text-muted">
-            {layerMarks.length ? "Click a mark to open it." : "No marks yet."} New marks start orange, in progress.
-          </p>
-          {canEdit ? <AddMarkButton layerName={layer.name} onClick={startDraw} /> : <p className="text-[15px] text-muted">You can view this project.</p>}
-        </div>
-      );
     }
 
     return (
@@ -640,7 +629,7 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
           ) : (
             <>
               <div className="relative min-h-0 min-w-0 flex-1">{drawingView}</div>
-              <aside className="relative w-[400px] shrink-0 overflow-y-auto border-l border-line-soft bg-paper p-6">{body}</aside>
+              {mode !== "view" ? <aside className="relative w-[400px] shrink-0 overflow-y-auto border-l border-line-soft bg-paper p-6">{body}</aside> : null}
             </>
           )}
         </div>
@@ -837,7 +826,7 @@ function SideIcon() {
 
 function AddMarkButton({ layerName, onClick }: { layerName: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} aria-label={`Add a mark to ${layerName}`} className="flex h-12 items-center justify-center gap-2 self-start rounded-full bg-indigo pr-6 pl-5 text-base font-bold text-white hover:bg-indigo-dark">
+    <button type="button" onClick={onClick} aria-label={`Add a mark to ${layerName}`} className="flex h-14 items-center justify-center gap-2 rounded-full bg-indigo pr-6 pl-5 text-[17px] font-bold text-white shadow-[0_6px_20px_rgba(75,79,214,0.4)] hover:bg-indigo-dark">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
         <path d="M12 5v14M5 12h14" />
       </svg>
