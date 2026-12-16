@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { rememberProject } from "@/lib/last-project";
+import { useHoldRefresh } from "@/lib/refresh";
 import { LINE_WIDTHS, bbox, isUsable, shapesOf, suggestName, toPage, toPdf, type Layer, type Mark, type PageViewport, type ShapeType, type Status } from "@/lib/marks";
 import { drawingTrail, sortMarks, type Tree } from "@/lib/tree";
 import { DrawingTree } from "@/components/drawing-tree";
@@ -64,7 +65,7 @@ function useIsDesktop() {
 
 export function Workspace({ projectId, projectName, projectSite, markup, previewUrl, layers: initialLayers, marks: initialMarks, initialLayerId, initialMarkId, canEdit, isAdmin, tree: initialTree }: Props) {
   const isDesktop = useIsDesktop();
-  const [layers] = useState(initialLayers);
+  const [layers, setLayers] = useState(initialLayers);
   const [marks, setMarks] = useState(initialMarks);
   const [layerId, setLayerId] = useState(initialLayerId ?? initialLayers[0]?.id ?? "");
   const [selectedId, setSelectedId] = useState<string | null>(initialMarkId);
@@ -73,6 +74,14 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
   const [tool, setTool] = useState<ShapeType>("box");
   const [widthId, setWidthId] = useState<(typeof LINE_WIDTHS)[number]["id"]>("medium");
   const [tree, setTree] = useState(initialTree);
+  // Fresh data from the server (the app came back to the front, BUG-009) replaces what is shown.
+  const [given, setGiven] = useState({ initialLayers, initialMarks, initialTree });
+  if (given.initialLayers !== initialLayers || given.initialMarks !== initialMarks || given.initialTree !== initialTree) {
+    setGiven({ initialLayers, initialMarks, initialTree });
+    setLayers(initialLayers);
+    setMarks(initialMarks);
+    setTree(initialTree);
+  }
   // Follows the tree, so moving or renaming a folder updates the stamp on new photos at once.
   const reference = tree.drawings.find((d) => d.id === markup.id)?.reference ?? markup.reference;
   // Phones: the drawing fills the screen; a tap on an empty part hides or shows the controls.
@@ -90,6 +99,8 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
   const [notice, setNotice] = useState<string | null>(null);
   // Download: null = closed, "choose" = pick what, or straight to one mark.
   const [download, setDownload] = useState<null | "choose" | ExportScope>(null);
+  // No fresh data while drawing, naming or changing a mark, or making a download.
+  useHoldRefresh(mode !== "view" || download !== null || savingShape);
 
   const layer = layers.find((l) => l.id === layerId) ?? layers[0];
   const session: Session = history.length ? history[history.length - 1] : [];

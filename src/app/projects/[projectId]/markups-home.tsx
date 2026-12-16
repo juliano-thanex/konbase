@@ -155,6 +155,12 @@ export function DashboardView({ nav, companyId, projectId, cards, feed, tree, ca
 /** Markups: the drawings as a tree, Block > Level > layers. Tap a layer to open it. */
 export function MarkupsView({ nav, companyId, projectId, cards, tree: initialTree, canEdit, isAdmin }: HomeProps) {
   const [tree, setTree] = useState(initialTree);
+  // Fresh data from the server (BUG-009) replaces the tree.
+  const [given, setGiven] = useState(initialTree);
+  if (given !== initialTree) {
+    setGiven(initialTree);
+    setTree(initialTree);
+  }
 
   return (
     <AppShell nav={nav} companyId={companyId} projectId={projectId} active="markups" tree={initialTree} canEdit={canEdit} isAdmin={isAdmin}>
