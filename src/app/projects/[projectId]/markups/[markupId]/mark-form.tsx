@@ -10,6 +10,7 @@ import { PhotoViewer } from "./photo-viewer";
 import { DateField } from "./date-field";
 import { DOC_NAMES, pendingDocs, pendingPhotos, queueUploads, photoStamp, type PendingDoc, type PendingPhoto } from "./uploads";
 import { Camera, type Shot } from "./camera";
+import { AddPhotos } from "./add-photos";
 import { readClipboardImages, usePastedImages } from "@/lib/paste";
 import { DotsMenu, ICONS } from "@/components/dots-menu";
 
@@ -70,7 +71,6 @@ export function MarkForm({ projectId, markupId, layerName, site, location, sugge
   const [viewer, setViewer] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
-  const library = useRef<HTMLInputElement>(null);
   const docInput = useRef<HTMLInputElement>(null);
   // Pictures from the clipboard (BUG-005): Ctrl+V or Cmd+V, or the Paste button.
   const addPasted = (files: File[]) => { setError(null); setDocs((d) => [...d, ...pendingDocs(files)]); };
@@ -213,17 +213,16 @@ export function MarkForm({ projectId, markupId, layerName, site, location, sugge
   const photoStep = (
     <>
       <span className="text-lg font-extrabold">Photos of {clean(name)}</span>
-      <span className="mt-0.5 text-[14px] text-muted">Take them now, or skip and add them later. Each photo is stamped with the date and time, {location} · {layerName}, its note and {clean(name)}.</span>
-      <div className="mt-3 grid grid-cols-2 gap-2.5">
-        <button type="button" onClick={() => setCameraOpen(true)} className="flex h-btn items-center justify-center gap-2 rounded-full bg-ink text-base font-bold text-white">
-          <CameraIcon /> Take photos
-        </button>
-        <button type="button" onClick={() => library.current?.click()} className="flex h-btn items-center justify-center gap-2 rounded-full border-2 border-line bg-cream text-base font-bold hover:border-indigo">
-          <ImageIcon /> <span className="lg:hidden">From phone</span><span className="hidden lg:inline">From computer</span>
-        </button>
+      <span className="mt-0.5 text-[14px] text-muted">Take them now, or skip and add them later. Each photo is stamped with the date and time, {location}, {layerName} · {clean(name)} and its note.</span>
+      <div className="mt-3 flex flex-col">
+        <AddPhotos
+          className="flex h-btn w-full items-center justify-center gap-2 rounded-full bg-ink text-base font-bold text-white"
+          content={<><CameraIcon /> Add photos</>}
+          onCamera={() => setCameraOpen(true)}
+          onPicked={(files) => { const picked = pendingPhotos(files); setPhotos((p) => [...p, ...picked]); }}
+        />
       </div>
       {cameraOpen ? <Camera title={clean(name) || suggestedName} subtitle={`${layerName} · ${location}`} onDone={addShots} onClose={() => setCameraOpen(false)} /> : null}
-      <input ref={library} type="file" accept="image/*" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { const picked = pendingPhotos(e.target.files); setPhotos((p) => [...p, ...picked]); e.target.value = ""; }} />
       {photos.length ? (
         <div className="mt-3 grid grid-cols-3 gap-2">
           {photos.map((p, i) => (

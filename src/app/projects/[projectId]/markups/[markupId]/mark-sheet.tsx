@@ -15,6 +15,7 @@ import { DownloadIcon } from "./download-panel";
 import { PhotoViewer } from "./photo-viewer";
 import { pendingDocs, pendingPhotos, queueUploads, photoStamp, type PendingDoc } from "./uploads";
 import { Camera, type Shot } from "./camera";
+import { AddPhotos } from "./add-photos";
 import { deleteFile, deleteMark, deletePhoto } from "@/lib/remove";
 import { useOnRefresh } from "@/lib/refresh";
 
@@ -66,7 +67,6 @@ export function MarkSheet({
   const [markConfirm, setMarkConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
-  const library = useRef<HTMLInputElement>(null);
   const docInput = useRef<HTMLInputElement>(null);
   // Pictures from the clipboard (BUG-005): Ctrl+V or Cmd+V, or the Paste button.
   const addPasted = (files: File[]) => { setError(null); setDocs((d) => [...d, ...pendingDocs(files)]); };
@@ -164,7 +164,7 @@ export function MarkSheet({
     }
   }
 
-  async function addPhotos(list: FileList | null) {
+  async function addPhotos(list: File[]) {
     const picked = pendingPhotos(list);
     if (!picked.length) return;
     setError(null);
@@ -254,12 +254,12 @@ export function MarkSheet({
         action={
           canEdit ? (
             <>
-              <button type="button" aria-label="Take photos" title="Take photos" onClick={() => setCameraOpen(true)} className={`${roundBtn} bg-indigo text-white hover:bg-indigo-dark`}>
-                <Glyph d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 10.5v5M9.5 13h5" />
-              </button>
-              <button type="button" aria-label="Add photos from your gallery" title="Add from gallery" onClick={() => library.current?.click()} className={`${roundBtn} border-2 border-line bg-white text-ink hover:border-indigo`}>
-                <Glyph d="M13 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8M4 17l5-5 4 4 2-2 5 5M18 2.5v6M15 5.5h6" />
-              </button>
+              <AddPhotos
+                className={`${roundBtn} bg-indigo text-white hover:bg-indigo-dark`}
+                content={<Glyph d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 10.5v5M9.5 13h5" />}
+                onCamera={() => setCameraOpen(true)}
+                onPicked={(files) => void addPhotos(files)}
+              />
             </>
           ) : null
         }
@@ -286,7 +286,6 @@ export function MarkSheet({
         {canEdit ? (
           <>
             {cameraOpen ? <Camera title={mark.name} subtitle={`${layerName} · ${location}`} onDone={(sh) => void addShots(sh)} onClose={() => setCameraOpen(false)} /> : null}
-            <input ref={library} type="file" accept="image/*" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { void addPhotos(e.target.files); e.target.value = ""; }} />
           </>
         ) : null}
       </Section>

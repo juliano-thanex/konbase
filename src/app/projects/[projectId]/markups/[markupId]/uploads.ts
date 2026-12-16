@@ -12,16 +12,17 @@ export type PendingPhoto = { key: string; url: string; file: File; note?: string
 export type PendingDoc = { key: string; file: File; name: string; url?: string };
 
 /** Picked photos with a preview straight away. They are shrunk and stamped when saved, with the final reference. */
-export const pendingPhotos = (list: FileList | null): PendingPhoto[] =>
+export const pendingPhotos = (list: FileList | File[] | null): PendingPhoto[] =>
   [...(list ?? [])].map((file) => ({ key: crypto.randomUUID(), url: URL.createObjectURL(file), file }));
 
-/** The stamp on each photo: date and time, then Block A Level 2, then Column 4. */
+/** The stamp on each photo: site, date and time, Block A › Level 2, then Columns · C4. */
 /** site: "Project name · address", the first row of the stamp. */
-/** Stamp rows: site, date and time, "Location · Layer", reference. */
+/** Stamp rows: site, date and time, location, "Layer · Mark", then the note. */
 export const photoStamp = (site: string, location: string, layer: string, reference: string): PhotoStamp => ({
   site,
-  location: [location.trim(), layer.trim()].filter(Boolean).join(" · "),
-  reference,
+  location: location.trim(),
+  // Layer and mark share a row (16 Dec 2026, BUG-007).
+  reference: [layer.trim(), reference.trim()].filter(Boolean).join(" · "),
 });
 
 /** Picked or pasted documents; pictures get a preview. */

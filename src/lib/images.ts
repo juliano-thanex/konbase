@@ -34,7 +34,7 @@ export async function prepareImage(file: File, longEdge = 2000, stamp?: PhotoSta
 }
 
 /**
- * A dark strip along the bottom: project and address, date and time, location, reference, then the photo's note.
+ * A dark strip along the bottom, one row each: project and address, date and time, location, layer and mark, then the note.
  * The Konbase logo sits bottom right. The note wraps within the left half so it never runs into the logo,
  * and any other line that shares height with the logo stops short of it.
  */
