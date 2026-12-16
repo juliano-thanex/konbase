@@ -39,7 +39,7 @@ function Section({ title, count, action, children }: { title: string; count?: st
 
 /** The Mark card: Reference (with the status pill), Photos, Documents, each in its own section. */
 export function MarkSheet({
-  mark, site, location, layerName, projectId, markupId, onStatus, onEdit, onRedraw, onDownload, onDeleted, compact, can, mine,
+  mark, site, location, layerName, projectId, markupId, onStatus, onEdit, onRedraw, onDownload, onDeleted, compact, can, mine, back, lead,
 }: {
   mark: Mark;
   /** "Project name · address" for the photo stamp. */
@@ -54,6 +54,10 @@ export function MarkSheet({
   onDownload: () => void;
   /** Called after an admin deleted this mark. */
   onDeleted?: () => void;
+  /** Left of the top row (the back pill on desktop). */
+  back?: ReactNode;
+  /** Between the top row and the Reference section (the drawing crop). */
+  lead?: ReactNode;
   compact?: boolean;
   /** What the signed-in person may do on this project. */
   can: Can;
@@ -205,6 +209,34 @@ export function MarkSheet({
 
   return (
     <div className="flex flex-col">
+      {/* Top row: back on the left, Download and Delete on the right (16 Dec 2026). */}
+      <div className="flex flex-wrap items-center gap-2">
+        {back}
+        <span className="ml-auto flex gap-2">
+          {can.markDownload ? (
+            <button type="button" onClick={onDownload} className="flex h-11 items-center justify-center gap-2 rounded-full border-2 border-line bg-white px-4 text-[15px] font-bold hover:border-indigo">
+              <DownloadIcon /> Download
+            </button>
+          ) : null}
+          {can.markDelete && onDeleted ? (
+            <button type="button" aria-expanded={markConfirm} onClick={() => setMarkConfirm(true)} className="flex h-11 items-center justify-center gap-2 rounded-full border-2 border-[#E9B4AD] bg-white px-4 text-[15px] font-bold text-[#B4372A] hover:border-[#B4372A]">
+              <BinIcon /> Delete
+            </button>
+          ) : null}
+        </span>
+      </div>
+      {can.markDelete && onDeleted && markConfirm ? (
+        <div className="mt-3 rounded-[22px] border-2 border-[#E9B4AD] bg-[#FCE4E1] p-4">
+          <p className="text-[17px] font-extrabold text-[#7A2219]">Delete {mark.name}?</p>
+          <p className="mt-1 text-[15px] leading-snug text-[#7A2219]">The mark and every photo and document on it go for good. It cannot be undone.</p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button type="button" disabled={deleting} onClick={removeMark} className="h-[52px] rounded-full bg-[#B4372A] text-base font-extrabold text-white disabled:opacity-60">{deleting ? "Deleting" : "Delete for good"}</button>
+            <button type="button" disabled={deleting} onClick={() => setMarkConfirm(false)} className="h-[52px] rounded-full border-2 border-line bg-white text-base font-bold">Keep it</button>
+          </div>
+        </div>
+      ) : null}
+
+      {lead ? <div className="mt-4">{lead}</div> : null}
       {/* Reference */}
       {/* Reference, with the status pill on top (16 Dec 2026: no separate Status section) */}
       <Section
@@ -334,30 +366,6 @@ export function MarkSheet({
           </>
         ) : null}
       </Section>
-
-      <div className="mt-3 flex gap-2">
-        {can.markDownload ? (
-        <button type="button" onClick={onDownload} className="flex h-12 grow basis-0 items-center justify-center gap-2 rounded-full border-2 border-line bg-white text-[15px] font-bold hover:border-indigo">
-          <DownloadIcon /> Download
-        </button>
-        ) : null}
-        {can.markDelete && onDeleted && !markConfirm ? (
-          <button type="button" onClick={() => setMarkConfirm(true)} className="flex h-12 grow basis-0 items-center justify-center gap-2 rounded-full border-2 border-[#E9B4AD] bg-white text-[15px] font-bold text-[#B4372A] hover:border-[#B4372A]">
-            <BinIcon /> Delete
-          </button>
-        ) : null}
-      </div>
-
-      {can.markDelete && onDeleted && markConfirm ? (
-        <div className="mt-3 rounded-[22px] border-2 border-[#E9B4AD] bg-[#FCE4E1] p-4">
-          <p className="text-[17px] font-extrabold text-[#7A2219]">Delete {mark.name}?</p>
-          <p className="mt-1 text-[15px] leading-snug text-[#7A2219]">The mark and every photo and document on it go for good. It cannot be undone.</p>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <button type="button" disabled={deleting} onClick={removeMark} className="h-[52px] rounded-full bg-[#B4372A] text-base font-extrabold text-white disabled:opacity-60">{deleting ? "Deleting" : "Delete for good"}</button>
-            <button type="button" disabled={deleting} onClick={() => setMarkConfirm(false)} className="h-[52px] rounded-full border-2 border-line bg-white text-base font-bold">Keep it</button>
-          </div>
-        </div>
-      ) : null}
 
       {error ? <ErrorText>{error}</ErrorText> : null}
 

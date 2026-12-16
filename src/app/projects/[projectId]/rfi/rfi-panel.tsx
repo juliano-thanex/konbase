@@ -261,7 +261,7 @@ export function RfiPanel({
   };
   return (
     <Panel label={r.ref} onFiles={can.rfiUpdate ? (list) => dropToRef.current?.(list) : undefined}>
-      <div className="sticky top-0 z-20 -mx-1 flex items-center gap-3 bg-paper px-1 pt-[max(env(safe-area-inset-top),14px)] pb-3">
+      <div className="@container sticky top-0 z-20 -mx-1 flex items-center gap-3 bg-paper px-1 pt-[max(env(safe-area-inset-top),14px)] pb-3">
         <button type="button" aria-label="Back to the list" onClick={onClose} className={btnRound}>
           <span className="lg:hidden"><Icon d={D.back} /></span>
           <span className="hidden lg:block"><Icon d={D.x} /></span>
@@ -274,7 +274,45 @@ export function RfiPanel({
           canEdit={can.rfiStatus}
         />
         <span className="text-[15px] font-bold whitespace-nowrap">{days} {days === 1 ? "day" : "days"}</span>
+        {/* Download and Delete top right, as on a mark (16 Dec 2026). Icons only on phones. */}
+        <span className="ml-auto flex shrink-0 gap-2">
+          {can.rfiDownload ? (
+            <button type="button" aria-label={`Download ${r.ref}`} disabled={downloading} onClick={download} className="flex h-11 min-w-11 items-center justify-center gap-2 rounded-full border-2 bg-white text-[15px] font-bold @[34rem]:px-4 border-line hover:border-indigo disabled:opacity-60">
+              <Icon d="M12 4v11M7 10l5 5 5-5M5 20h14" /> <span className="hidden @[34rem]:inline">{downloading ? "Preparing" : "Download"}</span>
+            </button>
+          ) : null}
+          {can.rfiDelete ? (
+            <button type="button" aria-label={`Delete ${r.ref}`} aria-expanded={confirm} onClick={() => setConfirm(true)} className="flex h-11 min-w-11 items-center justify-center gap-2 rounded-full border-2 bg-white text-[15px] font-bold @[34rem]:px-4 border-[#E9B4AD] text-[#B4372A] hover:border-[#B4372A]">
+              <Icon d={D.bin} /> <span className="hidden @[34rem]:inline">Delete</span>
+            </button>
+          ) : null}
+        </span>
       </div>
+      {can.rfiDelete && confirm ? (
+        <div className="mb-3 rounded-[22px] border-2 border-[#E9B4AD] bg-[#FCE4E1] p-4">
+          <p className="text-[17px] font-extrabold text-[#7A2219]">Delete {r.ref}?</p>
+          <p className="mt-1 text-[15px] leading-snug text-[#7A2219]">The RFI and every update and file on it go for good. It cannot be undone.</p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={async () => {
+                setDeleting(true);
+                const failed = await onDelete();
+                setDeleting(false);
+                if (failed) {
+                  setConfirm(false);
+                  setProblem(failed);
+                }
+              }}
+              className="h-[52px] rounded-full bg-[#B4372A] text-base font-extrabold text-white disabled:opacity-60"
+            >
+              {deleting ? "Deleting" : "Delete for good"}
+            </button>
+            <button type="button" disabled={deleting} onClick={() => setConfirm(false)} className="h-[52px] rounded-full border-2 border-line bg-white text-base font-bold">Keep it</button>
+          </div>
+        </div>
+      ) : null}
 
       {problem ? <p role="alert" className="mb-3 rounded-2xl bg-[#FDF0EE] px-4 py-3 text-[15px] font-bold text-[#A02E22]">{problem}</p> : null}
 
@@ -326,44 +364,6 @@ export function RfiPanel({
 
       <Trail projectId={projectId} rfiId={r.id} people={people} me={me} canEdit={can.rfiUpdate} draft={draft} setDraft={setDraft} onPosted={onPosted} dropToRef={dropToRef} />
 
-      {/* Download and Delete, side by side as on a mark. */}
-      <div className="mt-8 flex gap-2 border-t border-line-soft pt-4">
-{can.rfiDownload ? (
-        <button type="button" disabled={downloading} onClick={download} className="flex h-12 grow basis-0 items-center justify-center gap-2 rounded-full border-2 border-line bg-white text-[15px] font-bold hover:border-indigo disabled:opacity-60">
-          <Icon d="M12 4v11M7 10l5 5 5-5M5 20h14" /> {downloading ? "Preparing" : "Download"}
-        </button>
-        ) : null}
-        {can.rfiDelete && !confirm ? (
-          <button type="button" onClick={() => setConfirm(true)} className="flex h-12 grow basis-0 items-center justify-center gap-2 rounded-full border-2 border-[#E9B4AD] bg-white text-[15px] font-bold text-[#B4372A] hover:border-[#B4372A]">
-            <Icon d={D.bin} /> Delete
-          </button>
-        ) : null}
-      </div>
-      {can.rfiDelete && confirm ? (
-        <div className="mt-3 rounded-[22px] border-2 border-[#E9B4AD] bg-[#FCE4E1] p-4">
-          <p className="text-[17px] font-extrabold text-[#7A2219]">Delete {r.ref}?</p>
-          <p className="mt-1 text-[15px] leading-snug text-[#7A2219]">The RFI and every update and file on it go for good. It cannot be undone.</p>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              disabled={deleting}
-              onClick={async () => {
-                setDeleting(true);
-                const failed = await onDelete();
-                setDeleting(false);
-                if (failed) {
-                  setConfirm(false);
-                  setProblem(failed);
-                }
-              }}
-              className="h-[52px] rounded-full bg-[#B4372A] text-base font-extrabold text-white disabled:opacity-60"
-            >
-              {deleting ? "Deleting" : "Delete for good"}
-            </button>
-            <button type="button" disabled={deleting} onClick={() => setConfirm(false)} className="h-[52px] rounded-full border-2 border-line bg-white text-base font-bold">Keep it</button>
-          </div>
-        </div>
-      ) : null}
     </Panel>
   );
 }

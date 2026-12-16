@@ -2,7 +2,7 @@
 
 import { canChangeMark, type Can } from "@/lib/roles";
 import { AddButton } from "@/components/add-button";
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -435,10 +435,12 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
     setMarks((ms) => ms.filter((m) => m.id !== selectedId));
     setSelectedId(null);
   };
-  const markSheet = (compact: boolean) =>
+  const markSheet = (compact: boolean, back?: ReactNode, lead?: ReactNode) =>
     selected ? (
       <MarkSheet
         key={selected.id}
+        back={back}
+        lead={lead}
         mark={selected}
         site={projectSite}
         location={reference}
@@ -597,11 +599,15 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
   ) : null;
   const markPage = selected ? (
     <div className="mx-auto flex w-full max-w-[720px] flex-col gap-4">
-      <button type="button" onClick={backToDrawing} className="flex h-11 items-center gap-2 self-start rounded-full border-2 border-line bg-white pr-4 pl-2.5 text-[15px] font-bold hover:border-indigo">
-        <BackIcon /> {layer.name}
-      </button>
-      {markCrop}
-      <div className="rounded-[22px] bg-paper">{markSheet(false)}</div>
+      <div className="rounded-[22px] bg-paper">
+        {markSheet(
+          false,
+          <button type="button" onClick={backToDrawing} className="flex h-11 items-center gap-2 rounded-full border-2 border-line bg-white pr-4 pl-2.5 text-[15px] font-bold hover:border-indigo">
+            <BackIcon /> {layer.name}
+          </button>,
+          markCrop,
+        )}
+      </div>
     </div>
   ) : null;
 
@@ -801,8 +807,7 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
           </div>
         </div>
         <div className={`relative min-h-0 grow overflow-y-auto px-4 pt-4 ${bottomPad}`}>
-          {markCrop}
-          <div className="mt-4">{markSheet(false)}</div>
+          {markSheet(false, undefined, markCrop)}
         </div>
       </div>
     );

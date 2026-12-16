@@ -48,7 +48,7 @@ Every feature (Markups, RFI and any added later) uses the same controls for the 
 - **Status**: `StatusPick` (`src/components/status-pick.tsx`). A coloured pill; tap it for a small menu of the statuses, the current one ticked. Without the status tick you see the pill only.
 - **Add the main thing**: `AddButton` (`src/components/add-button.tsx`). + and one word (+ Mark, + RFI), indigo, floating at the bottom right on phones and desktop.
 - **Add files**: `AddFiles` (`src/components/add-files.tsx`). One round + with Take photo (phones), Upload a file, Paste from clipboard. Ctrl+V and dropping files also work.
-- **Download one item**: Download and Delete side by side at the bottom of its card. Download gives a ZIP: the item as a PDF plus its files in folders. Delete asks "Delete X?" with Delete for good / Keep it.
+- **Download one item**: Download and Delete side by side at the top right of the item, on the same row as its back button (16 Dec 2026; were at the bottom). Icons only where the row is narrow; the delete question opens just under that row. Download gives a ZIP: the item as a PDF plus its files in folders. Delete asks "Delete X?" with Delete for good / Keep it.
 - **Report**: a Report button in the page header, preview first, then Download (PDF) and Copy (plain text).
 - Small menus are `DotsMenu` (`src/components/dots-menu.tsx`).
 
