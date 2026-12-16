@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Notices } from "@/components/confirm-delete";
 import { Inter } from "next/font/google";
 import { ServiceWorker } from "@/components/service-worker";
 import { UploadStatus } from "@/components/upload-status";
@@ -41,6 +42,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ServiceWorker />
         <UploadStatus />
         <AppRefresh />
+        <Notices />
       </body>
     </html>
   );

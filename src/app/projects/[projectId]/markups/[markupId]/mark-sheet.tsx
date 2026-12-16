@@ -1,5 +1,6 @@
 "use client";
 
+import { ConfirmDelete } from "@/components/confirm-delete";
 import type { Can } from "@/lib/roles";
 import { AddFiles } from "@/components/add-files";
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -72,7 +73,6 @@ export function MarkSheet({
   const [error, setError] = useState<string | null>(null);
   const [fileConfirm, setFileConfirm] = useState<string | null>(null);
   const [markConfirm, setMarkConfirm] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
   // Pictures from the clipboard (BUG-005): Ctrl+V or Cmd+V, or the Paste button.
   const addPasted = (files: File[]) => { setError(null); setDocs((d) => [...d, ...pendingDocs(files)]); };
@@ -120,22 +120,18 @@ export function MarkSheet({
 
   const allPhotos = [...localPhotos, ...(photos ?? []).filter((p) => !localPhotos.some((l) => l.id === p.id))];
   const allFiles = [...localFiles, ...(files ?? []).filter((f) => !localFiles.some((l) => l.id === f.id))];
+  const fileDoomed = files?.find((f) => f.id === fileConfirm) ?? null;
   const shown = allPhotos.slice(0, compact ? 6 : 8);
   const extra = allPhotos.length - shown.length;
   const notes = shapesOf(mark).filter((sh) => sh.type === "text" && sh.text);
 
   async function removeFile(f: FileRow) {
-    setDeleting(true);
-    setError(null);
     try {
       await deleteFile(f.id, f.storage_path);
-      setFiles((fs) => (fs ?? []).filter((x) => x.id !== f.id));
-      setFileConfirm(null);
     } catch {
-      setError("Could not delete the document. Try again.");
-    } finally {
-      setDeleting(false);
+      return "Could not delete the document. Check your signal and try again.";
     }
+    setFiles((fs) => (fs ?? []).filter((x) => x.id !== f.id));
   }
 
   async function removePhoto(p: Photo) {
@@ -146,15 +142,12 @@ export function MarkSheet({
   }
 
   async function removeMark() {
-    setDeleting(true);
-    setError(null);
     try {
       await deleteMark(markupId, mark.id);
-      onDeleted?.();
     } catch {
-      setDeleting(false);
-      setError("Could not delete the mark. Try again.");
+      return "Could not delete the mark. Check your signal and try again.";
     }
+    onDeleted?.();
   }
 
   async function addShots(shots: Shot[]) {
@@ -226,14 +219,21 @@ export function MarkSheet({
         </span>
       </div>
       {can.markDelete && onDeleted && markConfirm ? (
-        <div className="mt-3 rounded-[22px] border-2 border-[#E9B4AD] bg-[#FCE4E1] p-4">
-          <p className="text-[17px] font-extrabold text-[#7A2219]">Delete {mark.name}?</p>
-          <p className="mt-1 text-[15px] leading-snug text-[#7A2219]">The mark and every photo and document on it go for good. It cannot be undone.</p>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <button type="button" disabled={deleting} onClick={removeMark} className="h-[52px] rounded-full bg-[#B4372A] text-base font-extrabold text-white disabled:opacity-60">{deleting ? "Deleting" : "Delete for good"}</button>
-            <button type="button" disabled={deleting} onClick={() => setMarkConfirm(false)} className="h-[52px] rounded-full border-2 border-line bg-white text-base font-bold">Keep it</button>
-          </div>
-        </div>
+        <ConfirmDelete
+          title={`Delete ${mark.name}?`}
+          body="The mark and every photo and document on it go for good."
+          done={`${mark.name} deleted`}
+          onDelete={removeMark}
+          onClose={() => setMarkConfirm(false)}
+        />
+      ) : null}
+      {fileDoomed ? (
+        <ConfirmDelete
+          title={`Delete ${fileDoomed.name}?`}
+          done={`${fileDoomed.name} deleted`}
+          onDelete={() => removeFile(fileDoomed)}
+          onClose={() => setFileConfirm(null)}
+        />
       ) : null}
 
       {lead ? <div className="mt-4">{lead}</div> : null}
@@ -326,13 +326,6 @@ export function MarkSheet({
         {allFiles.length ? (
           <div className="mt-1.5 flex flex-col">
             {allFiles.map((f) =>
-              fileConfirm === f.id ? (
-                <div key={f.id} className="flex min-h-[52px] flex-wrap items-center gap-2 border-b border-[#EEE9DF] py-1.5 last:border-b-0">
-                  <span className="min-w-0 grow truncate text-[15px] font-bold text-[#7A2219]">Delete {f.name}? It cannot be undone.</span>
-                  <button type="button" disabled={deleting} onClick={() => removeFile(f)} className="h-11 rounded-full bg-[#B4372A] px-4 text-[15px] font-extrabold text-white disabled:opacity-60">{deleting ? "Deleting" : "Delete"}</button>
-                  <button type="button" disabled={deleting} onClick={() => setFileConfirm(null)} className="h-11 rounded-full border-2 border-line bg-white px-4 text-[15px] font-bold">Keep</button>
-                </div>
-              ) : (
                 <div key={f.id} className="flex min-h-[52px] items-center gap-1 border-b border-[#EEE9DF] last:border-b-0">
                   <button type="button" onClick={() => openFile(f)} className="flex min-h-[52px] min-w-0 grow items-center gap-3 py-1.5 text-left">
                     <FileIcon />
@@ -348,7 +341,6 @@ export function MarkSheet({
                     </button>
                   ) : null}
                 </div>
-              ),
             )}
           </div>
         ) : files !== null && !docs.length ? (

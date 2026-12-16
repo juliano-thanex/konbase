@@ -1,5 +1,6 @@
 "use client";
 
+import { ConfirmDelete } from "@/components/confirm-delete";
 import type { Can } from "@/lib/roles";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { DateField } from "../markups/[markupId]/date-field";
@@ -233,7 +234,6 @@ export function RfiPanel({
   const dropToRef = useRef<((files: File[]) => void) | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState(false);
   const [downloading, setDownloading] = useState(false);
   useEscape(onClose, false);
   const canEdit = can.rfiEdit;
@@ -289,29 +289,13 @@ export function RfiPanel({
         </span>
       </div>
       {can.rfiDelete && confirm ? (
-        <div className="mb-3 rounded-[22px] border-2 border-[#E9B4AD] bg-[#FCE4E1] p-4">
-          <p className="text-[17px] font-extrabold text-[#7A2219]">Delete {r.ref}?</p>
-          <p className="mt-1 text-[15px] leading-snug text-[#7A2219]">The RFI and every update and file on it go for good. It cannot be undone.</p>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              disabled={deleting}
-              onClick={async () => {
-                setDeleting(true);
-                const failed = await onDelete();
-                setDeleting(false);
-                if (failed) {
-                  setConfirm(false);
-                  setProblem(failed);
-                }
-              }}
-              className="h-[52px] rounded-full bg-[#B4372A] text-base font-extrabold text-white disabled:opacity-60"
-            >
-              {deleting ? "Deleting" : "Delete for good"}
-            </button>
-            <button type="button" disabled={deleting} onClick={() => setConfirm(false)} className="h-[52px] rounded-full border-2 border-line bg-white text-base font-bold">Keep it</button>
-          </div>
-        </div>
+        <ConfirmDelete
+          title={`Delete ${r.ref}?`}
+          body="The RFI and every update and file on it go for good."
+          done={`${r.ref} deleted`}
+          onDelete={onDelete}
+          onClose={() => setConfirm(false)}
+        />
       ) : null}
 
       {problem ? <p role="alert" className="mb-3 rounded-2xl bg-[#FDF0EE] px-4 py-3 text-[15px] font-bold text-[#A02E22]">{problem}</p> : null}

@@ -1,12 +1,12 @@
 "use client";
 
+import { ConfirmDelete } from "@/components/confirm-delete";
 import type { Can } from "@/lib/roles";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { deleteDrawing, deleteLayer } from "@/lib/remove";
-import { ButtonDots } from "@/components/loading-logo";
 import { DrawingPreview } from "@/components/drawing-preview";
 import { drawingsIn, folderOptions, folderPath, ownName, referenceFor, referencesAfter, saveReferences, subFolders, takenLayerNames, type Tree, type TreeDrawing, type TreeLayer } from "@/lib/tree";
 
@@ -146,19 +146,15 @@ export function ManageFolder({
     onChanged?.(d.id, false);
   }
 
-  async function confirmed() {
+  /** Runs from the delete pop-up: returns an error message, or nothing when it worked. */
+  async function confirmed(): Promise<string | void> {
     if (!ask) return;
     if (ask.kind === "folder") {
-      setBusy(true);
-      setError(null);
       const { data, error: e } = await createClient().from("folders").delete().eq("id", folderId).select("id");
-      setBusy(false);
-      if (e || !data?.length) return setError("Could not delete the folder. Try again.");
+      if (e || !data?.length) return "Could not delete the folder. Try again.";
       onTree?.({ ...tree, folders: tree.folders.filter((x) => x.id !== folderId) });
       return onClose();
     }
-    setBusy(true);
-    setError(null);
     try {
       if (ask.kind === "layer") {
         const { data } = await createClient().from("marks").select("id").eq("layer_id", ask.l.id);
@@ -170,11 +166,8 @@ export function ManageFolder({
         onTree?.({ ...tree, drawings: tree.drawings.filter((x) => x.id !== ask.d.id) });
         onChanged?.(ask.d.id, true);
       }
-      setAsk(null);
     } catch {
-      setError("Could not delete it. Check your signal and try again.");
-    } finally {
-      setBusy(false);
+      return "Could not delete it. Check your signal and try again.";
     }
   }
 
@@ -314,24 +307,6 @@ export function ManageFolder({
                   </label>
                 ) : null}
 
-                {ask && ask.kind !== "folder" && ask.d.id === d.id ? (
-                  <div className="mt-2 rounded-[18px] border-2 border-[#E9B4AD] bg-[#FCE4E1] p-3">
-                    <p className="text-[17px] font-extrabold text-[#7A2219]">{ask.kind === "drawing" ? `Delete ${ask.label}?` : `Delete the ${ask.l.name} layer?`}</p>
-                    <p className="mt-1 text-[14px] leading-snug text-[#7A2219]">
-                      {ask.kind === "drawing"
-                        ? `This removes the drawing, its ${plural(d.layers.length, "layer")} and ${plural(d.layers.reduce((t, l) => t + l.total, 0), "mark")}, with every photo and file.`
-                        : `This removes ${plural(ask.l.total, "mark")} on it, with every photo and file.`}{" "}
-                      <strong>It cannot be undone.</strong>
-                    </p>
-                    <div className="mt-3 grid grid-cols-2 gap-2">
-                      <button type="button" disabled={busy} onClick={() => setAsk(null)} className="h-12 rounded-full border-2 border-line bg-white text-[15px] font-bold">Keep it</button>
-                      <button type="button" disabled={busy} onClick={confirmed} className="flex h-12 items-center justify-center gap-2 rounded-full bg-[#B4372A] text-[15px] font-extrabold text-white disabled:opacity-60">
-                        {busy ? <ButtonDots /> : null}
-                        {busy ? "Deleting" : "Delete"}
-                      </button>
-                    </div>
-                  </div>
-                ) : null}
               </section>
             );
           })}
@@ -341,23 +316,29 @@ export function ManageFolder({
 
         {can.markDelete ? (
           <section className="mt-6 border-t border-line-soft pt-5 lg:max-w-[520px]">
-            {ask?.kind === "folder" ? (
-              <div className="rounded-[18px] border-2 border-[#E9B4AD] bg-[#FCE4E1] p-3">
-                <p className="text-[17px] font-extrabold text-[#7A2219]">Delete {folder?.name}?</p>
-                <div className="mt-3 grid grid-cols-2 gap-2">
-                  <button type="button" disabled={busy} onClick={() => setAsk(null)} className="h-12 rounded-full border-2 border-line bg-white text-[15px] font-bold">Keep it</button>
-                  <button type="button" disabled={busy} onClick={confirmed} className="h-12 rounded-full bg-[#B4372A] text-[15px] font-extrabold text-white disabled:opacity-60">Delete</button>
-                </div>
-              </div>
-            ) : (
-              <>
+            <div>
                 <button type="button" disabled={!empty} onClick={() => { setAsk({ kind: "folder" }); setError(null); }} className="flex h-12 w-full items-center justify-center gap-2 rounded-full border-2 border-[#E9B4AD] bg-white text-[15px] font-bold text-[#B4372A] hover:border-[#B4372A] disabled:opacity-50">
                   <Icon d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /> Delete folder
                 </button>
                 {!empty ? <p className="mt-1.5 text-center text-[13px] text-muted">Only an empty folder can be deleted. Move or delete what is in it first.</p> : null}
-              </>
-            )}
+            </div>
           </section>
+        ) : null}
+
+        {ask ? (
+          <ConfirmDelete
+            title={ask.kind === "folder" ? `Delete ${folder?.name ?? "this folder"}?` : ask.kind === "drawing" ? `Delete ${ask.label}?` : `Delete the ${ask.l.name} layer?`}
+            body={
+              ask.kind === "folder"
+                ? undefined
+                : ask.kind === "drawing"
+                  ? `This removes the drawing, its ${plural(ask.d.layers.length, "layer")} and ${plural(ask.d.layers.reduce((t, l) => t + l.total, 0), "mark")}, with every photo and file.`
+                  : `This removes ${plural(ask.l.total, "mark")} on it, with every photo and file.`
+            }
+            done={ask.kind === "folder" ? `${folder?.name ?? "Folder"} deleted` : ask.kind === "drawing" ? `${ask.label} deleted` : `${ask.l.name} layer deleted`}
+            onDelete={confirmed}
+            onClose={() => setAsk(null)}
+          />
         ) : null}
 
         {error ? (
