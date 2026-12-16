@@ -63,7 +63,7 @@ export function MarkForm({ projectId, markupId, layerName, site, location, sugge
   const isNew = !edit;
   const [step, setStep] = useState(0);
   const [status, setStatus] = useState<Status>(edit?.status ?? "in_progress");
-  const [name, setName] = useState(edit?.name ?? suggestedName);
+  const [name, setName] = useState(edit?.name ?? "");
   const [date, setDate] = useState(edit ? edit.pour_date ?? "" : todayIso());
   const [notes, setNotes] = useState(edit?.notes ?? "");
   const [showNote, setShowNote] = useState(!!edit?.notes);
@@ -85,11 +85,8 @@ export function MarkForm({ projectId, markupId, layerName, site, location, sugge
 
   const [newId] = useState(() => crypto.randomUUID());
 
-  // Keep the suggestion in step with the layer until the person types their own.
-  const typed = useRef(false);
-  useEffect(() => {
-    if (isNew && !typed.current) setName(suggestedName);
-  }, [suggestedName, isNew]);
+  // A new mark starts empty: the suggestion is only faint placeholder text (16 Dec 2026),
+  // so nobody types their own reference after a filled-in one ("Column 4Column 4").
 
   // Free the preview images when the form closes.
   const photosRef = useRef(photos);
@@ -173,11 +170,11 @@ export function MarkForm({ projectId, markupId, layerName, site, location, sugge
       <input
         id="mark-ref"
         value={name}
-        onChange={(e) => { typed.current = true; setName(e.target.value); }}
-        onFocus={(e) => { if (isNew && !typed.current) e.currentTarget.select(); }}
+        onChange={(e) => setName(e.target.value)}
+        placeholder={isNew ? suggestedName : undefined}
         maxLength={60}
         autoComplete="off"
-        className="mt-2 h-[60px] w-full rounded-full border-2 border-indigo bg-white px-5 text-[22px] font-extrabold outline-none"
+        className="mt-2 h-[60px] w-full rounded-full border-2 border-indigo bg-white px-5 text-[22px] font-extrabold outline-none placeholder:font-semibold placeholder:text-[#C9C3B8]"
       />
       <span className="mt-2 flex flex-wrap items-center gap-1.5 text-[14px] text-muted">
         <span className="rounded-full bg-indigo-tint px-2.5 py-0.5 font-bold text-indigo-dark">{layerName}</span>

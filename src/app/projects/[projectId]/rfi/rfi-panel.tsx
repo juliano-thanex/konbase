@@ -354,7 +354,7 @@ export function RfiPanel({
 
 const fmt = (d: string | null) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "");
 
-/** + RFI: only Ref, Subject and Issued are needed. The next ref is suggested, Issued starts on today. */
+/** + RFI: only Ref, Subject and Issued are needed. The next ref shows as a hint in the empty box, Issued starts on today. */
 export function NewRfi({
   rfis,
   today,
@@ -368,12 +368,14 @@ export function NewRfi({
   onSave: (r: { ref: string; subject: string; issued: string; required: string | null; withParty: string | null; priority: Priority | null; description: string | null }) => Promise<string | null>;
   onCancel: () => void;
 }) {
-  const [f, setF] = useState(() => ({ ref: nextRef(rfis), subject: "", issued: today, required: "", withParty: "", priority: null as Priority | null, description: "" }));
+  const [f, setF] = useState(() => ({ ref: "", subject: "", issued: today, required: "", withParty: "", priority: null as Priority | null, description: "" }));
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const set = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
   useEscape(onCancel);
+  // The next ref is only a faint hint in the empty box, never filled in (16 Dec 2026).
+  const [suggestedRef] = useState(() => nextRef(rfis));
   const refProblem = !f.ref.trim() ? "Needed" : refTaken(rfis, f.ref, null);
   const subjectProblem = !f.subject.trim() ? "Needed" : null;
   const row = (label: string, el: ReactNode, error?: string | null) => (
@@ -419,8 +421,8 @@ export function NewRfi({
         </div>
         {problem ? <p role="alert" className="mb-3 rounded-2xl bg-[#FDF0EE] px-4 py-3 text-[15px] font-bold text-[#A02E22]">{problem}</p> : null}
         <section className="rounded-[22px] border border-line-soft bg-cream p-4 pt-0.5">
-          {row("Ref", <input aria-label="Ref" value={f.ref} onChange={(e) => set({ ref: e.target.value })} maxLength={30} className={`${field} h-[54px] rounded-full font-bold`} />, refProblem === "Needed" && !tried ? null : refProblem)}
-          {row("Subject", <input autoFocus aria-label="Subject" value={f.subject} onChange={(e) => set({ subject: e.target.value })} maxLength={200} className={`${field} h-[54px] rounded-full font-bold`} />, tried ? subjectProblem : null)}
+          {row("Ref", <input autoFocus aria-label="Ref" value={f.ref} onChange={(e) => set({ ref: e.target.value })} maxLength={30} placeholder={suggestedRef} className={`${field} h-[54px] rounded-full font-bold placeholder:font-semibold placeholder:text-[#C9C3B8]`} />, refProblem === "Needed" && !tried ? null : refProblem)}
+          {row("Subject", <input aria-label="Subject" value={f.subject} onChange={(e) => set({ subject: e.target.value })} maxLength={200} className={`${field} h-[54px] rounded-full font-bold`} />, tried ? subjectProblem : null)}
           {row("Issued", <DateField label="Issued" value={f.issued} clear={false} max={today} onChange={(v) => set({ issued: v, required: f.required && f.required < v ? "" : f.required })} />)}
           <div className="mt-6 border-t border-line-soft" />
           {row(

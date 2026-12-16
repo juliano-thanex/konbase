@@ -24,7 +24,7 @@ Project > Markup (an uploaded drawing page with the user's own free-text referen
 - Markup: reference and "x of y done" at top, layer tabs with counts (+ to add a layer), the drawing with only the open layer's marks, status counts, "Add a mark to <layer>" button. Tap a mark to open it.
 - Draw a mark: top bar shows "<layer> · <suggested name>". Tools (15 Dec 2026, cut to one row): Box, Shape, Line, Pen, Text, plus Undo. Older Square, Circle, Polyline and Arrow marks still show and can be adjusted. Cancel / Done.
 - Labels on the drawing: the mark always shows; its label (reference, then date) shows only when the mark is big enough on screen to carry it, and labels never overlap (bigger marks win). Zoom in to see more. The selected mark always shows its label.
-- Mark details: status pill (In progress or Completed), name (next number suggested), pour date (default today), photos (one Add photos button: on phones a small menu of Take photo, Gallery and Files; on computers the file window (16 Dec 2026, BUG-006). After each camera photo a full screen shows the photos taken so far with Take another and Done, so several can be taken in a row), Files (add PDF or photo, then name it), notes. Save.
+- Mark details: status pill (In progress or Completed), name (empty; the next number shows as faint grey placeholder text, never filled in), pour date (default today), photos (one Add photos button: on phones a small menu of Take photo, Gallery and Files; on computers the file window (16 Dec 2026, BUG-006). After each camera photo a full screen shows the photos taken so far with Take another and Done, so several can be taken in a row), Files (add PDF or photo, then name it), notes. Save.
 - Open a mark: name, switch, reference · layer, poured on date, photos grid, files list (name, type, date, Open), Edit details, Add photo or file.
 - Web: same flows. Side menu (Markups, Members), markup screen with the details panel on the right, drop zones for photos and files.
 
@@ -148,7 +148,7 @@ Why: RFIs were tracked in Excel. The information was right but slow to keep and 
 - Clicking an RFI opens it in a side panel, so the place in the list is kept, and the list narrows to Ref, Subject, Days and Status. The open RFI is in the address (`?rfi=`), and Back closes it. On phones the panel fills the screen.
 
 ### Add an RFI
-- **+ RFI** (Add and edit RFIs tick) floats at the bottom right, like + Mark, on phones and desktop. It hides while an RFI is open or being added. Ref, Subject and Issued are needed. The next ref is suggested: one past the highest number in the series of the most recently issued RFI (AC-025 gives AC-026), and it can be changed. A ref already used on the project is refused.
+- **+ RFI** (Add and edit RFIs tick) floats at the bottom right, like + Mark, on phones and desktop. It hides while an RFI is open or being added. Ref, Subject and Issued are needed. Ref starts empty with the cursor in it; the next ref shows only as faint grey placeholder text. The next ref is suggested: one past the highest number in the series of the most recently issued RFI (AC-025 gives AC-026), and it can be changed. A ref already used on the project is refused.
 - Issued defaults to today and cannot be in the future. Required has **7 days** and **14 days** quick picks.
 - **With** (who owes the answer, with names used before offered), **Priority** (High, Medium, Low, or none) and **Description** (the question) are optional.
 

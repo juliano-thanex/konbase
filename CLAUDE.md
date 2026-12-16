@@ -33,7 +33,7 @@ A fresh build. Nothing is carried over from the old Lovable version: no code, no
 - **Marks are stored in PDF page coordinates (PDF user space), never screen pixels.** Zoom, pan, rotate and screen size must never move a mark relative to the drawing.
 - Status has two values, `in_progress` or `done`, picked from the status pill (see "Same everywhere"). The user can change it any time. Nothing (files, photos) is required first.
 - Status sets the colour. In progress: orange #F08A3E fill at about 50%, dashed outline. Completed (stored as `done`; shown as "Completed" since 16 Dec 2026): green #2E9D5B fill at about 42%, solid outline, tick on the label. Users do not pick colours.
-- A new mark's name is suggested from the layer: next number after the highest existing one (Pour 6 exists, suggest Pour 7). The user can overwrite it.
+- A new mark's name is suggested from the layer: next number after the highest existing one (Pour 6 exists, suggest Pour 7). The suggestion is only faint grey placeholder text in an empty box, never filled in (16 Dec 2026): users typed their own after it and got two references. The same for a new RFI's ref.
 - Adding a mark from inside a layer takes the markup and layer automatically. Never ask "what are you marking?".
 - Opening a layer shows only that layer's marks.
 - Files are named by the user (suggested names: QA form, Cube results, Delivery ticket).
