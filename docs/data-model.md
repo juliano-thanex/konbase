@@ -14,7 +14,7 @@ A starting point for a fresh Supabase project. Adjust if building shows a better
 ### project_members
 - project_id uuid references projects on delete cascade
 - user_id uuid references auth.users
-- role text check (role in ('member','viewer')) default 'member'. Admins come from `company_members`, never from this table.
+- No role (dropped 16 Dec 2026). A row only says the person sees this project; their role and ticks are on `company_members`. The company Owner sees every project without a row.
 - primary key (project_id, user_id)
 
 ### markups
@@ -85,18 +85,45 @@ For a new mark in a layer: take existing names in that layer matching "<word> <n
 ## Companies (added 10 Dec 2026)
 
 - `companies` own `projects` (`projects.company_id`, required).
-- `company_members` (company_id, user_id, role `admin` | `member`). Company admins are Admin on every project in the company and manage its people and projects. Members only see the projects they are on (`project_members`).
-- `company_invites` (company_id, email, role). Together with `project_invites`, turned into memberships by `accept_invites()` on sign in.
+- `company_members` (company_id, user_id, role `admin` | `member` | `viewer`, perms text[]). Everyone except the Owner only sees the projects they are on (`project_members`), Admins too.
+- `company_invites` (company_id, email, role, perms). Together with `project_invites`, turned into memberships by `accept_invites()` on sign in.
 - Only company admins create projects. Anyone signed in can create a company and becomes its admin.
 - A company always keeps one admin. Leaving a company removes its projects too. Being put on a project adds the person to its company as a member.
-- `private.project_role()` is the one place access is decided; `public.my_project_role()` exposes it to the app.
-- Only project admins (and so company admins) can delete drawings, layers, marks, photos and files.
+- `private.project_role()` and `private.project_perms()` are the one place access is decided; `public.my_project_access()` gives the app (role, perms).
 
 ## user_prefs
 
 One row per person: `last_project_id` (the project they last opened, nulled if it is deleted). Konbase opens there on any device; the `kb_project` cookie is checked first on the same device. Each person can only read and write their own row.
 
-## Roles (15 Dec 2026)
+## Roles and ticks (16 Dec 2026, migration `20261216230000_company_roles_and_ticks`)
+
+Replaces the table below it. One role per person for the whole company; what they may do is their ticks (`company_members.perms`), the same on every project they see.
+
+| Who | Projects | Ticks |
+| --- | --- | --- |
+| **Owner** (`companies.owner_id`) | Every project | All, always |
+| **Admin** | Picked | All to start; can be taken off. Manages people and projects (`private.is_owner`). Cannot change their own row. |
+| **Member** | Picked | `markups.download`, `markups.add`, `rfi.download` to start |
+| **Viewer** | Picked | `markups.download`, `rfi.download` only (the trigger drops any other) |
+
+| Tick | Lets them |
+| --- | --- |
+| `markups.download` / `rfi.download` | Download and reports. App only: anyone on a project can read its data. |
+| `markups.add` | Add marks; change their own marks and add photos and files to them |
+| `markups.status` | Change any mark's status, and add a mark as Done |
+| `markups.others` | Change marks other people added (`private.can_change_mark`) |
+| `markups.drawings` | Add and rename drawings, folders and layers; upload into the drawings bucket |
+| `markups.delete` | Delete drawings, folders, layers, marks, photos and files; overwrite stored files |
+| `rfi.update` | Add updates and their files |
+| `rfi.edit` | Add RFIs and change their fields |
+| `rfi.status` | Close and reopen (the `closed_on` field) |
+| `rfi.delete` | Delete RFIs, updates and files |
+
+- `private.can(project, perm)` is used by every policy. Triggers `check_mark_change` and `check_rfi_change` split status from other fields. `fill_perms` fills defaults on insert. `add_project_creator` puts whoever makes a project on it.
+- On the day: both Admins kept every tick and were put on every project; the 7 "Can mark" people became Members with the defaults.
+- Tested with a rolled-back script (Owner, Admin, Member, Member with extra ticks, Viewer, off project): 27 of 27 pass.
+
+## Roles (15 Dec 2026, replaced above)
 
 | Who | Can do |
 | --- | --- |

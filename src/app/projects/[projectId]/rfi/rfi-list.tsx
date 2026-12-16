@@ -1,5 +1,6 @@
 "use client";
 
+import type { Can } from "@/lib/roles";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
@@ -35,7 +36,7 @@ import {
   type SortKey,
 } from "@/lib/rfi";
 
-type Props = { nav: Nav; companyId: string; projectId: string; tree: Tree; rfis: RfiRow[]; people: Record<string, string>; me: string | null; canEdit: boolean; isAdmin: boolean };
+type Props = { nav: Nav; companyId: string; projectId: string; tree: Tree; rfis: RfiRow[]; people: Record<string, string>; me: string | null; can: Can };
 const TINT: Record<RfiStatus, string> = {
   overdue: "bg-[#FDF0EE]",
   open: "bg-[#FFF8EF]",
@@ -69,7 +70,7 @@ const subscribeDay = (cb: () => void) => {
 };
 
 /** RFI: every RFI on the project in one list. Views from the side menu (or the chips on phones), search and sort. */
-export function RfiList({ nav, companyId, projectId, tree, rfis: given, people, me, canEdit, isAdmin }: Props) {
+export function RfiList({ nav, companyId, projectId, tree, rfis: given, people, me, can }: Props) {
   const today = useSyncExternalStore(subscribeDay, () => londonDay(), () => londonDay());
   const params = useSearchParams();
   const v = params.get("view");
@@ -162,7 +163,7 @@ export function RfiList({ nav, companyId, projectId, tree, rfis: given, people, 
   const projectName = company?.projects.find((p) => p.id === projectId)?.name ?? "Project";
 
   return (
-    <AppShell nav={nav} companyId={companyId} projectId={projectId} active="rfi" tree={tree} canEdit={canEdit} isAdmin={isAdmin} rfiCounts={counts}>
+    <AppShell nav={nav} companyId={companyId} projectId={projectId} active="rfi" tree={tree} can={can} rfiCounts={counts}>
       <div className="flex grow">
       <div className="@container flex min-w-0 grow flex-col px-5 pb-28 lg:px-7 lg:pt-7 lg:pb-28">
         <div className="mt-[22px] flex flex-wrap items-center gap-x-3 gap-y-3.5 lg:mt-0">
@@ -184,7 +185,7 @@ export function RfiList({ nav, companyId, projectId, tree, rfis: given, people, 
               />
             </label>
           ) : null}
-          {rfis.length ? (
+          {rfis.length && can.rfiDownload ? (
             <button type="button" onClick={() => setReporting(true)} className={`${btnSecondary} h-12`}>
               <Icon d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6" /> Report
             </button>
@@ -210,7 +211,7 @@ export function RfiList({ nav, companyId, projectId, tree, rfis: given, people, 
         {!rfis.length ? (
           <div className="mt-6 flex flex-col items-center gap-2 rounded-card-lg border-2 border-dashed border-[#C9C2B2] bg-cream px-6 py-16 text-center">
             <span className="text-lg font-extrabold">No RFIs yet</span>
-            {canEdit ? <span className="text-[15px] text-muted">Use + RFI to add the first one.</span> : null}
+            {can.rfiEdit ? <span className="text-[15px] text-muted">Use + RFI to add the first one.</span> : null}
           </div>
         ) : !shown.length ? (
           <p className="mt-6 rounded-card-lg border border-line-soft bg-cream px-6 py-12 text-center text-[17px] font-bold text-muted">
@@ -335,15 +336,14 @@ export function RfiList({ nav, companyId, projectId, tree, rfis: given, people, 
           today={today}
           people={people}
           withNames={withNames}
-          canEdit={canEdit}
-          isAdmin={isAdmin}
+          can={can}
           onChange={(patch) => change(open.id, patch)}
           onDelete={() => remove(open.id)}
           onClose={() => show(null)}
         />
       ) : null}
       </div>
-      {canEdit && !narrow ? (
+      {can.rfiEdit && !narrow ? (
         <AddButton word="RFI" label="Add an RFI" onClick={startAdding} className="fixed right-5 bottom-[max(env(safe-area-inset-bottom),20px)] z-30 lg:right-7 lg:bottom-7" />
       ) : null}
       {reporting ? (

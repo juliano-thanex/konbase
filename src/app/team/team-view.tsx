@@ -3,29 +3,24 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import type { CompanyRole, Role } from "@/lib/roles";
+import { COMPANY_ROLE_HINT, COMPANY_ROLE_LABEL, PERM_SECTIONS, VIEWER_PERMS, defaultPerms, type CompanyRole, type Perm } from "@/lib/roles";
 import { ErrorText } from "@/components/ui";
 import { ButtonDots } from "@/components/loading-logo";
 import type { NavProject } from "@/lib/nav";
 
 /** is_owner: the one person who owns the company. They stay in it until they hand it over. */
-export type TeamPerson = { user_id: string; email: string; full_name: string | null; role: CompanyRole; is_me: boolean; is_owner: boolean };
-export type Access = { project_id: string; user_id: string; role: Role };
-export type TeamInvite = { id: string; email: string; role: CompanyRole; created_at: string; projects: { project_id: string; role: Role }[] };
+export type TeamPerson = { user_id: string; email: string; full_name: string | null; role: CompanyRole; perms: Perm[]; is_me: boolean; is_owner: boolean };
+/** Who sees which project. */
+export type Access = { project_id: string; user_id: string };
+export type TeamInvite = { id: string; email: string; role: CompanyRole; perms: Perm[]; created_at: string; projects: { project_id: string }[] };
 
 /**
- * Three levels, in plain words. Admin is a company admin (every project).
- * Can mark and Can view apply to the projects ticked for that person.
+ * One role per person for the whole company (agreed 16 Dec 2026): Admin, Member or Viewer, plus the Owner.
+ * What they may do is their ticks. Which projects they see is picked for everyone, Admins too.
  */
-type Level = "admin" | "member" | "viewer";
+type Level = CompanyRole;
 const LEVELS: Level[] = ["member", "viewer", "admin"];
-const LEVEL: Record<Level, { label: string; hint: string }> = {
-  member: { label: "Can mark", hint: "Adds marks, photos and files" },
-  viewer: { label: "Can view", hint: "Looks only, changes nothing" },
-  admin: { label: "Admin", hint: "Every project, and can invite people" },
-};
 const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
-const asLevel = (r: Role): Level => (r === "viewer" ? "viewer" : "member");
 
 export function TeamView({
   companyId,
@@ -54,15 +49,12 @@ export function TeamView({
   const admins = people.filter((p) => p.role === "admin").length;
   const projectName = (pid: string) => projects.find((p) => p.id === pid)?.name ?? "";
   const accessOf = (uid: string) => access.filter((a) => a.user_id === uid && projects.some((p) => p.id === a.project_id));
-  /** One level per person: Owner, Admin, or Can mark / Can view on their projects. */
-  const levelOf = (p: TeamPerson): Level | "owner" =>
-    p.is_owner ? "owner" : p.role === "admin" ? "admin" : accessOf(p.user_id).some((a) => a.role !== "viewer") ? "member" : accessOf(p.user_id).length ? "viewer" : "member";
+  const levelOf = (p: TeamPerson): Level | "owner" => (p.is_owner ? "owner" : p.role);
   const levelText = (p: TeamPerson) => {
     const l = levelOf(p);
-    if (l === "owner") return "Owner";
-    if (l === "admin") return "Admin";
+    if (l === "owner") return "Owner · every project";
     const n = accessOf(p.user_id).length;
-    return n ? `${LEVEL[l].label} · ${n === 1 ? "1 project" : `${n} projects`}` : "No projects yet";
+    return `${COMPANY_ROLE_LABEL[l]} · ${n ? (n === 1 ? "1 project" : `${n} projects`) : "no projects yet"}`;
   };
   const open = people.find((p) => p.user_id === editing) ?? null;
 
@@ -143,7 +135,9 @@ export function TeamView({
             <span className="flex min-w-0 grow flex-col">
               <span className="truncate text-[17px] font-bold">{i.email}</span>
               <span className="text-[14px] text-muted">
-                {i.role === "admin" ? <Summary level="admin" /> : <Summary rows={i.projects} projectName={projectName} />}
+                <b className="font-bold text-ink">{COMPANY_ROLE_LABEL[i.role]}</b>
+                {" · "}
+                {i.projects.length ? i.projects.map((r) => projectName(r.project_id)).filter(Boolean).join(", ") : "no projects yet"}
               </span>
               <span className="mt-1 w-fit rounded-full bg-orange-tint px-2.5 py-0.5 text-xs font-extrabold text-orange-dark">Invite sent, not signed in yet</span>
             </span>
@@ -167,7 +161,7 @@ export function TeamView({
           companyId={companyId}
           companyName={name}
           onClose={() => setEditing(null)}
-          onRole={(role) => setPeople((list) => list.map((x) => (x.user_id === open.user_id ? { ...x, role } : x)))}
+          onRole={(role, perms) => setPeople((list) => list.map((x) => (x.user_id === open.user_id ? { ...x, role, perms } : x)))}
           onAccess={(rows) => setAccess((list) => [...list.filter((a) => a.user_id !== open.user_id), ...rows])}
           onRemoved={() => {
             if (open.is_me) return router.replace("/projects");
@@ -181,25 +175,6 @@ export function TeamView({
           }}
         />
       ) : null}
-    </>
-  );
-}
-
-/** "Admin on every project" or "Can mark: A, B · Can view: C". */
-function Summary({ level, rows = [], projectName }: { level?: Level; rows?: { project_id: string; role: Role }[]; projectName?: (id: string) => string }) {
-  if (level === "admin") return <>Admin, on every project</>;
-  if (!rows.length) return <>No projects yet</>;
-  const groups = (["member", "viewer"] as Level[])
-    .map((l) => ({ l, names: rows.filter((r) => asLevel(r.role) === l).map((r) => projectName!(r.project_id)).filter(Boolean) }))
-    .filter((g) => g.names.length);
-  return (
-    <>
-      {groups.map((g, i) => (
-        <span key={g.l}>
-          {i ? " · " : ""}
-          <b className="font-bold text-ink">{LEVEL[g.l].label}</b> on {g.names.join(", ")}
-        </span>
-      ))}
     </>
   );
 }
@@ -232,10 +207,59 @@ function LevelPicker({ value, onChange, disabled = [] }: { value: Level; onChang
           onClick={() => onChange(l)}
           className={`flex min-h-[68px] flex-col justify-center rounded-[20px] border-2 px-4 py-2 text-left disabled:opacity-40 ${value === l ? "border-indigo bg-indigo-tint" : "border-line bg-white hover:border-indigo"}`}
         >
-          <span className="text-base font-bold">{LEVEL[l].label}</span>
-          <span className="text-[13px] leading-snug text-muted">{LEVEL[l].hint}</span>
+          <span className="text-base font-bold">{COMPANY_ROLE_LABEL[l]}</span>
+          <span className="text-[13px] leading-snug text-muted">{COMPANY_ROLE_HINT[l]}</span>
         </button>
       ))}
+    </div>
+  );
+}
+
+/** One tick box row, 56px high. */
+function CheckRow({ checked, label, onClick, strong = false, disabled = false }: { checked: boolean; label: ReactNode; onClick: () => void; strong?: boolean; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={onClick}
+      className={`flex min-h-14 w-full items-center gap-3 border-b border-[#EEE9DF] px-4 text-left last:border-b-0 disabled:cursor-default ${strong ? "font-extrabold" : "font-semibold"}`}
+    >
+      <span className={`flex size-6 shrink-0 items-center justify-center rounded-md border-2 ${checked ? "border-indigo bg-indigo text-white" : "border-line bg-white"} ${disabled ? "opacity-60" : ""}`}>
+        {checked ? (
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
+        ) : null}
+      </span>
+      <span className="min-w-0 text-base leading-snug">{label}</span>
+    </button>
+  );
+}
+
+/** The tick boxes, by feature. A Viewer only gets the Download ticks. */
+function PermPicker({ role, value, onChange, readOnly = false }: { role: Level; value: Perm[]; onChange: (p: Perm[]) => void; readOnly?: boolean }) {
+  return (
+    <div className="mt-2 flex flex-col gap-3">
+      {PERM_SECTIONS.map((sec) => {
+        const shown = sec.perms.filter((x) => role !== "viewer" || VIEWER_PERMS.includes(x.id));
+        return (
+          <div key={sec.title}>
+            <span className="text-[15px] font-extrabold">{sec.title}</span>
+            <div className="mt-1.5 flex flex-col overflow-hidden rounded-[20px] border-2 border-line bg-white">
+              {shown.map((x) => (
+                <CheckRow
+                  key={x.id}
+                  checked={value.includes(x.id)}
+                  label={x.label}
+                  disabled={readOnly}
+                  onClick={() => onChange(value.includes(x.id) ? value.filter((v) => v !== x.id) : [...value, x.id])}
+                />
+              ))}
+            </div>
+          </div>
+        );
+      })}
+      <p className="text-[14px] text-muted">Everyone can see the projects they are on.</p>
     </div>
   );
 }
@@ -243,22 +267,7 @@ function LevelPicker({ value, onChange, disabled = [] }: { value: Level; onChang
 /** "All projects" plus a tick per project. */
 function ProjectPicker({ projects, value, onChange }: { projects: NavProject[]; value: string[]; onChange: (ids: string[]) => void }) {
   const all = projects.length > 0 && projects.every((p) => value.includes(p.id));
-  const row = (checked: boolean, label: ReactNode, onClick: () => void, strong = false) => (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={checked}
-      onClick={onClick}
-      className={`flex min-h-14 w-full items-center gap-3 border-b border-[#EEE9DF] px-4 text-left last:border-b-0 ${strong ? "font-extrabold" : "font-semibold"}`}
-    >
-      <span className={`flex size-6 shrink-0 items-center justify-center rounded-md border-2 ${checked ? "border-indigo bg-indigo text-white" : "border-line bg-white"}`}>
-        {checked ? (
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
-        ) : null}
-      </span>
-      <span className="min-w-0 truncate text-base">{label}</span>
-    </button>
-  );
+  const row = (checked: boolean, label: ReactNode, onClick: () => void, strong = false) => <CheckRow key={String(label)} checked={checked} label={label} onClick={onClick} strong={strong} />;
   if (!projects.length) return <p className="mt-2 text-[15px] text-muted">No projects yet. You can add them to projects later.</p>;
   return (
     <div className="mt-2 flex flex-col overflow-hidden rounded-[20px] border-2 border-line bg-white">
@@ -292,6 +301,11 @@ function InviteCard({
 }) {
   const [email, setEmail] = useState("");
   const [level, setLevel] = useState<Level>("member");
+  const [perms, setPerms] = useState<Perm[]>(() => defaultPerms("member"));
+  const pickLevel = (l: Level) => {
+    setLevel(l);
+    setPerms(defaultPerms(l));
+  };
   const [picked, setPicked] = useState<string[]>(() => projects.map((p) => p.id));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -304,16 +318,16 @@ function InviteCard({
     const clean = email.trim().toLowerCase();
     if (!isEmail(clean)) return setError("Type their email, like name@company.co.uk");
     if (people.some((p) => p.email.toLowerCase() === clean)) return setError("They are already in your team. Use Change next to their name.");
-    if (level !== "admin" && projects.length && !picked.length) return setError("Tick at least one project.");
+    if (projects.length && !picked.length) return setError("Tick at least one project.");
     setBusy(true);
     const supabase = createClient();
     const { data: claims } = await supabase.auth.getClaims();
     const uid = claims?.claims?.sub;
-    const rows = level === "admin" ? [] : picked.map((project_id) => ({ project_id, email: clean, role: level as Role, invited_by: uid }));
+    const rows = picked.map((project_id) => ({ project_id, email: clean, invited_by: uid }));
     const { data, error: e1 } = await supabase
       .from("company_invites")
-      .upsert({ company_id: companyId, email: clean, role: level === "admin" ? "admin" : "member", invited_by: uid }, { onConflict: "company_id,email" })
-      .select("id, email, role, created_at")
+      .upsert({ company_id: companyId, email: clean, role: level, perms, invited_by: uid }, { onConflict: "company_id,email" })
+      .select("id, email, role, perms, created_at")
       .single();
     let e2 = null;
     if (!e1 && projects.length) {
@@ -331,7 +345,7 @@ function InviteCard({
       options: { emailRedirectTo: `${window.location.origin}/auth/confirm`, shouldCreateUser: true, data: { invited_to: companyName } },
     });
     setBusy(false);
-    onInvited({ ...(data as Omit<TeamInvite, "projects">), projects: rows.map((r) => ({ project_id: r.project_id, role: r.role })) });
+    onInvited({ ...(data as Omit<TeamInvite, "projects">), projects: rows.map((r) => ({ project_id: r.project_id })) });
     setEmail("");
     setSent(
       e3
@@ -354,14 +368,12 @@ function InviteCard({
         onChange={(e) => setEmail(e.target.value)}
         className="mt-2 h-14 rounded-full border-2 border-line bg-white px-5 text-[17px] outline-none focus:border-indigo"
       />
-      {step(2, "What can they do?")}
-      <LevelPicker value={level} onChange={setLevel} />
-      {level !== "admin" ? (
-        <>
-          {step(3, "Which projects?")}
-          <ProjectPicker projects={projects} value={picked} onChange={setPicked} />
-        </>
-      ) : null}
+      {step(2, "Their role")}
+      <LevelPicker value={level} onChange={pickLevel} />
+      {step(3, "What can they do?")}
+      <PermPicker role={level} value={perms} onChange={setPerms} />
+      {step(4, "Which projects can they see?")}
+      <ProjectPicker projects={projects} value={picked} onChange={setPicked} />
       <button type="submit" disabled={busy} className="mt-6 flex h-btn items-center justify-center gap-2 rounded-full bg-indigo text-[17px] font-bold text-white hover:bg-indigo-dark disabled:opacity-60">
         {busy ? <ButtonDots /> : null}
         {busy ? "Sending" : "Send invite"}
@@ -390,21 +402,27 @@ function PersonSheet({
   companyId: string;
   companyName: string;
   onClose: () => void;
-  onRole: (role: CompanyRole) => void;
+  onRole: (role: CompanyRole, perms: Perm[]) => void;
   onAccess: (rows: Access[]) => void;
   onRemoved: () => void;
   onTransferred: () => void;
 }) {
   const [changing, setChanging] = useState(false);
   const [pick, setPick] = useState<Level>(level === "owner" ? "admin" : level);
+  const [ticks, setTicks] = useState<Perm[]>(person.perms);
+  const pickLevel = (l: Level) => {
+    setPick(l);
+    setTicks(defaultPerms(l));
+  };
+  // Admins change other people, not themselves; only the Owner changes an Admin's own ticks.
+  const ownRow = person.is_me && level !== "owner";
   const [adding, setAdding] = useState(false);
   const [dropping, setDropping] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [transferTo, setTransferTo] = useState<TeamPerson | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const everyProject = level === "owner" || level === "admin";
-  const projectRole: Role = level === "viewer" ? "viewer" : "member";
+  const everyProject = level === "owner";
   const notOn = projects.filter((p) => !access.some((a) => a.project_id === p.id));
   const who = person.is_me ? "you" : person.full_name?.split(" ")[0] ?? "them";
 
@@ -424,18 +442,16 @@ function PersonSheet({
     setError(null);
     setBusy(true);
     const supabase = createClient();
-    const role: CompanyRole = pick === "admin" ? "admin" : "member";
-    if (role !== person.role) {
-      const { error: e } = await supabase.from("company_members").update({ role }).eq("company_id", companyId).eq("user_id", person.user_id);
-      if (e) return fail(e.message.includes("at least one admin") ? "Your team needs at least one admin. Make someone else an admin first." : "Could not save. Try again.");
-      onRole(role);
-    }
-    if (pick !== "admin" && access.length) {
-      const rows = access.map((a) => ({ ...a, role: pick as Role }));
-      const { error: e } = await supabase.from("project_members").upsert(rows, { onConflict: "project_id,user_id" });
-      if (e) return fail("Could not save every project. Try again.");
-      onAccess(rows);
-    }
+    const perms = pick === "viewer" ? ticks.filter((t) => VIEWER_PERMS.includes(t)) : ticks;
+    const { data, error: e } = await supabase
+      .from("company_members")
+      .update({ role: pick, perms })
+      .eq("company_id", companyId)
+      .eq("user_id", person.user_id)
+      .select("role");
+    if (e) return fail(e.message.includes("at least one admin") ? "Your team needs at least one admin. Make someone else an admin first." : "Could not save. Try again.");
+    if (!data?.length) return fail("Only the owner can change this.");
+    onRole(pick, perms);
     setBusy(false);
     setChanging(false);
   }
@@ -443,7 +459,7 @@ function PersonSheet({
   async function addTo(projectId: string) {
     setError(null);
     setBusy(true);
-    const row = { project_id: projectId, user_id: person.user_id, role: projectRole };
+    const row = { project_id: projectId, user_id: person.user_id };
     const { error: e } = await createClient().from("project_members").upsert(row, { onConflict: "project_id,user_id" });
     if (e) return fail("Could not add them. Try again.");
     onAccess([...access, row]);
@@ -522,31 +538,40 @@ function PersonSheet({
           </button>
         </div>
 
-        {/* Permission */}
+        {/* Role and ticks */}
         <section className={`${section} mt-5`}>
           <div className="flex items-center justify-between gap-3">
             <span className="flex min-w-0 flex-col">
-              <span className={title}>Permission</span>
-              <span className="mt-1 text-lg font-extrabold">{level === "owner" ? "Owner" : LEVEL[level].label}</span>
-              <span className="text-[14px] text-muted">{level === "owner" ? `Owns ${companyName}. Everything an admin can do.` : LEVEL[level].hint}</span>
+              <span className={title}>Role</span>
+              <span className="mt-1 text-lg font-extrabold">{level === "owner" ? "Owner" : COMPANY_ROLE_LABEL[level]}</span>
+              <span className="text-[14px] text-muted">{level === "owner" ? `Owns ${companyName}. Can do everything, on every project.` : COMPANY_ROLE_HINT[level]}</span>
             </span>
-            {level !== "owner" && !changing ? (
-              <button type="button" onClick={() => { setPick(level); setChanging(true); }} className={smallBtn}>Change</button>
+            {level !== "owner" && !ownRow && !changing ? (
+              <button type="button" onClick={() => { setPick(level); setTicks(person.perms); setChanging(true); }} className={smallBtn}>Change</button>
             ) : null}
           </div>
-          {changing ? (
-            <>
-              <LevelPicker value={pick} onChange={setPick} disabled={onlyAdmin ? ["member", "viewer"] : []} />
-              {onlyAdmin ? <p className="mt-2 text-[14px] text-muted">{person.is_me ? "You are" : "They are"} the only admin, so {person.is_me ? "you stay" : "they stay"} admin.</p> : null}
-              {pick !== "admin" && !access.length ? <p className="mt-2 text-[14px] text-muted">Add {who} to a project below so they can open it.</p> : null}
-              <div className="mt-3 flex gap-2">
-                <button type="button" onClick={saveLevel} disabled={busy} className="flex h-12 grow items-center justify-center gap-2 rounded-full bg-indigo px-6 text-base font-bold text-white hover:bg-indigo-dark disabled:opacity-60 sm:grow-0">
-                  {busy ? <ButtonDots /> : null}
-                  Save
-                </button>
-                <button type="button" onClick={() => setChanging(false)} className="h-12 rounded-full px-4 text-base font-bold text-muted hover:text-ink">Cancel</button>
-              </div>
-            </>
+          {level !== "owner" ? (
+            changing ? (
+              <>
+                <LevelPicker value={pick} onChange={pickLevel} disabled={onlyAdmin ? ["member", "viewer"] : []} />
+                {onlyAdmin ? <p className="mt-2 text-[14px] text-muted">They are the only admin, so they stay admin.</p> : null}
+                <span className={`${title} mt-4 block`}>What {who} can do</span>
+                <PermPicker role={pick} value={ticks} onChange={setTicks} />
+                <div className="mt-3 flex gap-2">
+                  <button type="button" onClick={saveLevel} disabled={busy} className="flex h-12 grow items-center justify-center gap-2 rounded-full bg-indigo px-6 text-base font-bold text-white hover:bg-indigo-dark disabled:opacity-60 sm:grow-0">
+                    {busy ? <ButtonDots /> : null}
+                    Save
+                  </button>
+                  <button type="button" onClick={() => setChanging(false)} className="h-12 rounded-full px-4 text-base font-bold text-muted hover:text-ink">Cancel</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <span className={`${title} mt-4 block`}>What {who} can do</span>
+                <PermPicker role={level} value={person.perms} onChange={() => {}} readOnly />
+                {ownRow ? <p className="mt-2 text-[14px] text-muted">Only the owner can change your own role and ticks.</p> : null}
+              </>
+            )
           ) : null}
         </section>
 
@@ -579,7 +604,7 @@ function PersonSheet({
               {notOn.length ? (
                 adding ? (
                   <div className="mt-3 flex flex-col gap-2">
-                    <span className="text-[15px] font-bold">Add to which project? They get {LEVEL[projectRole === "viewer" ? "viewer" : "member"].label}.</span>
+                    <span className="text-[15px] font-bold">Add to which project?</span>
                     {notOn.map((p) => (
                       <button key={p.id} type="button" disabled={busy} onClick={() => addTo(p.id)} className="flex min-h-[52px] items-center justify-between gap-2 rounded-[18px] border-2 border-line bg-white px-4 text-left text-base font-bold hover:border-indigo disabled:opacity-60">
                         <span className="truncate">{p.name}</span>

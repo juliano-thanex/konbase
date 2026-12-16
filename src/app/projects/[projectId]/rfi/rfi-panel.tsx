@@ -1,5 +1,6 @@
 "use client";
 
+import type { Can } from "@/lib/roles";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { DateField } from "../markups/[markupId]/date-field";
 import { D, Icon, PILL, btnPrimary, btnRound, field } from "./rfi-ui";
@@ -204,8 +205,7 @@ export function RfiPanel({
   today,
   people,
   withNames,
-  canEdit,
-  isAdmin,
+  can,
   onChange,
   onDelete,
   onClose,
@@ -220,8 +220,8 @@ export function RfiPanel({
   today: string;
   people: Record<string, string>;
   withNames: string[];
-  canEdit: boolean;
-  isAdmin: boolean;
+  /** What the signed-in person may do on this project. */
+  can: Can;
   onChange: (patch: RfiPatch) => Promise<string | null>;
   onDelete: () => Promise<string | null>;
   onClose: () => void;
@@ -236,6 +236,7 @@ export function RfiPanel({
   const [deleting, setDeleting] = useState(false);
   const [downloading, setDownloading] = useState(false);
   useEscape(onClose, false);
+  const canEdit = can.rfiEdit;
 
   async function download() {
     setDownloading(true);
@@ -259,7 +260,7 @@ export function RfiPanel({
     return failed;
   };
   return (
-    <Panel label={r.ref} onFiles={canEdit ? (list) => dropToRef.current?.(list) : undefined}>
+    <Panel label={r.ref} onFiles={can.rfiUpdate ? (list) => dropToRef.current?.(list) : undefined}>
       <div className="sticky top-0 z-20 -mx-1 flex items-center gap-3 bg-paper px-1 pt-[max(env(safe-area-inset-top),14px)] pb-3">
         <button type="button" aria-label="Back to the list" onClick={onClose} className={btnRound}>
           <span className="lg:hidden"><Icon d={D.back} /></span>
@@ -270,7 +271,7 @@ export function RfiPanel({
           value={r.closed ? "closed" : "open"}
           choices={RFI_CHOICES}
           onPick={(v) => change({ closed: v === "closed" ? (today < r.issued ? r.issued : today) : null })}
-          canEdit={canEdit}
+          canEdit={can.rfiStatus}
         />
         <span className="text-[15px] font-bold whitespace-nowrap">{days} {days === 1 ? "day" : "days"}</span>
       </div>
@@ -323,20 +324,22 @@ export function RfiPanel({
         </div>
       </section>
 
-      <Trail projectId={projectId} rfiId={r.id} people={people} me={me} canEdit={canEdit} draft={draft} setDraft={setDraft} onPosted={onPosted} dropToRef={dropToRef} />
+      <Trail projectId={projectId} rfiId={r.id} people={people} me={me} canEdit={can.rfiUpdate} draft={draft} setDraft={setDraft} onPosted={onPosted} dropToRef={dropToRef} />
 
       {/* Download and Delete, side by side as on a mark. */}
       <div className="mt-8 flex gap-2 border-t border-line-soft pt-4">
+{can.rfiDownload ? (
         <button type="button" disabled={downloading} onClick={download} className="flex h-12 grow basis-0 items-center justify-center gap-2 rounded-full border-2 border-line bg-white text-[15px] font-bold hover:border-indigo disabled:opacity-60">
           <Icon d="M12 4v11M7 10l5 5 5-5M5 20h14" /> {downloading ? "Preparing" : "Download"}
         </button>
-        {isAdmin && !confirm ? (
+        ) : null}
+        {can.rfiDelete && !confirm ? (
           <button type="button" onClick={() => setConfirm(true)} className="flex h-12 grow basis-0 items-center justify-center gap-2 rounded-full border-2 border-[#E9B4AD] bg-white text-[15px] font-bold text-[#B4372A] hover:border-[#B4372A]">
             <Icon d={D.bin} /> Delete
           </button>
         ) : null}
       </div>
-      {isAdmin && confirm ? (
+      {can.rfiDelete && confirm ? (
         <div className="mt-3 rounded-[22px] border-2 border-[#E9B4AD] bg-[#FCE4E1] p-4">
           <p className="text-[17px] font-extrabold text-[#7A2219]">Delete {r.ref}?</p>
           <p className="mt-1 text-[15px] leading-snug text-[#7A2219]">The RFI and every update and file on it go for good. It cannot be undone.</p>

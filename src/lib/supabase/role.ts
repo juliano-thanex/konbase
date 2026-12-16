@@ -1,10 +1,11 @@
-import type { Role } from "@/lib/roles";
+import { makeCan, NO_ACCESS, type AccessRole, type Can } from "@/lib/roles";
 import type { createClient } from "@/lib/supabase/server";
 
 type Server = Awaited<ReturnType<typeof createClient>>;
 
-/** The signed-in person's role on a project (company admins count as Admin), or null when they have no access. */
-export async function myRole(supabase: Server, projectId: string): Promise<Role | null> {
-  const { data } = await supabase.rpc("my_project_role", { p_project_id: projectId });
-  return (data as Role | null) ?? null;
+/** What the signed-in person may do on a project: their role and ticks. No access gives every tick off. */
+export async function myAccess(supabase: Server, projectId: string): Promise<Can> {
+  const { data } = await supabase.rpc("my_project_access", { p_project_id: projectId });
+  const row = (Array.isArray(data) ? data[0] : data) as { role: AccessRole | null; perms: string[] | null } | null;
+  return row?.role ? makeCan(row.role, row.perms ?? []) : NO_ACCESS;
 }

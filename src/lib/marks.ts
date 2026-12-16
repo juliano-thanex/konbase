@@ -44,6 +44,8 @@ export type Mark = {
   notes: string | null;
   created_at: string;
   updated_at: string;
+  /** Who added it. Set by the database. */
+  created_by?: string | null;
 };
 
 export type Layer = { id: string; name: string; sort_order: number };

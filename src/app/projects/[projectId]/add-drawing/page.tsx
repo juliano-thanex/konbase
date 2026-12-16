@@ -2,8 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { AddDrawingForm } from "./add-drawing-form";
-import { myRole } from "@/lib/supabase/role";
-import { canEdit } from "@/lib/roles";
+import { myAccess } from "@/lib/supabase/role";
 import { BackLink } from "@/components/ui";
 import { loadTree } from "@/lib/tree-load";
 
@@ -24,12 +23,12 @@ export default function AddDrawingPage({ params, searchParams }: PageProps<"/pro
 async function AddDrawing({ params, searchParams }: { params: Promise<{ projectId: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [{ projectId }, sp] = await Promise.all([params, searchParams]);
   const supabase = await createClient();
-  if (!canEdit(await myRole(supabase, projectId))) {
+  if (!(await myAccess(supabase, projectId)).drawings) {
     return (
       <>
         <BackLink href={`/projects/${projectId}/markups`} />
-        <h1 className="mt-[22px] text-[28px] font-extrabold tracking-[-0.6px]">You can view this project</h1>
-        <p className="mt-1.5 text-base text-muted">Ask an admin to change your access if you need to add drawings.</p>
+        <h1 className="mt-[22px] text-[28px] font-extrabold tracking-[-0.6px]">You cannot add drawings</h1>
+        <p className="mt-1.5 text-base text-muted">Ask an admin to tick Add drawings for you if you need to.</p>
       </>
     );
   }

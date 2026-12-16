@@ -45,19 +45,27 @@ A fresh build. Nothing is carried over from the old Lovable version: no code, no
 
 Every feature (Markups, RFI and any added later) uses the same controls for the same jobs. Reuse them; never build a one-off.
 
-- **Status**: `StatusPick` (`src/components/status-pick.tsx`). A coloured pill; tap it for a small menu of the statuses, the current one ticked. Can view sees the pill only.
+- **Status**: `StatusPick` (`src/components/status-pick.tsx`). A coloured pill; tap it for a small menu of the statuses, the current one ticked. Without the status tick you see the pill only.
 - **Add the main thing**: `AddButton` (`src/components/add-button.tsx`). + and one word (+ Mark, + RFI), indigo, floating at the bottom right on phones and desktop.
 - **Add files**: `AddFiles` (`src/components/add-files.tsx`). One round + with Take photo (phones), Upload a file, Paste from clipboard. Ctrl+V and dropping files also work.
 - **Download one item**: Download and Delete side by side at the bottom of its card. Download gives a ZIP: the item as a PDF plus its files in folders. Delete asks "Delete X?" with Delete for good / Keep it.
 - **Report**: a Report button in the page header, preview first, then Download (PDF) and Copy (plain text).
 - Small menus are `DotsMenu` (`src/components/dots-menu.tsx`).
 
+### Roles and ticks (agreed 16 Dec 2026)
+
+- One role per person for the whole company: **Owner** (`companies.owner_id`, everything, every project), **Admin**, **Member**, **Viewer**.
+- What someone may do is their ticks (`company_members.perms`), the same on every project they see. Markups: Download and reports, Add (own marks), Status, Change others' marks, Drawings (drawings, folders, layers), Delete. RFI: Download and reports, Add updates, Add and edit, Close and reopen, Delete.
+- Admin starts with every tick, Member with Download (both) and Add marks, Viewer with the two Download ticks only. Ticks can be taken off or added.
+- The Owner and Admins pick which projects each person sees, Admins included. Only they manage people. Admins cannot change their own row; the Owner can.
+- The app reads access with `myAccess()` (`src/lib/supabase/role.ts`) as one `Can` object (`src/lib/roles.ts`). Hide a button the person has no tick for; the database refuses it anyway.
+
 ### RFI rules
 
 - An RFI's status is worked out from its dates, never stored: Closed if it has a closed date, Overdue if not closed and the required date is before today (UK date), otherwise Open. Due today is still Open. Days open run from issued to today, or to the closed date.
 - The Open view and report include overdue RFIs. Default order: overdue, open, closed, oldest first in each.
 - Updates are numbered and never replaced. People edit only their own; an edited update says "edited". Both are enforced in the database.
-- Can view only looks. Can mark adds, edits, closes and reopens RFIs and adds updates. Only admins delete an RFI.
+- Who does what on RFIs is set by the RFI ticks (see Roles): Add updates, Add and edit RFIs, Close and reopen, Delete, Download and reports.
 - RFI attachments go through the same offline upload queue as mark photos (`src/lib/upload-queue.ts`, `table: "rfi_files"`), into the `files` bucket under `{project}/rfi/{rfi}/{update}/`.
 
 ## Build order

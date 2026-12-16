@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { companyOf, loadNav } from "@/lib/nav";
 import { BackLink } from "@/components/ui";
-import type { CompanyRole, Role } from "@/lib/roles";
+import type { CompanyRole, Perm } from "@/lib/roles";
 import { TeamView, type Access, type TeamInvite, type TeamPerson } from "./team-view";
 
 export const metadata: Metadata = { title: "Team · Konbase" };
@@ -35,7 +35,7 @@ async function Team({ searchParams }: { searchParams: Promise<Record<string, str
       <>
         <BackLink href="/projects" label="Back to markups" />
         <h1 className="mt-[22px] text-[30px] font-extrabold tracking-[-0.7px]">Team</h1>
-        <p className="mt-1.5 text-base leading-[1.45] text-muted">Only admins can invite people. Ask your admin if you need another project.</p>
+        <p className="mt-1.5 text-base leading-[1.45] text-muted">Only the owner and admins can invite people. Ask your admin if you need another project.</p>
       </>
     );
   }
@@ -43,9 +43,9 @@ async function Team({ searchParams }: { searchParams: Promise<Record<string, str
   const projectIds = company.projects.map((p) => p.id);
   const [{ data: people }, { data: access }, { data: invites }, { data: projectInvites }] = await Promise.all([
     supabase.rpc("company_people", { p_company_id: company.id }),
-    projectIds.length ? supabase.from("project_members").select("project_id, user_id, role").in("project_id", projectIds) : Promise.resolve({ data: [] }),
-    supabase.from("company_invites").select("id, email, role, created_at").eq("company_id", company.id).order("created_at"),
-    projectIds.length ? supabase.from("project_invites").select("project_id, email, role").in("project_id", projectIds) : Promise.resolve({ data: [] }),
+    projectIds.length ? supabase.from("project_members").select("project_id, user_id").in("project_id", projectIds) : Promise.resolve({ data: [] }),
+    supabase.from("company_invites").select("id, email, role, perms, created_at").eq("company_id", company.id).order("created_at"),
+    projectIds.length ? supabase.from("project_invites").select("project_id, email").in("project_id", projectIds) : Promise.resolve({ data: [] }),
   ]);
 
   return (
@@ -72,9 +72,9 @@ async function Team({ searchParams }: { searchParams: Promise<Record<string, str
         projects={company.projects}
         people={(people ?? []) as TeamPerson[]}
         access={(access ?? []) as Access[]}
-        invites={((invites ?? []) as { id: string; email: string; role: CompanyRole; created_at: string }[]).map((i) => ({
+        invites={((invites ?? []) as { id: string; email: string; role: CompanyRole; perms: Perm[]; created_at: string }[]).map((i) => ({
           ...i,
-          projects: ((projectInvites ?? []) as { project_id: string; email: string; role: Role }[]).filter((p) => p.email === i.email),
+          projects: ((projectInvites ?? []) as { project_id: string; email: string }[]).filter((p) => p.email === i.email),
         })) as TeamInvite[]}
       />
     </>

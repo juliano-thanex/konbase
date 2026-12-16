@@ -1,6 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { myRole } from "@/lib/supabase/role";
-import { canEdit } from "@/lib/roles";
+import { myAccess } from "@/lib/supabase/role";
 import { loadNav, companyOf } from "@/lib/nav";
 import type { FeedItem, MarkupCard, RfiFeedItem } from "./markups-home";
 import { londonDay, rfiCounts, rfiStatus } from "@/lib/rfi";
@@ -10,7 +9,7 @@ import { shapesOf, type Mark } from "@/lib/marks";
 /** Everything the Dashboard and the Markups list show for one project. Null when the project is not found. */
 export async function loadProjectHome(projectId: string) {
   const supabase = await createClient();
-  const [{ data: project }, { data: markups }, { data: progress }, { data: latest }, nav, role, tree, { data: rfiRows }] = await Promise.all([
+  const [{ data: project }, { data: markups }, { data: progress }, { data: latest }, nav, can, tree, { data: rfiRows }] = await Promise.all([
     supabase.from("projects").select("id, name").eq("id", projectId).maybeSingle(),
     supabase.from("markups").select("id, reference, preview_path, pdf_path, page_number, page_width, page_height, created_at, layers(name, sort_order)").eq("project_id", projectId).order("created_at", { ascending: false }),
     supabase.from("markup_progress").select("markup_id, done_count, in_progress_count, total_count").eq("project_id", projectId),
@@ -21,7 +20,7 @@ export async function loadProjectHome(projectId: string) {
       .order("last_activity_at", { ascending: false })
       .limit(40),
     loadNav(supabase),
-    myRole(supabase, projectId),
+    myAccess(supabase, projectId),
     loadTree(supabase, projectId),
     // Every RFI is small: the counts need them all, the Activity feed the newest.
     supabase.from("rfi_list").select("id, ref, subject, required_on, closed_on, created_at, update_count, latest_body, latest_at").eq("project_id", projectId),
@@ -105,5 +104,5 @@ export async function loadProjectHome(projectId: string) {
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, 40);
 
-  return { rfi: { open: counts.open, overdue: counts.overdue, total: counts.all, feed: rfiFeed }, nav, companyId: company.id, projectId, cards, feed, tree, canEdit: canEdit(role), isAdmin: role === "owner" };
+  return { rfi: { open: counts.open, overdue: counts.overdue, total: counts.all, feed: rfiFeed }, nav, companyId: company.id, projectId, cards, feed, tree, can };
 }

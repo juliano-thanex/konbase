@@ -1,5 +1,6 @@
 "use client";
 
+import type { Can } from "@/lib/roles";
 import { useState } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
@@ -26,7 +27,7 @@ type RfiHome = { open: number; overdue: number; total: number; feed: RfiFeedItem
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-type HomeProps = { rfi?: RfiHome; nav: Nav; companyId: string; projectId: string; cards: MarkupCard[]; feed: FeedItem[]; tree: Tree; canEdit: boolean; isAdmin: boolean };
+type HomeProps = { rfi?: RfiHome; nav: Nav; companyId: string; projectId: string; cards: MarkupCard[]; feed: FeedItem[]; tree: Tree; can: Can };
 
 /** Shared bits for the Dashboard and the Markups list. */
 function useParts(projectId: string) {
@@ -94,7 +95,7 @@ function FirstDrawing({ projectId, canEdit }: { projectId: string; canEdit: bool
 }
 
 /** Dashboard: marks done and in progress, RFIs open and overdue, then Activity: marks and RFIs together, newest first. */
-export function DashboardView({ rfi, nav, companyId, projectId, cards, feed, tree, canEdit, isAdmin }: HomeProps) {
+export function DashboardView({ rfi, nav, companyId, projectId, cards, feed, tree, can }: HomeProps) {
   const [more, setMore] = useState(false);
   const { markHref, statusPill, thumb, feedMeta } = useParts(projectId);
   const totals = cards.reduce((t, c) => ({ done: t.done + c.done, ip: t.ip + c.inProgress }), { done: 0, ip: 0 });
@@ -114,11 +115,11 @@ export function DashboardView({ rfi, nav, companyId, projectId, cards, feed, tre
   );
 
   return (
-    <AppShell nav={nav} companyId={companyId} projectId={projectId} active="dashboard" tree={tree} canEdit={canEdit} isAdmin={isAdmin}>
+    <AppShell nav={nav} companyId={companyId} projectId={projectId} active="dashboard" tree={tree} can={can}>
       <div className="flex w-full flex-col px-5 pb-16 lg:mx-auto lg:max-w-[1180px] lg:px-10 lg:pt-9 lg:pb-12">
         <h1 className="mt-[22px] text-[32px] font-extrabold tracking-[-0.8px] lg:mt-0 lg:text-[34px]">Dashboard</h1>
 
-        {!cards.length ? <FirstDrawing projectId={projectId} canEdit={isAdmin} /> : null}
+        {!cards.length ? <FirstDrawing projectId={projectId} canEdit={can.drawings} /> : null}
         <div className="mt-4 grid grid-cols-2 gap-2.5 lg:mt-6 lg:grid-cols-4 lg:gap-3.5">
           <Stat value={totals.done} label="Marks done" cls="text-green-dark" href={`/projects/${projectId}/markups`} />
           <Stat value={totals.ip} label="Marks in progress" cls="text-[#B5560F]" href={`/projects/${projectId}/markups`} />
@@ -191,7 +192,7 @@ export function DashboardView({ rfi, nav, companyId, projectId, cards, feed, tre
 }
 
 /** Markups: the drawings as a tree, Block > Level > layers. Tap a layer to open it. */
-export function MarkupsView({ nav, companyId, projectId, cards, tree: initialTree, canEdit, isAdmin }: HomeProps) {
+export function MarkupsView({ nav, companyId, projectId, cards, tree: initialTree, can }: HomeProps) {
   const [tree, setTree] = useState(initialTree);
   // Fresh data from the server (BUG-009) replaces the tree.
   const [given, setGiven] = useState(initialTree);
@@ -201,7 +202,7 @@ export function MarkupsView({ nav, companyId, projectId, cards, tree: initialTre
   }
 
   return (
-    <AppShell nav={nav} companyId={companyId} projectId={projectId} active="markups" tree={initialTree} canEdit={canEdit} isAdmin={isAdmin}>
+    <AppShell nav={nav} companyId={companyId} projectId={projectId} active="markups" tree={initialTree} can={can}>
       <div className="flex w-full flex-col px-5 pb-16 lg:mx-auto lg:max-w-[760px] lg:px-10 lg:pt-9 lg:pb-12">
         <div className="mt-[22px] flex flex-wrap items-center gap-3.5 lg:mt-0">
           <h1 className="mr-auto text-[32px] font-extrabold tracking-[-0.8px] lg:text-[34px]">Markups</h1>
@@ -209,11 +210,11 @@ export function MarkupsView({ nav, companyId, projectId, cards, tree: initialTre
         <p className="mt-1 text-[15px] text-muted">Open a folder, then tap a layer or a mark. Use a folder&apos;s dots for everything else.</p>
 
         {!cards.length && !tree.folders.length ? (
-          <p className="mt-4 text-[15px] text-muted">{isAdmin ? "Use + Folder to make your first folder, like A1 or Drainage. Then use its dots to upload a drawing." : "No drawings on this project yet."}</p>
+          <p className="mt-4 text-[15px] text-muted">{can.drawings ? "Use + Folder to make your first folder, like A1 or Drainage. Then use its dots to upload a drawing." : "No drawings on this project yet."}</p>
         ) : null}
 
         <div className="mt-4 rounded-[22px] border border-line-soft bg-cream p-2 lg:hidden">
-          <DrawingTree projectId={projectId} tree={tree} onTree={setTree} canEdit={canEdit} isAdmin={isAdmin} roomy />
+          <DrawingTree projectId={projectId} tree={tree} onTree={setTree} can={can} roomy />
         </div>
         {cards.length || tree.folders.length ? (
           <div className="mt-6 hidden items-center gap-4 rounded-[22px] border border-line-soft bg-cream p-6 lg:flex">

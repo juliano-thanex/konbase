@@ -27,6 +27,8 @@ type Props = {
   suggestedName: string;
   /** References already used on this layer of this drawing. */
   takenNames: string[];
+  /** May set the status (the Status tick). Without it a new mark stays In progress. */
+  canStatus?: boolean;
   /** Either a new mark (from the drawing) or an existing one to edit. */
   create?: NewMarkInput | null;
   edit?: Mark | null;
@@ -57,7 +59,7 @@ const clean = (s: string) => s.trim().replace(/\s+/g, " ");
  * New mark: three short steps, Reference, Photos, Documents. Only the reference is needed.
  * Edit: reference, status, date and note on one screen (photos and documents are added from the Mark card).
  */
-export function MarkForm({ projectId, markupId, layerName, site, location, suggestedName, takenNames, create, edit, canSave = true, onSaved, onCancel, top }: Props) {
+export function MarkForm({ projectId, markupId, layerName, site, location, suggestedName, takenNames, canStatus = true, create, edit, canSave = true, onSaved, onCancel, top }: Props) {
   const isNew = !edit;
   const [step, setStep] = useState(0);
   const [status, setStatus] = useState<Status>(edit?.status ?? "in_progress");
@@ -184,7 +186,7 @@ export function MarkForm({ projectId, markupId, layerName, site, location, sugge
 
       <div className="mt-5 flex items-center justify-between gap-3">
         <span className="text-base font-extrabold">Status</span>
-        <StatusPick shown={markShown(status)} value={status} choices={MARK_CHOICES} onPick={setStatus} />
+        <StatusPick shown={markShown(status)} value={status} choices={MARK_CHOICES} onPick={setStatus} canEdit={canStatus} />
       </div>
       <span className="mt-4 mb-1.5 text-base font-extrabold">{dateLabel(layerName)}</span>
       <DateField value={date} onChange={setDate} label={dateLabel(layerName)} />

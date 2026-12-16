@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
-import { myRole } from "@/lib/supabase/role";
+import { myAccess } from "@/lib/supabase/role";
 import { BackLink } from "@/components/ui";
 import { AddDrawingForm } from "../../../add-drawing/add-drawing-form";
 
@@ -23,17 +23,17 @@ async function Revision({ params }: { params: Promise<{ projectId: string; marku
   const { projectId, markupId } = await params;
   const supabase = await createClient();
   const back = `/projects/${projectId}/markups/${markupId}`;
-  const [role, { data: markup }] = await Promise.all([
-    myRole(supabase, projectId),
+  const [can, { data: markup }] = await Promise.all([
+    myAccess(supabase, projectId),
     supabase.from("markups").select("id, reference, pdf_path, preview_path, page_width, page_height").eq("id", markupId).eq("project_id", projectId).maybeSingle(),
   ]);
 
-  if (role !== "owner" || !markup) {
+  if (!can.drawings || !markup) {
     return (
       <>
         <BackLink href={back} />
-        <h1 className="mt-[22px] text-[28px] font-extrabold tracking-[-0.6px]">{markup ? "Only admins can do this" : "Drawing not found"}</h1>
-        <p className="mt-1.5 text-base text-muted">{markup ? "Ask an admin to upload the new revision." : "It may have been deleted."}</p>
+        <h1 className="mt-[22px] text-[28px] font-extrabold tracking-[-0.6px]">{markup ? "You cannot upload drawings" : "Drawing not found"}</h1>
+        <p className="mt-1.5 text-base text-muted">{markup ? "Ask an admin to upload the new revision, or to tick Add drawings for you." : "It may have been deleted."}</p>
       </>
     );
   }

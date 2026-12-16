@@ -1,5 +1,6 @@
 "use client";
 
+import { canChangeMark, type Can } from "@/lib/roles";
 import { AddButton } from "@/components/add-button";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
@@ -30,9 +31,10 @@ type Props = {
   marks: Mark[];
   initialLayerId: string | null;
   initialMarkId: string | null;
-  canEdit: boolean;
-  /** Admin (company admin or Owner): may rename, replace and delete. */
-  isAdmin: boolean;
+  /** What the signed-in person may do on this project. */
+  can: Can;
+  /** The signed-in person, to tell their own marks. */
+  me: string | null;
   /** Every folder, drawing and layer in the project, for the tree on the side. */
   tree: Tree;
 };
@@ -64,7 +66,7 @@ function useIsDesktop() {
   );
 }
 
-export function Workspace({ projectId, projectName, projectSite, markup, previewUrl, layers: initialLayers, marks: initialMarks, initialLayerId, initialMarkId, canEdit, isAdmin, tree: initialTree }: Props) {
+export function Workspace({ projectId, projectName, projectSite, markup, previewUrl, layers: initialLayers, marks: initialMarks, initialLayerId, initialMarkId, can, me, tree: initialTree }: Props) {
   const isDesktop = useIsDesktop();
   const [layers, setLayers] = useState(initialLayers);
   const [marks, setMarks] = useState(initialMarks);
@@ -426,6 +428,7 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
     location: reference,
     suggestedName: suggested,
     takenNames: layerMarks.map((m) => m.name),
+    canStatus: can.markStatus,
     onSaved,
   };
   const deleted = () => {
@@ -443,8 +446,8 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
         projectId={projectId}
         markupId={markup.id}
         compact={compact}
-        canEdit={canEdit}
-        isAdmin={isAdmin}
+        can={can}
+        mine={canChangeMark(can, selected.created_by, me)}
         onDeleted={deleted}
         onStatus={(s) => changeStatus(selected, s)}
         onEdit={() => setMode("edit")}
@@ -472,8 +475,7 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
       onPickMark={(lid, mid) => { pickMark(lid, mid); onDone?.(); }}
       onDrawingChanged={drawingChanged}
       onNavigate={onDone}
-      canEdit={canEdit}
-      isAdmin={isAdmin}
+      can={can}
     />
   );
 
@@ -514,7 +516,7 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
       desktopControls
       insets={isDesktop ? undefined : { top: 64, bottom: 76 }}
       hint={isDesktop && drawing ? toolDef.hint : null}
-      action={isDesktop && mode === "view" && !selected && canEdit ? <AddMarkButton layerName={layer.name} onClick={startDraw} /> : null}
+      action={isDesktop && mode === "view" && !selected && can.markAdd ? <AddMarkButton layerName={layer.name} onClick={startDraw} /> : null}
     />
   );
 
@@ -562,7 +564,7 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
         desktopControls
         labelEdit={labelEditing ? { id: selected.id, onChange: setLabelDraft } : null}
       />
-      {canEdit ? (
+      {canChangeMark(can, selected.created_by, me) ? (
         <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
           {labelEditing ? (
             <>
@@ -679,9 +681,11 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
             <span className="text-[13px] text-muted">{projectName} · {done} of {layerMarks.length} done</span>
           </div>
           {statusChips("h-10 bg-paper px-3.5")}
+{can.markDownload ? (
           <button type="button" onClick={() => setDownload("choose")} className="flex h-11 items-center gap-2 rounded-full border-2 border-line bg-white px-4 text-[15px] font-bold hover:border-indigo">
             <DownloadIcon /> Download
           </button>
+          ) : null}
         </header>
         <div className="flex min-h-0 flex-1">
           {sideOpen ? (
@@ -695,8 +699,7 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
                 onPickLayer={pickLayer}
                 onPickMark={pickMark}
                 onDrawingChanged={drawingChanged}
-                canEdit={canEdit}
-                isAdmin={isAdmin}
+                can={can}
               />
             </aside>
           ) : null}
@@ -819,27 +822,31 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
             </svg>
           </button>
           <span className="grow" />
-          <button type="button" aria-label="More" aria-expanded={moreOpen} onClick={() => setMoreOpen((o) => !o)} className={`pointer-events-auto flex size-11 shrink-0 items-center justify-center rounded-full text-ink ${float}`}>
+          {can.markDownload ? (
+<button type="button" aria-label="More" aria-expanded={moreOpen} onClick={() => setMoreOpen((o) => !o)} className={`pointer-events-auto flex size-11 shrink-0 items-center justify-center rounded-full text-ink ${float}`}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <circle cx="5" cy="12" r="2" />
               <circle cx="12" cy="12" r="2" />
               <circle cx="19" cy="12" r="2" />
             </svg>
           </button>
+          ) : null}
         </div>
         {moreOpen ? (
           <>
             <div className="absolute inset-0 z-20" aria-hidden="true" onClick={() => setMoreOpen(false)} />
             <div role="menu" className={`absolute right-3 z-30 flex w-56 flex-col overflow-hidden rounded-[20px] p-1.5 ${float}`} style={{ top: "calc(max(env(safe-area-inset-top), 10px) + 52px)" }}>
+{can.markDownload ? (
               <button type="button" role="menuitem" onClick={() => { setMoreOpen(false); setDownload("choose"); }} className="flex h-12 items-center gap-3 rounded-2xl px-3 text-left text-base font-bold hover:bg-paper">
                 <DownloadIcon /> Download
               </button>
+              ) : null}
             </div>
           </>
         ) : null}
         <div className={`pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-end justify-between gap-2 px-3 ${bottomPad}`}>
           <span className={`flex h-11 items-center gap-3 rounded-full px-4 ${float}`}>{statusChips("")}</span>
-          {canEdit ? (
+          {can.markAdd ? (
             <button type="button" onClick={startDraw} aria-label={`Add a mark to ${layer.name}`} className="pointer-events-auto flex h-14 items-center gap-2 rounded-full bg-indigo pr-6 pl-5 text-[17px] font-bold text-white shadow-[0_6px_20px_rgba(75,79,214,0.4)]">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true">
                 <path d="M12 5v14M5 12h14" />

@@ -1,5 +1,6 @@
 "use client";
 
+import type { Can } from "@/lib/roles";
 import { AddFiles } from "@/components/add-files";
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -38,7 +39,7 @@ function Section({ title, count, action, children }: { title: string; count?: st
 
 /** The Mark card: Reference, Status, Photos, Documents, each in its own section. */
 export function MarkSheet({
-  mark, site, location, layerName, projectId, markupId, onStatus, onEdit, onRedraw, onDownload, onDeleted, compact, canEdit = true, isAdmin = false,
+  mark, site, location, layerName, projectId, markupId, onStatus, onEdit, onRedraw, onDownload, onDeleted, compact, can, mine,
 }: {
   mark: Mark;
   /** "Project name · address" for the photo stamp. */
@@ -54,8 +55,10 @@ export function MarkSheet({
   /** Called after an admin deleted this mark. */
   onDeleted?: () => void;
   compact?: boolean;
-  canEdit?: boolean;
-  isAdmin?: boolean;
+  /** What the signed-in person may do on this project. */
+  can: Can;
+  /** May change this mark: their own, or anyone's with the Others tick. */
+  mine: boolean;
 }) {
   const [photos, setPhotos] = useState<Photo[] | null>(null);
   const [files, setFiles] = useState<FileRow[] | null>(null);
@@ -75,7 +78,7 @@ export function MarkSheet({
     if (!got.length) return setError("There is no picture to paste. Copy a screenshot or picture first.");
     addPasted(got);
   }
-  usePastedImages(addPasted, canEdit);
+  usePastedImages(addPasted, mine);
 
   const queue = useSyncExternalStore(subscribeQueue, getQueueSnapshot, getServerQueueSnapshot);
   const where = { projectId, markupId, markId: mark.id };
@@ -212,7 +215,7 @@ export function MarkSheet({
               on <b className="font-bold text-ink">{location}</b>
             </span>
           </div>
-          {canEdit ? (
+          {mine ? (
             <button type="button" onClick={onEdit} className="h-11 shrink-0 rounded-full border-2 border-line bg-white px-4 text-sm font-bold hover:border-indigo">
               Edit
             </button>
@@ -222,7 +225,7 @@ export function MarkSheet({
           <p key={k} className="mt-2 text-base font-semibold">&ldquo;{sh.text}&rdquo;</p>
         ))}
         {mark.notes ? <p className="mt-2 text-[15px] leading-snug whitespace-pre-wrap">{mark.notes}</p> : null}
-        {canEdit ? (
+        {mine ? (
           <button type="button" onClick={onRedraw} className="mt-2 h-11 text-[15px] font-bold text-indigo hover:text-indigo-dark">
             Change the shapes on the drawing
           </button>
@@ -232,7 +235,7 @@ export function MarkSheet({
       {/* Status */}
       <Section title="Status">
         <div className="mt-2">
-          <StatusPick shown={markShown(mark.status)} value={mark.status} choices={MARK_CHOICES} onPick={onStatus} canEdit={canEdit} />
+          <StatusPick shown={markShown(mark.status)} value={mark.status} choices={MARK_CHOICES} onPick={onStatus} canEdit={can.markStatus} />
         </div>
         <div className="mt-3 flex items-baseline justify-between gap-3 border-t border-[#EEE9DF] pt-3">
           <span className="text-[14px] font-semibold text-muted">{datedLabel(layerName)}</span>
@@ -245,7 +248,7 @@ export function MarkSheet({
         title="Photos"
         count={photos === null ? "Loading" : String(allPhotos.length)}
         action={
-          canEdit ? (
+          mine ? (
             <>
               <AddPhotos
                 className={`${roundBtn} bg-indigo text-white hover:bg-indigo-dark`}
@@ -276,7 +279,7 @@ export function MarkSheet({
         ) : photos !== null ? (
           <p className="mt-1.5 text-[15px] text-muted">No photos yet.</p>
         ) : null}
-        {canEdit ? (
+        {mine ? (
           <>
             {cameraOpen ? <Camera title={mark.name} subtitle={`${layerName} · ${location}`} onDone={(sh) => void addShots(sh)} onClose={() => setCameraOpen(false)} /> : null}
           </>
@@ -288,7 +291,7 @@ export function MarkSheet({
         title="Documents"
         count={files === null ? "Loading" : String(allFiles.length)}
         action={
-          canEdit ? (
+          mine ? (
             <AddFiles label="Add a document" accept={DOC_ACCEPT} onFiles={(list) => { const picked = pendingDocs(list); setDocs((d) => [...d, ...picked]); }} onPaste={() => void pasteDocs()} />
           ) : null
         }
@@ -312,7 +315,7 @@ export function MarkSheet({
                     </span>
                     <span className={`text-sm font-bold ${f.waiting ? "text-muted" : "text-indigo"}`}>{f.waiting ? "Waiting" : "Open"}</span>
                   </button>
-                  {isAdmin && !f.waiting ? (
+                  {can.markDelete && !f.waiting ? (
                     <button type="button" aria-label={`Delete ${f.name}`} onClick={() => setFileConfirm(f.id)} className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-[#FCE4E1] hover:text-[#B4372A]">
                       <BinIcon />
                     </button>
@@ -324,7 +327,7 @@ export function MarkSheet({
         ) : files !== null && !docs.length ? (
           <p className="mt-1.5 text-[15px] text-muted">No documents yet.</p>
         ) : null}
-        {canEdit ? (
+        {mine ? (
           <>
             <DocRows docs={docs} setDocs={setDocs} />
             {docs.length ? (
@@ -338,17 +341,19 @@ export function MarkSheet({
       </Section>
 
       <div className="mt-3 flex gap-2">
+        {can.markDownload ? (
         <button type="button" onClick={onDownload} className="flex h-12 grow basis-0 items-center justify-center gap-2 rounded-full border-2 border-line bg-white text-[15px] font-bold hover:border-indigo">
           <DownloadIcon /> Download
         </button>
-        {isAdmin && onDeleted && !markConfirm ? (
+        ) : null}
+        {can.markDelete && onDeleted && !markConfirm ? (
           <button type="button" onClick={() => setMarkConfirm(true)} className="flex h-12 grow basis-0 items-center justify-center gap-2 rounded-full border-2 border-[#E9B4AD] bg-white text-[15px] font-bold text-[#B4372A] hover:border-[#B4372A]">
             <BinIcon /> Delete
           </button>
         ) : null}
       </div>
 
-      {isAdmin && onDeleted && markConfirm ? (
+      {can.markDelete && onDeleted && markConfirm ? (
         <div className="mt-3 rounded-[22px] border-2 border-[#E9B4AD] bg-[#FCE4E1] p-4">
           <p className="text-[17px] font-extrabold text-[#7A2219]">Delete {mark.name}?</p>
           <p className="mt-1 text-[15px] leading-snug text-[#7A2219]">The mark and every photo and document on it go for good. It cannot be undone.</p>
@@ -362,7 +367,7 @@ export function MarkSheet({
       {error ? <ErrorText>{error}</ErrorText> : null}
 
       {viewer !== null && allPhotos.length ? (
-        <PhotoViewer photos={allPhotos} index={Math.min(viewer, allPhotos.length - 1)} onIndex={setViewer} onClose={() => setViewer(null)} onDelete={isAdmin ? removePhoto : undefined} />
+        <PhotoViewer photos={allPhotos} index={Math.min(viewer, allPhotos.length - 1)} onIndex={setViewer} onClose={() => setViewer(null)} onDelete={can.markDelete ? removePhoto : undefined} />
       ) : null}
     </div>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import type { Can } from "@/lib/roles";
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -24,8 +25,8 @@ type Props = {
   onTopAddDone?: () => void;
   /** Any link was followed (a drawer closes). */
   onNavigate?: () => void;
-  canEdit: boolean;
-  isAdmin: boolean;
+  /** What the signed-in person may do on this project. */
+  can: Can;
   /** Bigger rows for the phone Markups page. */
   roomy?: boolean;
 };
@@ -37,7 +38,7 @@ const openKey = (projectId: string) => `kb:tree-open:${projectId}`;
  * its layers straight under it; tap a layer to open it, tap a mark to open its card.
  * Everything else is in a folder's dots: + Folder, Move, Manage.
  */
-export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onPickMark, onDrawingChanged, topAdd, onTopAddDone, onNavigate, canEdit, isAdmin, roomy }: Props) {
+export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onPickMark, onDrawingChanged, topAdd, onTopAddDone, onNavigate, can, roomy }: Props) {
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [adding, setAdding] = useState<string | null>(null);
   const [topOpen, setTopOpen] = useState(false);
@@ -215,14 +216,14 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onP
             <span className={`min-w-0 grow truncate ${text} font-extrabold`}>{f.name}</span>
             {c.total ? <Count done={c.done} total={c.total} /> : null}
           </button>
-          {isAdmin ? (
+          {can.drawings || can.markDelete ? (
             <DotsMenu
               label={`More for ${f.name}`}
               items={[
-                ...(first ? [] : [{ label: "Up", icon: ICONS.up, onClick: () => void reorder(f, -1) }]),
-                ...(last ? [] : [{ label: "Down", icon: ICONS.down, onClick: () => void reorder(f, 1) }]),
-                { label: "Folder", icon: ICONS.folder, onClick: () => { setMoving(null); setAdding(f.id); toggle(f.id, true); } },
-                { label: "Move", icon: ICONS.move, onClick: () => setMoving(f.id) },
+                ...(first || !can.drawings ? [] : [{ label: "Up", icon: ICONS.up, onClick: () => void reorder(f, -1) }]),
+                ...(last || !can.drawings ? [] : [{ label: "Down", icon: ICONS.down, onClick: () => void reorder(f, 1) }]),
+                ...(can.drawings ? [{ label: "Folder", icon: ICONS.folder, onClick: () => { setMoving(null); setAdding(f.id); toggle(f.id, true); } }] : []),
+                ...(can.drawings ? [{ label: "Move", icon: ICONS.move, onClick: () => setMoving(f.id) }] : []),
                 { label: "Manage", icon: ICONS.manage, onClick: () => { setMoving(null); setManaging(f.id); } },
               ]}
             />
@@ -283,11 +284,11 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onP
       {subFolders(tree, null).map((f) => folderRows(f))}
       {folderDrawings(tree, null).named.map(({ d, label }) => looseDrawing(d, label))}
       {!tree.folders.length && !tree.drawings.length && !(topAdd || topOpen) ? (
-        <p className="px-2 py-3 text-[15px] text-muted">{isAdmin ? "No folders yet. Add one, like A1." : "No drawings yet."}</p>
+        <p className="px-2 py-3 text-[15px] text-muted">{can.drawings ? "No folders yet. Add one, like A1." : "No drawings yet."}</p>
       ) : null}
       {topAdd || topOpen ? (
         <NameInput label="New folder name" placeholder="Like Block A1 or Drainage" onDone={(n) => addFolder(null, n)} />
-      ) : isAdmin ? (
+      ) : can.drawings ? (
         <button type="button" onClick={() => { setTopOpen(true); setError(null); }} className={`mt-1 flex ${rowH} items-center gap-2 rounded-full px-3 ${text} font-bold text-indigo hover:bg-paper`}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           Folder
@@ -304,8 +305,7 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onP
           folderId={managing}
           tree={tree}
           onTree={onTree}
-          canEdit={canEdit}
-          isAdmin={isAdmin}
+          can={can}
           onChanged={onDrawingChanged}
           onClose={() => setManaging(null)}
         />

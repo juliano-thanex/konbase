@@ -5,8 +5,7 @@ import { BackLink } from "@/components/ui";
 import { LoadingLogo } from "@/components/loading-logo";
 import type { Layer, Mark } from "@/lib/marks";
 import { Workspace } from "./workspace";
-import { myRole } from "@/lib/supabase/role";
-import { canEdit } from "@/lib/roles";
+import { myAccess } from "@/lib/supabase/role";
 import { loadTree } from "@/lib/tree-load";
 
 export const metadata: Metadata = { title: "Markup · Konbase" };
@@ -52,13 +51,14 @@ async function Markup({
   }
 
   const layers = [...((markup.layers ?? []) as Layer[])].sort((a, b) => a.sort_order - b.sort_order);
-  const [{ data: marks }, preview, role, tree] = await Promise.all([
+  const [{ data: marks }, preview, can, tree, { data: claims }] = await Promise.all([
     layers.length
       ? supabase.from("marks").select("*").in("layer_id", layers.map((l) => l.id)).order("created_at")
       : Promise.resolve({ data: [] as Mark[] }),
     markup.preview_path ? supabase.storage.from("drawings").createSignedUrl(markup.preview_path, 60 * 60) : Promise.resolve({ data: null }),
-    myRole(supabase, projectId),
+    myAccess(supabase, projectId),
     loadTree(supabase, projectId),
+    supabase.auth.getClaims(),
   ]);
 
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : null);
@@ -86,8 +86,8 @@ async function Markup({
       marks={(marks ?? []) as Mark[]}
       initialLayerId={initialLayerId}
       initialMarkId={markLayer ? wantMark : null}
-      canEdit={canEdit(role)}
-      isAdmin={role === "owner"}
+      can={can}
+      me={(claims?.claims?.sub as string | undefined) ?? null}
       tree={tree}
     />
   );

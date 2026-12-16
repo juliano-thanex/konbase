@@ -48,24 +48,26 @@ Project > Markup (an uploaded drawing page with the user's own free-text referen
 - Layers stay as the tab row at the top of the drawing (the floating pill was dropped).
 - Every photo is stamped along the bottom when saved, in rows: project name and address (the project's location), date and time (taken, or added if the phone gives no time), location, "Layer · Mark" (16 Dec 2026, BUG-007), then the note. The Konbase logo and name sit bottom right, on the reference line only.
 - The project opens on a **Dashboard** (updated 16 Dec 2026): four totals, **Marks done**, **Marks in progress**, **Open RFIs** (overdue included, as in the Open view) and **Overdue RFIs**; tap one to see what it counts. Below, **Activity**: marks and RFIs together, newest first. An RFI row shows its ref, status, subject, the date of its latest update, how many updates and the start of the latest; tap it to open the RFI. **Markups** is its own page listing only the drawings, each with its location in large type. Side menu on desktop, a Dashboard | Markups switch on phones. Back from a drawing goes to Markups.
-- Roles: **Owner** (one per company; cannot leave until they transfer the company, and only they can transfer it), **Admin**, **Can mark**, **Can view**. Full table in docs/data-model.md.
+- Roles (16 Dec 2026): one role per person for the whole company. **Owner** (one per company; does everything on every project; cannot leave until they transfer the company, and only they can transfer it), **Admin** (manages people and projects; every tick to start), **Member** (only what is ticked), **Viewer** (looks only; Download and reports ticked to start). Full table in docs/data-model.md.
+- Tick boxes, the same on every project the person sees. **Markups**: Download and reports; Add marks, photos and files to their own marks; Change a mark's status; Change marks other people added; Add drawings, folders and layers; Delete. **RFI**: Download and reports; Add updates; Add and edit RFIs; Close and reopen RFIs; Delete. A Viewer only has the two Download ticks.
+- The Owner and Admins pick which projects each person sees, Admins too. Buttons a person has no tick for are hidden.
 - Removing someone or transferring the company is confirmed on the card, never with a browser pop-up.
-- Everyone gives their full name once, on first sign-in. The Team list shows name, email and one level (Owner, Admin, Can mark or Can view). One level per person across all their projects.
-- **Manage** on a person opens their card: Permission (change), Projects (remove from one, add to one), Remove from company. The Owner's own card has Transfer the company instead.
+- Everyone gives their full name once, on first sign-in. The Team list shows name, email, role and how many projects (the Owner: every project).
+- **Invite someone**: email, role, the ticks (filled in from the role, change any), which projects. **Manage** on a person opens their card: Role and ticks (change), Projects (remove from one, add to one), Remove from company. An Admin cannot change their own card; the Owner can. The Owner's own card has Transfer the company instead.
 - **Download (15 Dec 2026):** a Download button on the drawing (top right) offers Just this mark, All of this layer, or The whole drawing; the Mark card has Download {reference}. It makes one ZIP on the device. The ZIP is named `{Location}`, `{Location} - {Layer}` or `{Location} - {Layer} - {Reference}` and has no top folder inside, so unzipping makes a folder with the ZIP's own name, even if the person renamed it when saving. One mark gives its own folder: card, `{Location} - {Reference} on drawing.pdf` (the full sheet with only that mark on it, so it is clear where it falls; 16 Dec 2026, BUG-004), Photos and Documents; one layer gives that layer's markup, spreadsheet and a folder per mark; the whole drawing is laid out as below, with `{Location}/` standing for the folder made when unzipping:
   - `{Location}/{Layer}/{Location} - {Layer}.pdf` (one markup per layer: the original page with only that layer's marks, in their colours, references on tags)
   - `{Location}/{Location} - all marks.csv` (one row per mark, for filling a QA platform)
   - `{Location}/{Layer}/{Reference}/{Reference} - card.pdf` (one page: status, dates, who, notes, a crop of the drawing, small photos, documents)
   - `{Location}/{Layer}/{Reference}/Photos/{Reference} - 1.jpg` and `Documents/{Reference} - QA form.pdf`
-  On phones Save opens the share sheet (Files, email, WhatsApp); on computers it downloads. Anyone who can open the project can download.
+  On phones Save opens the share sheet (Files, email, WhatsApp); on computers it downloads. Needs the Markups Download tick.
 
-## Editing and deleting (15 Dec 2026, admins and the Owner only)
+## Editing and deleting (15 Dec 2026; since 16 Dec by tick: Drawings to change, Delete to delete)
 
 - Drawing page: an Edit button (next to Download) opens Edit drawing: rename the location; rename or delete a layer (not the last one); Upload a new revision; Delete this drawing.
 - New revision: pick the newer PDF and page. Marks, photos and documents stay where they are. If the new page is a different size or shape, Konbase warns that marks may not line up and asks again. The old PDF is removed.
 - Mark card: Delete {reference}. Photo viewer: Delete. Document row: bin button.
 - Every delete asks first in red ("It cannot be undone. Download it first if you need a copy.") and removes the stored photos and files too.
-- Can mark and Can view never see these buttons, and the database refuses them anyway.
+- People without the tick never see these buttons, and the database refuses them anyway.
 
 
 ## Folders, drawing screen and camera (16 Dec 2026)
@@ -146,7 +148,7 @@ Why: RFIs were tracked in Excel. The information was right but slow to keep and 
 - Clicking an RFI opens it in a side panel, so the place in the list is kept, and the list narrows to Ref, Subject, Days and Status. The open RFI is in the address (`?rfi=`), and Back closes it. On phones the panel fills the screen.
 
 ### Add an RFI
-- **+ RFI** (Can mark and admins) floats at the bottom right, like + Mark, on phones and desktop. It hides while an RFI is open or being added. Ref, Subject and Issued are needed. The next ref is suggested: one past the highest number in the series of the most recently issued RFI (AC-025 gives AC-026), and it can be changed. A ref already used on the project is refused.
+- **+ RFI** (Add and edit RFIs tick) floats at the bottom right, like + Mark, on phones and desktop. It hides while an RFI is open or being added. Ref, Subject and Issued are needed. The next ref is suggested: one past the highest number in the series of the most recently issued RFI (AC-025 gives AC-026), and it can be changed. A ref already used on the project is refused.
 - Issued defaults to today and cannot be in the future. Required has **7 days** and **14 days** quick picks.
 - **With** (who owes the answer, with names used before offered), **Priority** (High, Medium, Low, or none) and **Description** (the question) are optional.
 
@@ -174,7 +176,7 @@ Why: RFIs were tracked in Excel. The information was right but slow to keep and 
 - No company logo yet (decided 16 Dec 2026); the company name stands in.
 
 ### Access
-- Can view: looks and reports only. Can mark: adds, edits, closes and reopens RFIs, and adds updates. Admins: also delete RFIs.
+- By tick (16 Dec 2026): Add updates; Add and edit RFIs; Close and reopen; Delete; Download and reports (the Report button and Download).
 
 ### Crayford register
 - The "216 - Crayford" project was filled from the Excel register on 16 Dec 2026: 75 RFIs and 77 updates. The Excel had no block or description columns; Block was dropped, and Priority was added instead of a category.

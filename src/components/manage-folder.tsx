@@ -1,5 +1,6 @@
 "use client";
 
+import type { Can } from "@/lib/roles";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -20,14 +21,13 @@ const clean = (s: string) => s.trim().replace(/\s+/g, " ");
  * A layer name is used once per folder; the database checks it too.
  */
 export function ManageFolder({
-  projectId, folderId, tree, onTree, canEdit, isAdmin, onChanged, onClose,
+  projectId, folderId, tree, onTree, can, onChanged, onClose,
 }: {
   projectId: string;
   folderId: string;
   tree: Tree;
   onTree?: (t: Tree) => void;
-  canEdit: boolean;
-  isAdmin: boolean;
+  can: Can;
   /** A drawing's layers changed or it was deleted. */
   onChanged?: (markupId: string, deleted: boolean) => void;
   onClose: () => void;
@@ -203,7 +203,7 @@ export function ManageFolder({
         </div>
         <div className="relative min-h-0 grow overflow-y-auto px-4 pb-[max(env(safe-area-inset-bottom),24px)] lg:px-7 lg:pb-7">
 
-        {isAdmin ? (
+        {can.drawings ? (
           <section className="mt-4 lg:max-w-[520px]">
             <h3 className={h3}>Name</h3>
             <form className="mt-2 flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); void renameFolder(); }}>
@@ -216,7 +216,7 @@ export function ManageFolder({
         <section className="mt-5">
           <div className="flex items-center justify-between gap-2">
             <h3 className={h3}>Drawings</h3>
-            {canEdit ? (
+            {can.drawings ? (
               <Link href={`/projects/${projectId}/add-drawing?folder=${folderId}`} onClick={onClose} className="flex h-11 items-center gap-1.5 rounded-full bg-indigo px-4 text-[15px] font-bold text-white no-underline hover:bg-indigo-dark hover:text-white">
                 <Icon d="M12 5v14M5 12h14" /> Drawing
               </Link>
@@ -232,13 +232,13 @@ export function ManageFolder({
                 <div className="flex items-center gap-2 pl-2">
                   <SheetIcon />
                   <span className="min-w-0 grow truncate text-[17px] font-extrabold">{label}</span>
-                  {isAdmin && drawings.length > 1 ? (
+                  {can.drawings && drawings.length > 1 ? (
                     <UpDown name={label} first={i === 0} last={i === drawings.length - 1} onMove={(step) => moveDrawingBy(i, step)} />
                   ) : null}
                   {/* With the arrows showing, phones get the eye alone so the drawing's name still fits. */}
-                  <button type="button" aria-label={`Preview ${label}`} onClick={() => setPreview({ d, label })} className={`flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full text-[15px] font-bold text-indigo hover:bg-paper ${isAdmin && drawings.length > 1 ? "w-11 sm:w-auto sm:px-3.5" : "px-3.5"}`}>
+                  <button type="button" aria-label={`Preview ${label}`} onClick={() => setPreview({ d, label })} className={`flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full text-[15px] font-bold text-indigo hover:bg-paper ${can.drawings && drawings.length > 1 ? "w-11 sm:w-auto sm:px-3.5" : "px-3.5"}`}>
                     <Icon d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
-                    <span className={isAdmin && drawings.length > 1 ? "hidden sm:inline" : ""}>Preview</span>
+                    <span className={can.drawings && drawings.length > 1 ? "hidden sm:inline" : ""}>Preview</span>
                   </button>
                 </div>
 
@@ -252,19 +252,19 @@ export function ManageFolder({
                       <li key={l.id} className="flex min-h-11 items-center gap-2 rounded-xl pl-3">
                         <span className={`size-2.5 shrink-0 rounded-full ${l.total === 0 ? "bg-[#CFC8B8]" : l.done === l.total ? "bg-green" : "bg-orange"}`} />
                         {/* With the arrows showing, phones put the count under the name so the name fits. */}
-                        <span className={`flex min-w-0 grow ${isAdmin && d.layers.length > 1 ? "flex-col sm:flex-row sm:items-center sm:gap-2" : "items-center gap-2"}`}>
+                        <span className={`flex min-w-0 grow ${can.drawings && d.layers.length > 1 ? "flex-col sm:flex-row sm:items-center sm:gap-2" : "items-center gap-2"}`}>
                           <span className="min-w-0 grow truncate text-base font-semibold">{l.name}</span>
                           <span className="shrink-0 text-xs font-bold text-muted tabular-nums">{plural(l.total, "mark")}</span>
                         </span>
-                        {isAdmin ? (
+                        {can.drawings ? (
                           <>
                             {d.layers.length > 1 ? <UpDown name={l.name} first={li === 0} last={li === d.layers.length - 1} onMove={(step) => moveLayerBy(d, li, step)} /> : null}
                             <button type="button" aria-label={`Rename ${l.name}`} onClick={() => { setEditing(l.id); setText(l.name); setAdding(null); setError(null); }} className={iconBtn}>
                               <Icon d="M4 20h4L19 9l-4-4L4 16z" />
                             </button>
-                            <button type="button" aria-label={`Delete ${l.name}`} onClick={() => { setAsk({ kind: "layer", d, l }); setError(null); }} className={`${iconBtn} hover:text-[#B4372A]`}>
+                            {can.markDelete ? <button type="button" aria-label={`Delete ${l.name}`} onClick={() => { setAsk({ kind: "layer", d, l }); setError(null); }} className={`${iconBtn} hover:text-[#B4372A]`}>
                               <Icon d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
-                            </button>
+                            </button> : null}
                           </>
                         ) : null}
                       </li>
@@ -276,23 +276,25 @@ export function ManageFolder({
                   <NameForm value={text} onChange={setText} busy={busy} label="New layer name" placeholder="Like Slabs or Columns" onSave={() => addLayer(d)} onCancel={() => setAdding(null)} />
                 ) : null}
 
-                {canEdit && adding !== d.id ? (
-                  <div className={`mt-1 grid gap-1.5 ${isAdmin ? "grid-cols-4" : "grid-cols-1"}`}>
+                {(can.drawings || can.markDelete) && adding !== d.id ? (
+                  <div className={`mt-1 grid gap-1.5 ${can.drawings && can.markDelete ? "grid-cols-4" : can.drawings ? "grid-cols-3" : "grid-cols-1"}`}>
+                    {can.drawings ? (
+                      <>
                     <button type="button" onClick={() => { setAdding(d.id); setText(""); setEditing(null); setError(null); }} className={tile}>
                       <Icon d="M12 5v14M5 12h14" /> Layer
                     </button>
-                    {isAdmin ? (
-                      <>
                         <button type="button" onClick={() => { setMovingDrawing(movingDrawing === d.id ? null : d.id); setError(null); }} className={tile}>
                           <Icon d="M5 12h14M13 6l6 6-6 6" /> Move
                         </button>
                         <Link href={`/projects/${projectId}/markups/${d.id}/revision`} onClick={onClose} className={tile}>
                           <Icon d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4" /> Revision
                         </Link>
+                      </>
+                    ) : null}
+                    {can.markDelete ? (
                         <button type="button" onClick={() => { setAsk({ kind: "drawing", d, label }); setError(null); }} className={`${tileBase} border-[#E9B4AD] bg-white text-[#B4372A] hover:border-[#B4372A]`}>
                           <Icon d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /> Delete
                         </button>
-                      </>
                     ) : null}
                   </div>
                 ) : null}
@@ -337,7 +339,7 @@ export function ManageFolder({
 
         </section>
 
-        {isAdmin ? (
+        {can.markDelete ? (
           <section className="mt-6 border-t border-line-soft pt-5 lg:max-w-[520px]">
             {ask?.kind === "folder" ? (
               <div className="rounded-[18px] border-2 border-[#E9B4AD] bg-[#FCE4E1] p-3">

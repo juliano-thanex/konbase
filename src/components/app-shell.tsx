@@ -1,5 +1,6 @@
 "use client";
 
+import { COMPANY_ROLE_LABEL, NO_ACCESS, type Can } from "@/lib/roles";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -26,8 +27,7 @@ export function AppShell({
   projectId,
   active,
   tree,
-  canEdit = false,
-  isAdmin = false,
+  can = NO_ACCESS,
   rfiCounts: counts,
   children,
 }: {
@@ -37,8 +37,8 @@ export function AppShell({
   active: Active;
   /** The project's locations, shown under Markups in the side menu on desktop. */
   tree?: Tree;
-  canEdit?: boolean;
-  isAdmin?: boolean;
+  /** What the signed-in person may do on this project. */
+  can?: Can;
   /** Live RFI counts, given by the RFI page so the side menu matches its list. Other pages load them. */
   rfiCounts?: RfiCounts;
   children: ReactNode;
@@ -90,7 +90,7 @@ export function AppShell({
         {projectId ? (
           tree ? (
             <aside className="sticky top-[72px] hidden h-[calc(100dvh-72px)] w-[320px] shrink-0 overflow-y-auto border-r border-line-soft bg-cream px-3 py-5 lg:block">
-              <ProjectSideNav projectId={projectId} active={active} tree={tree} canEdit={canEdit} isAdmin={isAdmin} rfiCounts={counts} />
+              <ProjectSideNav projectId={projectId} active={active} tree={tree} can={can} rfiCounts={counts} />
             </aside>
           ) : (
           <aside className="sticky top-[72px] hidden h-[calc(100dvh-72px)] w-[232px] shrink-0 border-r border-line-soft bg-cream px-3 py-6 lg:block">
@@ -213,7 +213,7 @@ function CompanyMenu({ nav, companyId }: { nav: Nav; companyId: string }) {
                   <span className="flex min-w-0 flex-col py-1.5 leading-tight">
                     <span className="truncate">{c.name}</span>
                     <span className="text-xs font-semibold text-muted">
-                      {c.owner ? "You own it" : c.role === "admin" ? "Admin" : "Member"} · {c.projects.length === 1 ? "1 project" : `${c.projects.length} projects`}
+                      {c.owner ? "You own it" : COMPANY_ROLE_LABEL[c.role]} · {c.projects.length === 1 ? "1 project" : `${c.projects.length} projects`}
                     </span>
                   </span>
                   {on ? <TickIcon /> : null}
@@ -331,8 +331,7 @@ type SideNavProps = {
   onPickMark?: (layerId: string, markId: string) => void;
   onDrawingChanged?: (markupId: string, deleted: boolean) => void;
   onNavigate?: () => void;
-  canEdit: boolean;
-  isAdmin: boolean;
+  can: Can;
   rfiCounts?: RfiCounts;
 };
 
@@ -340,7 +339,7 @@ type SideNavProps = {
  * The project side menu: Dashboard, then Markups with every location under it
  * (Block > Level > layers). The open layer and the way down to it are highlighted.
  */
-export function ProjectSideNav({ projectId, active, tree, onTree, current, onPickLayer, onPickMark, onDrawingChanged, onNavigate, canEdit, isAdmin, rfiCounts: counts }: SideNavProps) {
+export function ProjectSideNav({ projectId, active, tree, onTree, current, onPickLayer, onPickMark, onDrawingChanged, onNavigate, can, rfiCounts: counts }: SideNavProps) {
   const [own, setOwn] = useState(tree);
   const t = onTree ? tree : own;
   // Markups opens and closes the folder tree. Remembered on this device.
@@ -379,8 +378,7 @@ export function ProjectSideNav({ projectId, active, tree, onTree, current, onPic
           onPickMark={onPickMark}
           onDrawingChanged={onDrawingChanged}
           onNavigate={onNavigate}
-          canEdit={canEdit}
-          isAdmin={isAdmin}
+          can={can}
         />
       </div>
       <RfiNav projectId={projectId} active={active === "rfi"} counts={counts} onNavigate={onNavigate} />

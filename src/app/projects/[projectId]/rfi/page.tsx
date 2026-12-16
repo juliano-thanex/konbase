@@ -1,8 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
-import { myRole } from "@/lib/supabase/role";
-import { canEdit } from "@/lib/roles";
+import { myAccess } from "@/lib/supabase/role";
 import { loadNav, companyOf } from "@/lib/nav";
 import { loadTree } from "@/lib/tree-load";
 import type { Priority, RfiRow } from "@/lib/rfi";
@@ -22,14 +21,14 @@ export default function RfiPage({ params }: PageProps<"/projects/[projectId]/rfi
 async function Rfis({ params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await params;
   const supabase = await createClient();
-  const [{ data: project }, { data: rows }, nav, role, tree] = await Promise.all([
+  const [{ data: project }, { data: rows }, nav, can, tree] = await Promise.all([
     supabase.from("projects").select("id").eq("id", projectId).maybeSingle(),
     supabase
       .from("rfi_list")
       .select("id, ref, subject, description, with_party, priority, issued_on, required_on, closed_on, update_count, latest_body, latest_at")
       .eq("project_id", projectId),
     loadNav(supabase),
-    myRole(supabase, projectId),
+    myAccess(supabase, projectId),
     loadTree(supabase, projectId),
   ]);
   const company = companyOf(nav, projectId);
@@ -56,5 +55,5 @@ async function Rfis({ params }: { params: Promise<{ projectId: string }> }) {
     latestBody: r.latest_body,
     latestAt: r.latest_at,
   }));
-  return <RfiList nav={nav} companyId={company.id} projectId={projectId} tree={tree} rfis={rfis} people={people} me={me} canEdit={canEdit(role)} isAdmin={role === "owner"} />;
+  return <RfiList nav={nav} companyId={company.id} projectId={projectId} tree={tree} rfis={rfis} people={people} me={me} can={can} />;
 }
