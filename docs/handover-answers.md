@@ -1,6 +1,6 @@
 # Answers to the 16 Dec 2026 handover questions
 
-Juliano's answers, 17 Dec 2026. Update docs/spec.md when each item is built.
+Juliano's answers, 16 Dec 2026. Update docs/spec.md when each item is built.
 
 ## Bugs that needed a decision
 
