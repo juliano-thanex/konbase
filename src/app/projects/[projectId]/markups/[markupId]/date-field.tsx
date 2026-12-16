@@ -24,8 +24,28 @@ function friendly(value: string) {
 /**
  * A date you can hit with a thumb: one big button that opens a big calendar
  * with Today and Yesterday on top. Replaces the browser's tiny date picker.
+ * Options: min and max dates, other quick picks in place of Today and Yesterday,
+ * no Clear, and a plain look (the date as text) for use inside a card.
  */
-export function DateField({ value, onChange, label = "Date" }: { value: string; onChange: (v: string) => void; label?: string }) {
+export function DateField({
+  value,
+  onChange,
+  label = "Date",
+  min,
+  max,
+  quick,
+  clear = true,
+  plain = false,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  label?: string;
+  min?: string;
+  max?: string;
+  quick?: { v: string; l: string }[];
+  clear?: boolean;
+  plain?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(() => {
     const d = value ? parse(value) : new Date();
@@ -77,10 +97,23 @@ export function DateField({ value, onChange, label = "Date" }: { value: string; 
     d.setDate(d.getDate() - 1);
     return iso(d);
   })();
+  const out = (v: string) => (!!min && v < min) || (!!max && v > max);
   const shift = (n: number) => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + n, 1));
 
   return (
     <div ref={ref} className="relative">
+      {plain ? (
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-label={`${label}: ${friendly(value)}`}
+          onClick={toggle}
+          className={`-mx-2 flex min-h-11 w-[calc(100%+16px)] items-center rounded-xl px-2 text-left text-[15px] font-bold hover:bg-paper ${value ? "" : "text-indigo"} ${open ? "bg-paper" : ""}`}
+        >
+          {value ? parse(value).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "+ Date"}
+        </button>
+      ) : (
       <button
         type="button"
         aria-haspopup="dialog"
@@ -95,6 +128,7 @@ export function DateField({ value, onChange, label = "Date" }: { value: string; 
         </svg>
         <span className="truncate">{friendly(value)}</span>
       </button>
+      )}
 
       {open ? (
         <>
@@ -102,13 +136,13 @@ export function DateField({ value, onChange, label = "Date" }: { value: string; 
           <div
             role="dialog"
             aria-label={`Pick the ${label.toLowerCase()}`}
-            className="fixed inset-x-0 bottom-0 z-50 rounded-t-[28px] border border-line-soft bg-cream p-4 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_-12px_32px_rgba(26,25,23,0.16)] lg:absolute lg:inset-x-auto lg:top-[calc(100%+8px)] lg:right-0 lg:bottom-auto lg:w-[360px] lg:rounded-[24px] lg:pb-4 lg:shadow-[0_12px_32px_rgba(26,25,23,0.16)]"
+            className={`fixed inset-x-0 bottom-0 z-50 rounded-t-[28px] border border-line-soft bg-cream p-4 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_-12px_32px_rgba(26,25,23,0.16)] lg:absolute lg:inset-x-auto lg:top-[calc(100%+8px)] lg:bottom-auto ${plain ? "lg:left-0" : "lg:right-0"} lg:w-[360px] lg:rounded-[24px] lg:pb-4 lg:shadow-[0_12px_32px_rgba(26,25,23,0.16)]`}
           >
             <div className="grid grid-cols-2 gap-2">
-              {[
+              {(quick ?? [
                 { v: today, l: "Today" },
                 { v: yesterday, l: "Yesterday" },
-              ].map((q) => (
+              ]).filter((q) => !out(q.v)).map((q) => (
                 <button
                   key={q.l}
                   type="button"
@@ -136,21 +170,23 @@ export function DateField({ value, onChange, label = "Date" }: { value: string; 
                 const v = iso(d);
                 const inMonth = d.getMonth() === month.getMonth();
                 const on = v === value;
+                const off = out(v);
                 return (
                   <button
                     key={v}
                     type="button"
+                    disabled={off}
                     onClick={() => pick(v)}
                     aria-pressed={on}
                     aria-label={d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
-                    className={`flex h-11 items-center justify-center rounded-full text-base font-bold ${on ? "bg-indigo text-white" : v === today ? "border-2 border-indigo text-indigo-dark" : inMonth ? "text-ink hover:bg-paper" : "text-[#B8B2A6] hover:bg-paper"}`}
+                    className={`flex h-11 items-center justify-center rounded-full text-base font-bold disabled:text-[#D5CFC3] disabled:hover:bg-transparent ${on ? "bg-indigo text-white" : v === today ? "border-2 border-indigo text-indigo-dark" : inMonth ? "text-ink hover:bg-paper" : "text-[#B8B2A6] hover:bg-paper"}`}
                   >
                     {d.getDate()}
                   </button>
                 );
               })}
             </div>
-            {value ? (
+            {value && clear ? (
               <button type="button" onClick={() => pick("")} className="mt-2 h-11 w-full rounded-full text-[15px] font-bold text-muted hover:text-ink">
                 Clear the date
               </button>

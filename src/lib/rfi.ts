@@ -122,3 +122,77 @@ export function matches(r: RfiRow, query: string): boolean {
 }
 
 export const rfiHref = (projectId: string, view: RfiView = "all") => `/projects/${projectId}/rfi${view === "all" ? "" : `?view=${view}`}`;
+
+/** Columns read for one RFI, the same from the list view and the table. */
+export const RFI_COLUMNS = "id, ref, subject, description, with_party, priority, issued_on, required_on, closed_on";
+
+type DbRfi = { id: string; ref: string; subject: string; description: string | null; with_party: string | null; priority: string | null; issued_on: string; required_on: string | null; closed_on: string | null; update_count?: number | null; latest_body?: string | null; latest_at?: string | null };
+
+export function fromDb(r: DbRfi): RfiRow {
+  return {
+    id: r.id,
+    ref: r.ref,
+    subject: r.subject,
+    description: r.description,
+    withParty: r.with_party,
+    priority: (r.priority as Priority | null) ?? null,
+    issued: r.issued_on,
+    required: r.required_on,
+    closed: r.closed_on,
+    updateCount: Number(r.update_count ?? 0),
+    latestBody: r.latest_body ?? null,
+    latestAt: r.latest_at ?? null,
+  };
+}
+
+export type RfiPatch = Partial<Pick<RfiRow, "ref" | "subject" | "description" | "withParty" | "priority" | "issued" | "required" | "closed">>;
+
+export function toDb(p: RfiPatch) {
+  const out: Record<string, string | null> = {};
+  if (p.ref !== undefined) out.ref = p.ref;
+  if (p.subject !== undefined) out.subject = p.subject;
+  if (p.description !== undefined) out.description = p.description || null;
+  if (p.withParty !== undefined) out.with_party = p.withParty || null;
+  if (p.priority !== undefined) out.priority = p.priority;
+  if (p.issued !== undefined) out.issued_on = p.issued;
+  if (p.required !== undefined) out.required_on = p.required || null;
+  if (p.closed !== undefined) out.closed_on = p.closed || null;
+  return out;
+}
+
+/**
+ * The next ref: the series of the most recently issued RFI, one past the highest number in that series.
+ * AC-025 was the last raised, so AC-026, even if older refs like RFI-105 have bigger numbers.
+ */
+export function nextRef(list: RfiRow[]): string {
+  const latest = [...list].sort((a, b) => b.issued.localeCompare(a.issued) || natural(b.ref, a.ref)).find((r) => /\d+$/.test(r.ref));
+  if (!latest) return "RFI-001";
+  const head = latest.ref.match(/^(.*?)(\d+)$/)![1];
+  let n = 0;
+  let len = 1;
+  for (const r of list) {
+    const m = r.ref.match(/^(.*?)(\d+)$/);
+    if (m && m[1].toLowerCase() === head.toLowerCase() && +m[2] >= n) {
+      n = +m[2];
+      len = m[2].length;
+    }
+  }
+  const taken = new Set(list.map((r) => r.ref.trim().toLowerCase()));
+  let ref = "";
+  do ref = head + String(++n).padStart(len, "0");
+  while (taken.has(ref.toLowerCase()));
+  return ref;
+}
+
+/** yyyy-mm-dd plus some days. */
+export function addDays(d: string, n: number): string {
+  const t = new Date(`${d}T12:00:00Z`);
+  t.setUTCDate(t.getUTCDate() + n);
+  return t.toISOString().slice(0, 10);
+}
+
+/** "Ref AC-003 is already used" style message for the unique ref rule, or null. */
+export function refTaken(list: RfiRow[], ref: string, exceptId: string | null): string | null {
+  const k = ref.trim().toLowerCase();
+  return list.some((r) => r.id !== exceptId && r.ref.trim().toLowerCase() === k) ? `${ref.trim()} is already used` : null;
+}
