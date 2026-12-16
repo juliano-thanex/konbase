@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AccountButton } from "@/components/account-button";
 import { Logo } from "@/components/ui";
 import type { Nav } from "@/lib/nav";
@@ -10,13 +10,15 @@ import { rememberProject } from "@/lib/last-project";
 import { NameGate } from "@/components/name-gate";
 import { DrawingTree } from "@/components/drawing-tree";
 import type { Tree } from "@/lib/tree";
+import { createClient } from "@/lib/supabase/client";
+import { VIEWS, isView, londonDay, rfiCounts, rfiHref, type RfiCounts, type RfiView } from "@/lib/rfi";
 
-type Active = "dashboard" | "markups";
+type Active = "dashboard" | "markups" | "rfi";
 
 /**
  * The frame around the project screens.
  * Top bar: Konbase, then the Company switcher, then the Project switcher, and the profile on the right.
- * Under it: Dashboard and Markups (a side menu on desktop, a two-way switch on phones).
+ * Under it: Dashboard, Markups and RFI (a side menu on desktop, a three-way switch on phones).
  */
 export function AppShell({
   nav,
@@ -26,6 +28,7 @@ export function AppShell({
   tree,
   canEdit = false,
   isAdmin = false,
+  rfiCounts: counts,
   children,
 }: {
   nav: Nav;
@@ -36,6 +39,8 @@ export function AppShell({
   tree?: Tree;
   canEdit?: boolean;
   isAdmin?: boolean;
+  /** Live RFI counts, given by the RFI page so the side menu matches its list. Other pages load them. */
+  rfiCounts?: RfiCounts;
   children: ReactNode;
 }) {
   const company = nav.companies.find((c) => c.id === companyId) ?? null;
@@ -85,7 +90,7 @@ export function AppShell({
         {projectId ? (
           tree ? (
             <aside className="sticky top-[72px] hidden h-[calc(100dvh-72px)] w-[320px] shrink-0 overflow-y-auto border-r border-line-soft bg-cream px-3 py-5 lg:block">
-              <ProjectSideNav projectId={projectId} active={active} tree={tree} canEdit={canEdit} isAdmin={isAdmin} />
+              <ProjectSideNav projectId={projectId} active={active} tree={tree} canEdit={canEdit} isAdmin={isAdmin} rfiCounts={counts} />
             </aside>
           ) : (
           <aside className="sticky top-[72px] hidden h-[calc(100dvh-72px)] w-[232px] shrink-0 border-r border-line-soft bg-cream px-3 py-6 lg:block">
@@ -108,7 +113,7 @@ export function AppShell({
 
         <main className="flex min-w-0 grow flex-col pb-10 lg:pb-0">
           {projectId ? (
-            <nav aria-label="Main" className="mx-5 mt-4 grid grid-cols-2 rounded-full bg-[#ECE7DC] p-1 lg:hidden">
+            <nav aria-label="Main" className="mx-5 mt-4 grid grid-cols-3 rounded-full bg-[#ECE7DC] p-1 lg:hidden">
               {PAGES.map((pg) =>
                 pg.id === active ? (
                   <span key={pg.id} aria-current="page" className="flex h-12 items-center justify-center gap-2 rounded-full bg-white text-base font-extrabold text-ink shadow-[0_1px_4px_rgba(26,25,23,0.12)]">
@@ -294,7 +299,17 @@ export function DashboardIcon({ size = 22 }: { size?: number }) {
 const PAGES: { id: Active; label: string; href: (projectId: string) => string; Icon: (p: { size?: number }) => ReactNode }[] = [
   { id: "dashboard", label: "Dashboard", href: (id) => `/projects/${id}`, Icon: DashboardIcon },
   { id: "markups", label: "Markups", href: (id) => `/projects/${id}/markups`, Icon: MarkupsIcon },
+  { id: "rfi", label: "RFI", href: (id) => rfiHref(id), Icon: RfiIcon },
 ];
+
+export function RfiIcon({ size = 22 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M20 4H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h3v4l5-4h8a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1z" />
+      <path d="M9.7 8.6a2.4 2.4 0 0 1 4.7.6c0 1.5-2.3 1.8-2.3 3M12.1 14.2v.01" />
+    </svg>
+  );
+}
 
 export function MarkupsIcon({ size = 22 }: { size?: number }) {
   return (
@@ -318,13 +333,14 @@ type SideNavProps = {
   onNavigate?: () => void;
   canEdit: boolean;
   isAdmin: boolean;
+  rfiCounts?: RfiCounts;
 };
 
 /**
  * The project side menu: Dashboard, then Markups with every location under it
  * (Block > Level > layers). The open layer and the way down to it are highlighted.
  */
-export function ProjectSideNav({ projectId, active, tree, onTree, current, onPickLayer, onPickMark, onDrawingChanged, onNavigate, canEdit, isAdmin }: SideNavProps) {
+export function ProjectSideNav({ projectId, active, tree, onTree, current, onPickLayer, onPickMark, onDrawingChanged, onNavigate, canEdit, isAdmin, rfiCounts: counts }: SideNavProps) {
   const [own, setOwn] = useState(tree);
   const t = onTree ? tree : own;
   // Markups opens and closes the folder tree. Remembered on this device.
@@ -367,6 +383,83 @@ export function ProjectSideNav({ projectId, active, tree, onTree, current, onPic
           isAdmin={isAdmin}
         />
       </div>
+      <RfiNav projectId={projectId} active={active === "rfi"} counts={counts} onNavigate={onNavigate} />
     </nav>
+  );
+}
+
+/**
+ * RFI in the side menu: opens like Markups, with a live count on each view.
+ * On the RFI page the views switch without a reload; elsewhere they are links.
+ */
+function RfiNav({ projectId, active, counts: given, onNavigate }: { projectId: string; active: boolean; counts?: RfiCounts; onNavigate?: () => void }) {
+  const [open, setOpen] = useState(true);
+  const [loaded, setLoaded] = useState<RfiCounts | null>(null);
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const v = params.get("view");
+  const view: RfiView | null = active ? (isView(v) ? v : "all") : null;
+  useEffect(() => {
+    try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- read once after the first paint, so server and phone agree
+      if (localStorage.getItem("kb-rfi-open") === "0") setOpen(false);
+    } catch {}
+  }, []);
+  useEffect(() => {
+    if (given) return;
+    let gone = false;
+    createClient()
+      .from("rfis")
+      .select("closed_on, required_on")
+      .eq("project_id", projectId)
+      .then(({ data }) => {
+        if (!gone && data) setLoaded(rfiCounts(data.map((r) => ({ closed: r.closed_on, required: r.required_on })), londonDay()));
+      });
+    return () => {
+      gone = true;
+    };
+  }, [given, projectId]);
+  const counts = given ?? loaded;
+  const toggle = () =>
+    setOpen((o) => {
+      try { localStorage.setItem("kb-rfi-open", o ? "0" : "1"); } catch {}
+      return !o;
+    });
+  const onRfiPage = pathname === `/projects/${projectId}/rfi`;
+  return (
+    <>
+      <button type="button" onClick={toggle} aria-expanded={open} className={`mt-1 flex h-12 w-full items-center gap-3 rounded-full px-4 text-left text-[15px] ${active ? "bg-indigo-tint font-bold text-indigo-dark" : "font-semibold text-muted hover:bg-paper hover:text-ink"}`}>
+        <RfiIcon /> <span className="grow">RFI</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`shrink-0 transition-transform ${open ? "rotate-90" : ""}`}>
+          <path d="m9 6 6 6-6 6" />
+        </svg>
+      </button>
+      {open ? (
+        <div className="mt-1 ml-[18px] flex flex-col border-l-2 border-line-soft pl-1.5">
+          {VIEWS.map((x) => {
+            const on = x.id === view;
+            const cls = `flex min-h-11 items-center gap-2.5 rounded-xl pr-2 pl-3 text-left text-[15px] no-underline ${on ? "bg-indigo font-extrabold text-white hover:text-white" : "font-semibold text-ink hover:bg-paper hover:text-ink"}`;
+            const inner = (
+              <>
+                <span className={`size-2 shrink-0 rotate-45 rounded-[2px] ${x.dot} ${on ? "ring-2 ring-white" : ""}`} aria-hidden="true" />
+                <span className="grow">{x.label}</span>
+                <span className={`min-w-7 rounded-full px-2 py-0.5 text-center text-[13px] font-bold tabular-nums ${on ? "bg-white/20 text-white" : x.id === "overdue" && counts?.overdue ? "bg-[#FCE4E1] text-[#7A2219]" : "bg-[#ECE7DC] text-muted"}`}>
+                  {counts ? counts[x.id] : "\u00a0"}
+                </span>
+              </>
+            );
+            return onRfiPage ? (
+              <button key={x.id} type="button" aria-current={on ? "page" : undefined} className={cls} onClick={() => { window.history.pushState(null, "", rfiHref(projectId, x.id)); onNavigate?.(); }}>
+                {inner}
+              </button>
+            ) : (
+              <Link key={x.id} href={rfiHref(projectId, x.id)} onClick={onNavigate} className={cls}>
+                {inner}
+              </Link>
+            );
+          })}
+        </div>
+      ) : null}
+    </>
   );
 }
