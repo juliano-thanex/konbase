@@ -9,6 +9,9 @@ import { ArrowRight, ErrorText, btnPrimary, btnSecondary, inputClass } from "@/c
 type Step = "email" | "sent" | "code";
 
 const LAST_EMAIL_KEY = "kb:last-email";
+/** Supabase sends 8-digit codes for this project. */
+const CODE_LENGTH = 8;
+const sentTime = (d: Date) => d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
 function readLastEmail() {
   try {
@@ -46,6 +49,8 @@ export function SignInForm() {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+  // When the last email went, so people can match the code to the newest email.
+  const [sentAt, setSentAt] = useState<Date | null>(null);
   const [error, setError] = useState<string | null>(
     params.get("error") === "link" ? "That sign-in link has expired or was already used. Send a new one." : null,
   );
@@ -75,6 +80,7 @@ export function SignInForm() {
       return;
     }
     saveLastEmail(email.trim());
+    setSentAt(new Date());
     setStep("sent");
   }
 
@@ -86,8 +92,8 @@ export function SignInForm() {
       return;
     }
     const token = code.replace(/\D/g, "");
-    if (token.length < 6) {
-      setError("The code is 6 numbers. Check your email.");
+    if (token.length !== CODE_LENGTH) {
+      setError(`The code is ${CODE_LENGTH} numbers. Check your email.`);
       return;
     }
     setBusy(true);
@@ -108,10 +114,10 @@ export function SignInForm() {
       <div key="sent" className="flex flex-1 flex-col">
         <h1 className="mt-12 text-[34px] leading-[1.15] font-extrabold tracking-[-0.8px] lg:mt-0">Check your email</h1>
         <p className="mt-4 text-[17px] leading-normal text-muted">
-          We sent a sign-in link to <b className="text-ink">{email.trim()}</b>. Tap the link in the email, or type the 6-digit code from it.
+          We sent a sign-in link to <b className="text-ink">{email.trim()}</b>. Tap the link in the email, or type the 8-digit code from it.
         </p>
         <button type="button" className={`${btnPrimary} mt-9`} onClick={() => { setCode(""); setStep("code"); }}>
-          Type the 6-digit code
+          Type the 8-digit code
           <ArrowRight />
         </button>
         <button type="button" className={`${btnSecondary} mt-3`} disabled={busy} onClick={() => sendLink()}>
@@ -137,7 +143,11 @@ export function SignInForm() {
     return (
       <form key="code" onSubmit={checkCode} className="flex flex-1 flex-col" noValidate>
         <h1 className="mt-12 text-[34px] leading-[1.15] font-extrabold tracking-[-0.8px] lg:mt-0">Type your code</h1>
-        <p className="mt-4 text-[17px] leading-normal text-muted">It is the 6 numbers in the sign-in email. If you have more than one, use the newest. Each new email replaces the code before it.</p>
+        <p className="mt-4 text-[17px] leading-normal text-muted">
+          It is the 8 numbers in the sign-in email.{" "}
+          {sentAt ? <>We sent it at <b className="text-ink">{sentTime(sentAt)}</b>. </> : null}
+          Only the newest email works; each one replaces the code before it.
+        </p>
 
         <label htmlFor="email" className="mt-9 text-[15px] font-semibold">Work email</label>
         <input
@@ -151,18 +161,18 @@ export function SignInForm() {
           onChange={(e) => setEmail(e.target.value)}
         />
 
-        <label htmlFor="code" className="mt-5 text-[15px] font-semibold">6-digit code</label>
+        <label htmlFor="code" className="mt-5 text-[15px] font-semibold">8-digit code</label>
         <input
           id="code"
           type="text"
           inputMode="numeric"
           autoComplete="one-time-code"
-          maxLength={8}
           autoFocus
-          className={`${inputClass} mt-2 text-center text-[26px] font-bold tracking-[0.4em]`}
-          placeholder="000000"
+          className={`${inputClass} mt-2 text-center text-[26px] font-bold tracking-[0.3em]`}
+          placeholder="00000000"
           value={code}
-          onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+          // No maxLength: a pasted "4818 7609" must lose its space before it is cut to 8 digits.
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, CODE_LENGTH))}
         />
 
         <button type="submit" className={`${btnPrimary} mt-4`} disabled={busy}>
@@ -217,7 +227,7 @@ export function SignInForm() {
         {busy ? null : <ArrowRight />}
       </button>
       <button type="button" className={`${btnSecondary} mt-3`} onClick={() => { setError(null); setCode(""); setStep("code"); }}>
-        I have a 6-digit code
+        I have an 8-digit code
       </button>
       {error ? <ErrorText>{error}</ErrorText> : null}
       <div className="grow" />

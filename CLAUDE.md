@@ -21,7 +21,7 @@ That is the whole job of the app. Do not add features beyond `docs/spec.md` with
 A fresh build. Nothing is carried over from the old Lovable version: no code, no data, no backend. Only the domain konbase.com is reused.
 
 - Next.js (App Router, TypeScript), Tailwind CSS.
-- Supabase (new project, London region): Auth (email magic link plus 6-digit code), Postgres, Storage, row level security.
+- Supabase (new project, London region): Auth (email magic link plus 8-digit code), Postgres, Storage, row level security.
 - PDF rendering with pdf.js (`pdfjs-dist`). Marks drawn as an SVG layer over the rendered page.
 - PWA: web app manifest, service worker, installable on iOS and Android. Camera via `<input type="file" accept="image/*" capture="environment">`.
 - Hosting: Vercel, custom domain konbase.com.

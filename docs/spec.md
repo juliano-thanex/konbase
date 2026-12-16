@@ -13,7 +13,7 @@ Project > Markup (an uploaded drawing page with the user's own free-text referen
 
 ## Screens (see design/)
 - Loading: logo with the three dots rotating.
-- Sign in: work email, magic link, or "I have a 6-digit code". Tip to add to home screen.
+- Sign in: work email, magic link, or "I have an 8-digit code" (Supabase sends 8 digits; the code step shows when the email was sent, and the email shows the code in a box that selects in one tap). Tip to add to home screen.
 - Projects: project cards (markups count, done, in progress). New project button.
 - New project: name, optional location. Then straight to adding a drawing.
 - Markups: **Latest** feed at the top (every mark across all markups, newest first: photo, name, status, layer · reference, date, photo count, file count; tap to open). **All markups** list below (reference, layers, progress bar done/in progress). Search by location (shown as soon as there is one drawing; words match in any order). Add drawing button.
