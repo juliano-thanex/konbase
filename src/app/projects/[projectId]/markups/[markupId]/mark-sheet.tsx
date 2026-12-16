@@ -14,6 +14,7 @@ import { PhotoViewer } from "./photo-viewer";
 import { pendingDocs, pendingPhotos, queueUploads, photoStamp, type PendingDoc } from "./uploads";
 import { Camera, type Shot } from "./camera";
 import { deleteFile, deleteMark, deletePhoto } from "@/lib/remove";
+import { useOnRefresh } from "@/lib/refresh";
 
 type Photo = { id: string; url: string | null; path?: string; waiting?: boolean };
 type FileRow = { id: string; name: string; storage_path: string; mime_type: string | null; created_at: string; waiting?: boolean };
@@ -89,6 +90,8 @@ export function MarkSheet({
     window.addEventListener("kb:uploaded", onDone);
     return () => window.removeEventListener("kb:uploaded", onDone);
   }, [load, mark.id]);
+  // The app came back to the front (BUG-009): photos and documents added by others show too.
+  useOnRefresh(() => void load());
 
   // Photos and documents still waiting for signal show straight away from the device.
   const waiting = queue.items.filter((i) => i.markId === mark.id);
