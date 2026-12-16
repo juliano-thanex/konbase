@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { COMPANY_ROLE_HINT, COMPANY_ROLE_LABEL, PERM_SECTIONS, VIEWER_PERMS, defaultPerms, type CompanyRole, type Perm } from "@/lib/roles";
 import { ErrorText } from "@/components/ui";
 import { ButtonDots } from "@/components/loading-logo";
+import { AddButton } from "@/components/add-button";
 import type { NavProject } from "@/lib/nav";
 
 /** is_owner: the one person who owns the company. They stay in it until they hand it over. */
@@ -44,6 +45,7 @@ export function TeamView({
   const [access, setAccess] = useState(initialAccess);
   const [invites, setInvites] = useState(initialInvites);
   const [editing, setEditing] = useState<string | null>(null);
+  const [inviting, setInviting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const admins = people.filter((p) => p.role === "admin").length;
@@ -102,17 +104,9 @@ export function TeamView({
         </p>
       )}
 
-      <InviteCard
-        companyId={companyId}
-        companyName={name}
-        projects={projects}
-        people={people}
-        onInvited={(i) => setInvites((list) => [...list.filter((x) => x.email !== i.email), i])}
-      />
-
       {error ? <ErrorText>{error}</ErrorText> : null}
 
-      <h2 className="mt-9 text-[22px] font-extrabold">Your team</h2>
+      <h2 className="mt-7 text-[22px] font-extrabold">Your team</h2>
       <div className="mt-3 flex flex-col gap-2.5">
         {people.map((p) => (
           <div key={p.user_id} className="flex items-center gap-3 rounded-[22px] border-2 border-line-soft bg-cream px-4 py-3">
@@ -147,6 +141,22 @@ export function TeamView({
           </div>
         ))}
       </div>
+
+      {/* Room under the last card so the floating button never covers Manage. */}
+      <div className="h-20" aria-hidden="true" />
+      {!inviting && !open ? (
+        <AddButton word="User" label="Invite someone" onClick={() => setInviting(true)} className="fixed right-5 bottom-[max(env(safe-area-inset-bottom),20px)] z-30 lg:right-7 lg:bottom-7" />
+      ) : null}
+      {inviting ? (
+        <InviteSheet
+          companyId={companyId}
+          companyName={name}
+          projects={projects}
+          people={people}
+          onClose={() => setInviting(false)}
+          onInvited={(i) => setInvites((list) => [...list.filter((x) => x.email !== i.email), i])}
+        />
+      ) : null}
 
       {open ? (
         <PersonSheet
@@ -279,45 +289,80 @@ function ProjectPicker({ projects, value, onChange }: { projects: NavProject[]; 
   );
 }
 
-const step = (n: number, text: string) => (
-  <span className="mt-5 flex items-center gap-2.5 text-[17px] font-extrabold">
-    <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-indigo text-sm font-extrabold text-white">{n}</span>
-    {text}
-  </span>
-);
+/** The pop-up card used on this page: a sheet from the bottom on phones, centred on desktop. */
+function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [onClose]);
+  return (
+    <>
+      <div className="fixed inset-0 z-40 bg-ink/40" aria-hidden="true" onClick={onClose} />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        className="fixed inset-x-0 bottom-0 z-50 max-h-[92dvh] overflow-y-auto rounded-t-[28px] bg-cream px-5 pt-3 pb-[max(env(safe-area-inset-bottom),24px)] shadow-[0_-12px_32px_rgba(26,25,23,0.18)] lg:inset-auto lg:top-1/2 lg:left-1/2 lg:w-[560px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[28px] lg:px-7 lg:py-6"
+      >
+        <span className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-line lg:hidden" aria-hidden="true" />
+        {children}
+      </div>
+    </>
+  );
+}
 
-function InviteCard({
+const STEPS = ["Their email", "Their role", "Their projects"] as const;
+
+/**
+ * + User opens this: three short steps, one question each.
+ * 1 email, 2 role (the ticks folded away, open for detail), 3 projects, then Send invite.
+ */
+function InviteSheet({
   companyId,
   companyName,
   projects,
   people,
+  onClose,
   onInvited,
 }: {
   companyId: string;
   companyName: string;
   projects: NavProject[];
   people: TeamPerson[];
+  onClose: () => void;
   onInvited: (i: TeamInvite) => void;
 }) {
+  const [at, setAt] = useState(0);
   const [email, setEmail] = useState("");
   const [level, setLevel] = useState<Level>("member");
   const [perms, setPerms] = useState<Perm[]>(() => defaultPerms("member"));
+  const [detail, setDetail] = useState(false);
+  const [picked, setPicked] = useState<string[]>(() => (projects.length === 1 ? [projects[0].id] : []));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState<string | null>(null);
+  const clean = email.trim().toLowerCase();
+  const shownTicks = PERM_SECTIONS.flatMap((x) => x.perms).filter((x) => level !== "viewer" || VIEWER_PERMS.includes(x.id));
+  const tickCount = shownTicks.filter((x) => perms.includes(x.id)).length;
+
   const pickLevel = (l: Level) => {
     setLevel(l);
     setPerms(defaultPerms(l));
   };
-  const [picked, setPicked] = useState<string[]>(() => projects.map((p) => p.id));
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [sent, setSent] = useState<string | null>(null);
 
-  async function send(e: FormEvent) {
-    e.preventDefault();
+  function next(e?: FormEvent) {
+    e?.preventDefault();
     setError(null);
-    setSent(null);
-    const clean = email.trim().toLowerCase();
-    if (!isEmail(clean)) return setError("Type their email, like name@company.co.uk");
-    if (people.some((p) => p.email.toLowerCase() === clean)) return setError("They are already in your team. Use Change next to their name.");
+    if (at === 0) {
+      if (!isEmail(clean)) return setError("Type their email, like name@company.co.uk");
+      if (people.some((p) => p.email.toLowerCase() === clean)) return setError("They are already in your team. Use Manage next to their name.");
+    }
+    setAt((n) => n + 1);
+  }
+
+  async function send() {
+    setError(null);
     if (projects.length && !picked.length) return setError("Tick at least one project.");
     setBusy(true);
     const supabase = createClient();
@@ -346,41 +391,104 @@ function InviteCard({
     });
     setBusy(false);
     onInvited({ ...(data as Omit<TeamInvite, "projects">), projects: rows.map((r) => ({ project_id: r.project_id })) });
-    setEmail("");
     setSent(
       e3
         ? `${clean} is added, but the email did not send. Ask them to sign in at konbase.com with this email.`
-        : `Done. ${clean} gets an email now. One tap on Join and they are in ${companyName}.`,
+        : `${clean} gets an email now. One tap on Join and they are in ${companyName}.`,
     );
   }
 
+  function again() {
+    setAt(0);
+    setEmail("");
+    pickLevel("member");
+    setDetail(false);
+    setPicked(projects.length === 1 ? [projects[0].id] : []);
+    setSent(null);
+  }
+
+  const primary = "flex h-btn w-full items-center justify-center gap-2 rounded-full bg-indigo text-[17px] font-bold text-white hover:bg-indigo-dark disabled:opacity-60";
+
   return (
-    <form onSubmit={send} noValidate className="mt-6 flex flex-col rounded-card-lg border border-line-soft bg-cream p-4 lg:p-6">
-      <span className="text-[22px] font-extrabold">Invite someone</span>
-      {step(1, "Their email")}
-      <input
-        type="email"
-        inputMode="email"
-        autoComplete="off"
-        aria-label="Their email"
-        placeholder="name@company.co.uk"
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        className="mt-2 h-14 rounded-full border-2 border-line bg-white px-5 text-[17px] outline-none focus:border-indigo"
-      />
-      {step(2, "Their role")}
-      <LevelPicker value={level} onChange={pickLevel} />
-      {step(3, "What can they do?")}
-      <PermPicker role={level} value={perms} onChange={setPerms} />
-      {step(4, "Which projects can they see?")}
-      <ProjectPicker projects={projects} value={picked} onChange={setPicked} />
-      <button type="submit" disabled={busy} className="mt-6 flex h-btn items-center justify-center gap-2 rounded-full bg-indigo text-[17px] font-bold text-white hover:bg-indigo-dark disabled:opacity-60">
-        {busy ? <ButtonDots /> : null}
-        {busy ? "Sending" : "Send invite"}
-      </button>
-      {error ? <ErrorText>{error}</ErrorText> : null}
-      {sent ? <p role="status" className="mt-3 rounded-card border border-green bg-green-tint px-4 py-3 text-[15px] text-green-dark">{sent}</p> : null}
-    </form>
+    <Sheet label="Invite someone" onClose={onClose}>
+      <div className="flex items-center gap-2">
+        {at > 0 && !sent ? (
+          <button type="button" aria-label="Back" onClick={() => { setError(null); setAt((n) => n - 1); }} className="flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-paper">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+          </button>
+        ) : null}
+        <span className="flex min-w-0 grow flex-col">
+          <span className="text-[22px] leading-tight font-extrabold">{sent ? "Invite sent" : "Invite someone"}</span>
+          {!sent ? <span className="text-[14px] font-bold text-muted">Step {at + 1} of 3</span> : null}
+        </span>
+        <button type="button" aria-label="Close" onClick={onClose} className="flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-paper">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </div>
+      {!sent ? (
+        <div className="mt-3 grid grid-cols-3 gap-1.5" aria-hidden="true">
+          {STEPS.map((x, n) => <span key={x} className={`h-1.5 rounded-full ${n <= at ? "bg-indigo" : "bg-line"}`} />)}
+        </div>
+      ) : null}
+
+      {sent ? (
+        <>
+          <p role="status" className="mt-4 rounded-card border border-green bg-green-tint px-4 py-3 text-[15px] text-green-dark">{sent}</p>
+          <div className="mt-5 flex flex-col gap-2">
+            <button type="button" onClick={onClose} className={primary}>Done</button>
+            <button type="button" onClick={again} className="h-12 rounded-full border-2 border-line bg-white text-base font-bold hover:border-indigo">Invite someone else</button>
+          </div>
+        </>
+      ) : at === 0 ? (
+        <form onSubmit={next} noValidate>
+          <label htmlFor="invite-email" className="mt-5 block text-[19px] font-extrabold">What is their email?</label>
+          <input
+            id="invite-email"
+            autoFocus
+            type="email"
+            inputMode="email"
+            autoComplete="off"
+            placeholder="name@company.co.uk"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="mt-3 h-14 w-full rounded-full border-2 border-line bg-white px-5 text-[17px] outline-none focus:border-indigo"
+          />
+          {error ? <ErrorText>{error}</ErrorText> : null}
+          <button type="submit" className={`${primary} mt-5`}>Next</button>
+        </form>
+      ) : at === 1 ? (
+        <>
+          <span className="mt-5 block text-[19px] font-extrabold">What role do they get?</span>
+          <p className="text-[14px] text-muted">{clean}</p>
+          <LevelPicker value={level} onChange={pickLevel} />
+          <button
+            type="button"
+            aria-expanded={detail}
+            onClick={() => setDetail((d) => !d)}
+            className="mt-3 flex min-h-14 w-full items-center justify-between gap-3 rounded-[20px] border-2 border-line bg-white px-4 text-left hover:border-indigo"
+          >
+            <span className="flex flex-col">
+              <span className="text-base font-bold">What they can do</span>
+              <span className="text-[14px] text-muted">{tickCount} of {shownTicks.length} ticked. Tap to change.</span>
+            </span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`shrink-0 transition-transform ${detail ? "rotate-180" : ""}`}><path d="M6 9l6 6 6-6" /></svg>
+          </button>
+          {detail ? <PermPicker role={level} value={perms} onChange={setPerms} /> : null}
+          <button type="button" onClick={() => next()} className={`${primary} mt-5`}>Next</button>
+        </>
+      ) : (
+        <>
+          <span className="mt-5 block text-[19px] font-extrabold">Which projects can they see?</span>
+          <p className="text-[14px] text-muted">{clean} · {COMPANY_ROLE_LABEL[level]}</p>
+          <ProjectPicker projects={projects} value={picked} onChange={setPicked} />
+          {error ? <ErrorText>{error}</ErrorText> : null}
+          <button type="button" disabled={busy} onClick={send} className={`${primary} mt-5`}>
+            {busy ? <ButtonDots /> : null}
+            {busy ? "Sending" : "Send invite"}
+          </button>
+        </>
+      )}
+    </Sheet>
   );
 }
 
