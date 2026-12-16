@@ -54,7 +54,7 @@ const when = (iso: string | null | undefined, time = true) =>
       })
     : "";
 
-const statusText = (s: Mark["status"]) => (s === "done" ? "Done" : "In progress");
+const statusText = (s: Mark["status"]) => (s === "done" ? "Completed" : "In progress");
 
 /** The ZIP's file name for a scope, without ".zip". */
 export function exportName(input: Pick<ExportInput, "markup" | "layers" | "marks" | "scope">) {
@@ -645,7 +645,7 @@ async function markCard(o: {
   // Key facts in three tiles
   const tiles: [string, string, string][] = [
     ["Date", when(o.mark.pour_date, false) || "Not set", ""],
-    [done ? "Done on" : "Status since", when(o.mark.status_changed_at ?? o.mark.created_at), o.statusBy || o.addedBy],
+    [done ? "Completed on" : "Status since", when(o.mark.status_changed_at ?? o.mark.created_at), o.statusBy || o.addedBy],
     ["Added", when(o.mark.created_at), o.addedBy],
   ];
   const gap = 10, tw = (CW - gap * 2) / 3, th = 58;

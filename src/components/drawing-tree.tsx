@@ -154,7 +154,7 @@ export function DrawingTree({ projectId, tree, onTree, current, onPickLayer, onP
             >
               <span className={`size-2 shrink-0 rotate-45 rounded-[2px] ${m.done ? "bg-green" : "bg-orange"} ${on ? "ring-2 ring-white" : ""}`} aria-hidden="true" />
               <span className={`min-w-0 grow truncate text-[14px] ${on ? "font-bold" : "font-medium"}`}>{m.name}</span>
-              <span className="sr-only">{m.done ? "Done" : "In progress"}</span>
+              <span className="sr-only">{m.done ? "Completed" : "In progress"}</span>
             </Link>
           );
         })}

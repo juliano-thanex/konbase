@@ -34,7 +34,7 @@ function useParts(projectId: string) {
   const markHref = (f: FeedItem) => `/projects/${projectId}/markups/${f.markupId}?layer=${f.layerId}&mark=${f.id}`;
   const statusPill = (done: boolean) => (
     <span className={`inline-flex h-6 items-center rounded-full px-[9px] text-xs font-extrabold whitespace-nowrap ${done ? "bg-green text-white" : "bg-orange-tint text-orange-dark"}`}>
-      {done ? "Done" : "In progress"}
+      {done ? "Completed" : "In progress"}
     </span>
   );
 
@@ -66,7 +66,7 @@ function useParts(projectId: string) {
           <div className="bg-green" style={{ width: `${total ? (c.done / total) * 100 : 0}%` }} />
           <div className="bg-orange" style={{ width: `${total ? (c.inProgress / total) * 100 : 0}%` }} />
         </div>
-        <span className="text-[13px] font-bold whitespace-nowrap">{total ? `${c.done} of ${total} done` : "No marks yet"}</span>
+        <span className="text-[13px] font-bold whitespace-nowrap">{total ? `${c.done} of ${total} completed` : "No marks yet"}</span>
       </div>
     );
   };
@@ -121,7 +121,7 @@ export function DashboardView({ rfi, nav, companyId, projectId, cards, feed, tre
 
         {!cards.length ? <FirstDrawing projectId={projectId} canEdit={can.drawings} /> : null}
         <div className="mt-4 grid grid-cols-2 gap-2.5 lg:mt-6 lg:grid-cols-4 lg:gap-3.5">
-          <Stat value={totals.done} label="Marks done" cls="text-green-dark" href={`/projects/${projectId}/markups`} />
+          <Stat value={totals.done} label="Marks completed" cls="text-green-dark" href={`/projects/${projectId}/markups`} />
           <Stat value={totals.ip} label="Marks in progress" cls="text-[#B5560F]" href={`/projects/${projectId}/markups`} />
           <Stat value={rfis.open} label="Open RFIs" cls="text-[#B5560F]" href={rfiHref(projectId, "open")} />
           <Stat value={rfis.overdue} label="Overdue RFIs" cls={rfis.overdue ? "text-[#B4372A]" : ""} href={rfiHref(projectId, "overdue")} />

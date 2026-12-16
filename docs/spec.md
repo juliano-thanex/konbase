@@ -24,12 +24,12 @@ Project > Markup (an uploaded drawing page with the user's own free-text referen
 - Markup: reference and "x of y done" at top, layer tabs with counts (+ to add a layer), the drawing with only the open layer's marks, status counts, "Add a mark to <layer>" button. Tap a mark to open it.
 - Draw a mark: top bar shows "<layer> · <suggested name>". Tools (15 Dec 2026, cut to one row): Box, Shape, Line, Pen, Text, plus Undo. Older Square, Circle, Polyline and Arrow marks still show and can be adjusted. Cancel / Done.
 - Labels on the drawing: the mark always shows; its label (reference, then date) shows only when the mark is big enough on screen to carry it, and labels never overlap (bigger marks win). Zoom in to see more. The selected mark always shows its label.
-- Mark details: status pill (In progress or Done), name (next number suggested), pour date (default today), photos (one Add photos button: on phones a small menu of Take photo, Gallery and Files; on computers the file window (16 Dec 2026, BUG-006). After each camera photo a full screen shows the photos taken so far with Take another and Done, so several can be taken in a row), Files (add PDF or photo, then name it), notes. Save.
+- Mark details: status pill (In progress or Completed), name (next number suggested), pour date (default today), photos (one Add photos button: on phones a small menu of Take photo, Gallery and Files; on computers the file window (16 Dec 2026, BUG-006). After each camera photo a full screen shows the photos taken so far with Take another and Done, so several can be taken in a row), Files (add PDF or photo, then name it), notes. Save.
 - Open a mark: name, switch, reference · layer, poured on date, photos grid, files list (name, type, date, Open), Edit details, Add photo or file.
 - Web: same flows. Side menu (Markups, Members), markup screen with the details panel on the right, drop zones for photos and files.
 
 ## Status
-- A status pill on every mark: tap it to pick In progress or Done (16 Dec 2026; was a switch). The user changes it any time, either way. Nothing required first. New marks start In progress.
+- A status pill on every mark: tap it to pick In progress or Completed (16 Dec 2026; was a switch, and Completed was called Done). On the mark card the pill sits at the top right of the Reference section; there is no separate Status section. The reference has a pen button beside it to edit the mark, and the date sits under the location. The user changes it any time, either way. Nothing required first. New marks start In progress.
 - Orange dashed = in progress. Green solid with a tick = done.
 
 ## Later (not now)
@@ -185,7 +185,7 @@ Why: RFIs were tracked in Excel. The information was right but slow to keep and 
 
 Every feature works the same way for the same job, so people learn it once.
 
-- **Status**: a coloured pill. Tap it and a small menu lists the statuses, the current one ticked. Marks: **In progress** (orange) or **Done** (green). RFIs: **Open** or **Closed**; **Overdue** shows on the pill but comes from the dates. Can view sees the pill only. This replaces the marks' In progress | Done switch and the RFI Close / Reopen buttons.
+- **Status**: a coloured pill. Tap it and a small menu lists the statuses, the current one ticked. Marks: **In progress** (orange) or **Completed** (green, stored as `done`). RFIs: **Open** or **Closed**; **Overdue** shows on the pill but comes from the dates. Can view sees the pill only. This replaces the marks' In progress | Done switch and the RFI Close / Reopen buttons.
 - **Add the main thing**: **+** and one word (**+ Mark**, **+ RFI**), indigo, floating at the bottom right of the work area on phones and desktop.
 - **Add files**: one round **+** with a small menu: **Take photo** (phones only), **Upload a file**, **Paste from clipboard**. Ctrl+V or Cmd+V and dropping files work where files can be added. Used on a mark's Documents, the new-mark form and RFI updates. A mark's Photos keep their own camera button (Konbase's camera with the stamp).
 - **Download one item**: **Download** and **Delete** side by side at the bottom of its card. Download gives a ZIP with the item as a PDF and its files in folders (a mark: card, drawing, Photos, Documents; an RFI: the RFI PDF and Files). Delete (admins) asks "Delete X?" with **Delete for good** and **Keep it**.

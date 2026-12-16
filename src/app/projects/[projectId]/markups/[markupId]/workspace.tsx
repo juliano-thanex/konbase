@@ -335,7 +335,7 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
       </span>
       <span className={`flex items-center gap-[7px] rounded-full text-sm font-bold ${cls}`}>
         <span className="size-3 rounded-full bg-green" />
-        Done {done}
+        Completed {done}
       </span>
     </>
   );
@@ -678,7 +678,7 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
               <span className="text-muted">›</span>
               <span className="truncate text-ink">{layer.name}</span>
             </span>
-            <span className="text-[13px] text-muted">{projectName} · {done} of {layerMarks.length} done</span>
+            <span className="text-[13px] text-muted">{projectName} · {done} of {layerMarks.length} completed</span>
           </div>
           {statusChips("h-10 bg-paper px-3.5")}
 {can.markDownload ? (

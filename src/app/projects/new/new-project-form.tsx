@@ -9,7 +9,7 @@ import { ArrowRight, ErrorText, btnPrimary, inputClass } from "@/components/ui";
 const steps = [
   <>Add a drawing and say where it is, like <b>Block A Level 2</b>.</>,
   <>Open a layer: Slabs, Columns, Stairs, Drainage, Services.</>,
-  <>Mark the work with its reference, like <b>Column 4</b>. Add photos and documents, and set it to Done when it is.</>,
+  <>Mark the work with its reference, like <b>Column 4</b>. Add photos and documents, and set it to Completed when it is.</>,
 ];
 
 export function NewProjectForm({ companies, initialCompany }: { companies: { id: string; name: string }[]; initialCompany: string }) {

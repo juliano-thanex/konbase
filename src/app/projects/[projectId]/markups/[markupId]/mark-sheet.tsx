@@ -37,7 +37,7 @@ function Section({ title, count, action, children }: { title: string; count?: st
   );
 }
 
-/** The Mark card: Reference, Status, Photos, Documents, each in its own section. */
+/** The Mark card: Reference (with the status pill), Photos, Documents, each in its own section. */
 export function MarkSheet({
   mark, site, location, layerName, projectId, markupId, onStatus, onEdit, onRedraw, onDownload, onDeleted, compact, can, mine,
 }: {
@@ -206,20 +206,26 @@ export function MarkSheet({
   return (
     <div className="flex flex-col">
       {/* Reference */}
-      <Section title="Reference">
-        <div className="mt-1 flex items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-col">
-            <h2 className="truncate text-[28px] leading-tight font-extrabold tracking-[-0.6px]">{mark.name}</h2>
-            <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[14px] text-muted">
-              <span className="rounded-full bg-indigo-tint px-2.5 py-0.5 font-bold text-indigo-dark">{layerName}</span>
-              on <b className="font-bold text-ink">{location}</b>
-            </span>
-          </div>
+      {/* Reference, with the status pill on top (16 Dec 2026: no separate Status section) */}
+      <Section
+        title="Reference"
+        action={<StatusPick shown={markShown(mark.status)} value={mark.status} choices={MARK_CHOICES} onPick={onStatus} canEdit={can.markStatus} />}
+      >
+        <div className="mt-1 flex min-w-0 items-center gap-1.5">
+          <h2 className="min-w-0 truncate text-[28px] leading-tight font-extrabold tracking-[-0.6px]">{mark.name}</h2>
           {mine ? (
-            <button type="button" onClick={onEdit} className="h-11 shrink-0 rounded-full border-2 border-line bg-white px-4 text-sm font-bold hover:border-indigo">
-              Edit
+            <button type="button" aria-label={`Edit ${mark.name}`} onClick={onEdit} className="flex size-11 shrink-0 items-center justify-center rounded-full text-indigo hover:bg-indigo-tint">
+              <Glyph d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" />
             </button>
           ) : null}
+        </div>
+        <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[14px] text-muted">
+          <span className="rounded-full bg-indigo-tint px-2.5 py-0.5 font-bold text-indigo-dark">{layerName}</span>
+          on <b className="font-bold text-ink">{location}</b>
+        </span>
+        <div className="mt-3 flex items-baseline justify-between gap-3 border-t border-[#EEE9DF] pt-3">
+          <span className="text-[14px] font-semibold text-muted">{datedLabel(layerName)}</span>
+          <span className="text-base font-extrabold">{mark.pour_date ? longDate(mark.pour_date) : "No date"}</span>
         </div>
         {notes.map((sh, k) => (
           <p key={k} className="mt-2 text-base font-semibold">&ldquo;{sh.text}&rdquo;</p>
@@ -230,17 +236,6 @@ export function MarkSheet({
             Change the shapes on the drawing
           </button>
         ) : null}
-      </Section>
-
-      {/* Status */}
-      <Section title="Status">
-        <div className="mt-2">
-          <StatusPick shown={markShown(mark.status)} value={mark.status} choices={MARK_CHOICES} onPick={onStatus} canEdit={can.markStatus} />
-        </div>
-        <div className="mt-3 flex items-baseline justify-between gap-3 border-t border-[#EEE9DF] pt-3">
-          <span className="text-[14px] font-semibold text-muted">{datedLabel(layerName)}</span>
-          <span className="text-base font-extrabold">{mark.pour_date ? longDate(mark.pour_date) : "No date"}</span>
-        </div>
       </Section>
 
       {/* Photos */}

@@ -39,7 +39,7 @@ export const PERM_SECTIONS: { title: string; perms: { id: Perm; label: string }[
     perms: [
       { id: "markups.download", label: "Download and reports" },
       { id: "markups.add", label: "Add marks, photos and files to their own marks" },
-      { id: "markups.status", label: "Change a mark's status (In progress or Done)" },
+      { id: "markups.status", label: "Change a mark's status (In progress or Completed)" },
       { id: "markups.others", label: "Change marks other people added" },
       { id: "markups.drawings", label: "Add drawings, folders and layers" },
       { id: "markups.delete", label: "Delete" },

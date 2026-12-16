@@ -163,4 +163,4 @@ export function dayMonth(value: string) {
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) });
 }
 
-export const STATUS_LABEL: Record<Status, string> = { in_progress: "In progress", done: "Done" };
+export const STATUS_LABEL: Record<Status, string> = { in_progress: "In progress", done: "Completed" };

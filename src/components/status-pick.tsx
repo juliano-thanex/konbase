@@ -50,7 +50,7 @@ export function StatusPick<T extends string>({
 /** Marks: In progress (orange) or Done (green). */
 export const MARK_CHOICES: StatusChoice<"in_progress" | "done">[] = [
   { value: "in_progress", label: "In progress", swatch: "bg-orange" },
-  { value: "done", label: "Done", swatch: "bg-green" },
+  { value: "done", label: "Completed", swatch: "bg-green" },
 ];
 export const markShown = (s: "in_progress" | "done") =>
-  s === "done" ? { label: "Done", cls: "bg-green text-white" } : { label: "In progress", cls: "bg-orange text-white" };
+  s === "done" ? { label: "Completed", cls: "bg-green text-white" } : { label: "In progress", cls: "bg-orange text-white" };
