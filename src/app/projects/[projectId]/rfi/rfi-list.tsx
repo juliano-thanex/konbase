@@ -46,13 +46,13 @@ const HOVER: Record<RfiStatus, string> = {
   closed: "hover:bg-[#E6F3EA]",
 };
 
-/** Columns. Narrower screens drop the less important ones (container widths). With an RFI open, only Ref, Subject, Days and Status. */
+/** Columns. Narrower screens drop the less important ones (container widths); Priority and With, added to the brief, go first. With an RFI open, only Ref, Subject, Days and Status. */
 const COLS: { key: SortKey; label: string; cls: string }[] = [
   { key: "ref", label: "Ref", cls: "w-[92px]" },
   { key: "subject", label: "Subject", cls: "" },
-  { key: "description", label: "Description", cls: "hidden @min-[1100px]:table-cell" },
-  { key: "withParty", label: "With", cls: "w-[110px] hidden @min-[1240px]:table-cell" },
-  { key: "priority", label: "Priority", cls: "w-[84px] hidden @min-[900px]:table-cell" },
+  { key: "description", label: "Description", cls: "hidden @min-[1000px]:table-cell" },
+  { key: "withParty", label: "With", cls: "w-[110px] hidden @min-[1320px]:table-cell" },
+  { key: "priority", label: "Priority", cls: "w-[84px] hidden @min-[1180px]:table-cell" },
   { key: "issued", label: "Issued", cls: "w-[88px] hidden @min-[760px]:table-cell" },
   { key: "required", label: "Required", cls: "w-[92px] hidden @min-[620px]:table-cell" },
   { key: "closed", label: "Closed", cls: "w-[88px] hidden @min-[760px]:table-cell" },
@@ -87,7 +87,9 @@ export function RfiList({ nav, companyId, projectId, tree, rfis: given, people, 
   }
   const open = rfis.find((r) => r.id === openId) ?? null;
   const narrow = !!open || adding;
-  const cols = narrow ? COLS.filter((c) => ["ref", "subject", "days", "status"].includes(c.key)) : COLS;
+  // An empty Description column only takes room from Subject and Note (registers brought in from Excel often have none).
+  const described = rfis.some((r) => r.description);
+  const cols = narrow ? COLS.filter((c) => ["ref", "subject", "days", "status"].includes(c.key)) : COLS.filter((c) => c.key !== "description" || described);
   const withNames = [...new Set(rfis.map((r) => r.withParty).filter((w): w is string => !!w))].sort();
 
   const url = (x: RfiView, id: string | null) => {
@@ -258,7 +260,7 @@ export function RfiList({ nav, companyId, projectId, tree, rfis: given, people, 
                         </td>
                         <td className={td("subject")}>
                           <span className="line-clamp-2 font-bold">{r.subject}</span>
-                          {r.description && !narrow ? <span className="mt-0.5 line-clamp-1 text-[13px] text-muted @min-[1100px]:hidden">{r.description}</span> : null}
+                          {r.description && !narrow ? <span className="mt-0.5 line-clamp-1 text-[13px] text-muted @min-[1000px]:hidden">{r.description}</span> : null}
                         </td>
                         {has("description") ? (
                           <td className={`${td("description")} text-muted`}>
