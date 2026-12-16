@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { readClipboardImages, usePastedImages } from "@/lib/paste";
 import { signedUrls } from "@/lib/storage";
 import { getQueueSnapshot, getServerQueueSnapshot, itemUrl, subscribeQueue } from "@/lib/upload-queue";
-import { queueRfiFiles } from "@/lib/rfi-files";
+import { RFI_ACCEPT, isPhoto, queueRfiFiles, rfiFileType } from "@/lib/rfi-files";
 import { PhotoViewer } from "../markups/[markupId]/photo-viewer";
 import { D, Icon, btnPrimary, btnSecondary } from "./rfi-ui";
 
@@ -15,7 +15,7 @@ export type Draft = { text: string; files: DraftFile[] };
 export const EMPTY_DRAFT: Draft = { text: "", files: [] };
 
 export const draftFiles = (files: File[]): DraftFile[] =>
-  files.map((file) => ({ id: crypto.randomUUID(), file, url: file.type.startsWith("image/") ? URL.createObjectURL(file) : null }));
+  files.map((file) => ({ id: crypto.randomUUID(), file, url: isPhoto(file.type) ? URL.createObjectURL(file) : null }));
 
 type Update = { id: string; number: number; body: string; editedAt: string | null; by: string | null; at: string };
 type Stored = { id: string; updateId: string; name: string; path: string; mime: string | null; url: string | null };
@@ -29,11 +29,10 @@ const toUpdate = (u: { id: string; number: number; body: string; edited_at: stri
   by: u.created_by,
   at: u.created_at,
 });
-const isPicture = (mime: string | null) => !!mime && mime.startsWith("image/");
+const isPicture = isPhoto;
 
-/** What the files bucket takes: PDFs and pictures. Anything else is turned away before Save, not after. */
-const ACCEPT = ".pdf,application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif";
-const allowed = (f: File) => /^(application\/pdf|image\/(jpeg|png|webp|heic|heif))$/.test(f.type) || /\.(pdf|jpe?g|png|webp|heic|heif)$/i.test(f.name);
+/** Anything the files bucket would refuse is turned away before Save, not after. */
+const allowed = (f: File) => rfiFileType(f) !== null;
 
 const when = (at: string) => {
   const d = new Date(at);
@@ -97,7 +96,7 @@ export function Trail({
     if (!list.length) return;
     const ok = list.filter(allowed);
     const no = list.filter((f) => !allowed(f));
-    setNote(no.length ? `${no.length === 1 ? no[0].name : `${no.length} files`} cannot be added. Use PDFs or pictures.` : null);
+    setNote(no.length ? `${no.length === 1 ? no[0].name : `${no.length} files`} cannot be added. Use PDFs, pictures, Word, Excel, DWG or emails.` : null);
     if (ok.length) setDraft((d) => ({ ...d, files: [...d.files, ...draftFiles(ok)] }));
   };
   usePastedImages(add, canEdit);
@@ -263,7 +262,7 @@ export function Trail({
                 ref={pick}
                 type="file"
                 multiple
-                accept={ACCEPT}
+                accept={RFI_ACCEPT}
                 className="sr-only"
                 tabIndex={-1}
                 aria-hidden="true"
