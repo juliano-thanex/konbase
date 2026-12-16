@@ -90,7 +90,7 @@ Project > Markup (an uploaded drawing page with the user's own free-text referen
 - Admins can move a location into another one, or back to the top, from its dots menu.
 - New drawing flow: tap the location's dots, then **Drawing** (or "+ Drawing" on an empty location). The screen shows the location under the title, then the PDF and the layers. No location or name to type: the drawing is stamped with the location path. Dots menu items are equal tiles with an icon and one word: Drawing, Folder, Rename, Move, Delete.
 - No "+" rows in the tree. Everything is in the dots menus. Markups' dots: **Folder** (a new top folder). A location's dots: **Drawing** (upload here), **Manage** (when it has drawings), **Folder**, and for admins **Rename**, **Move**, **Delete**.
-- **Manage** lists the location's drawings (Drawing 1, Drawing 2), each with its layers and mark counts. Tiles per drawing: **Layer** (add one, editors), **Revision** and **Delete** (admins). Admins rename or delete a layer with its pencil and bin. The one-name-per-location rule applies.
+- **Manage** lists the location's drawings (Drawing 1, Drawing 2), each with its layers and mark counts. Tiles per drawing: **Layer** (add one, editors), **Revision** and **Delete** (admins). Admins rename or delete a layer with its pencil and bin. The one-name-per-location rule applies. Admins also move drawings and layers up and down with arrows; the order is saved and the side menu shows it for everyone. A new drawing goes to the end of its folder (16 Dec 2026, BUG-003).
 
 ## Tidy up: one Manage card per folder (16 Dec 2026)
 

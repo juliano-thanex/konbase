@@ -199,6 +199,8 @@ export function AddDrawingForm({ projectId, revision, tree: initialTree = EMPTY_
       await uploadWithRetry("drawings", previewPath, previewBlob, "image/jpeg");
 
       setSaving("save");
+      // A new drawing goes at the end of its folder, after any order an admin set (BUG-003).
+      const after = tree.drawings.filter((d) => d.folderId === folderId).map((d) => d.sort);
       const { error: markupError } = await supabase.from("markups").insert({
         id: markupId,
         project_id: projectId,
@@ -209,6 +211,7 @@ export function AddDrawingForm({ projectId, revision, tree: initialTree = EMPTY_
         page_height: size.height,
         preview_path: previewPath,
         folder_id: folderId,
+        sort_order: after.length ? Math.max(...after) + 1 : 0,
       });
       if (markupError) throw markupError;
 

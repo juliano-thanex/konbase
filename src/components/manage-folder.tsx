@@ -52,6 +52,34 @@ export function ManageFolder({
     return () => window.removeEventListener("keydown", key);
   }, [onClose, busy, preview]);
 
+  /**
+   * Up and down arrows for drawings and layers (BUG-003), like folders in the side tree: swap two
+   * neighbours, then save each new position. Put back as it was if saving fails.
+   */
+  async function reorder<T extends { id: string; sort: number }>(table: "markups" | "layers", list: T[], i: number, step: -1 | 1, apply: (sortOf: Map<string, number>) => void, undo: () => void) {
+    const j = i + step;
+    if (j < 0 || j >= list.length) return;
+    const order = [...list];
+    [order[i], order[j]] = [order[j], order[i]];
+    const changes = order.map((x, k) => ({ id: x.id, sort: k })).filter((c) => list.find((x) => x.id === c.id)!.sort !== c.sort);
+    apply(new Map(changes.map((c) => [c.id, c.sort])));
+    setError(null);
+    const client = createClient();
+    const results = await Promise.all(changes.map((c) => client.from(table).update({ sort_order: c.sort }).eq("id", c.id).select("id")));
+    if (results.some((r) => r.error || !r.data?.length)) {
+      undo();
+      setError("Could not change the order. Check your signal and try again.");
+    }
+  }
+  const moveDrawingBy = (i: number, step: -1 | 1) => {
+    const before = tree;
+    void reorder("markups", drawings, i, step, (sortOf) => onTree?.({ ...tree, drawings: tree.drawings.map((x) => (sortOf.has(x.id) ? { ...x, sort: sortOf.get(x.id)! } : x)) }), () => onTree?.(before));
+  };
+  const moveLayerBy = (d: TreeDrawing, i: number, step: -1 | 1) => {
+    const before = tree;
+    void reorder("layers", d.layers, i, step, (sortOf) => put(d, d.layers.map((x) => (sortOf.has(x.id) ? { ...x, sort: sortOf.get(x.id)! } : x)).sort((a, b) => a.sort - b.sort)), () => onTree?.(before));
+  };
+
   const put = (d: TreeDrawing, layers: TreeLayer[]) => onTree?.({ ...tree, drawings: tree.drawings.map((x) => (x.id === d.id ? { ...x, layers } : x)) });
   const clash = (d: TreeDrawing, name: string, except?: string) =>
     d.layers.some((l) => l.id !== except && l.name.toLowerCase() === name.toLowerCase()) || takenLayerNames(tree, folderId, d.id).has(name.toLowerCase());
@@ -204,13 +232,18 @@ export function ManageFolder({
                 <div className="flex items-center gap-2 pl-2">
                   <SheetIcon />
                   <span className="min-w-0 grow truncate text-[17px] font-extrabold">{label}</span>
-                  <button type="button" onClick={() => setPreview({ d, label })} className="flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[15px] font-bold text-indigo hover:bg-paper">
-                    <Icon d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" /> Preview
+                  {isAdmin && drawings.length > 1 ? (
+                    <UpDown name={label} first={i === 0} last={i === drawings.length - 1} onMove={(step) => moveDrawingBy(i, step)} />
+                  ) : null}
+                  {/* With the arrows showing, phones get the eye alone so the drawing's name still fits. */}
+                  <button type="button" aria-label={`Preview ${label}`} onClick={() => setPreview({ d, label })} className={`flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full text-[15px] font-bold text-indigo hover:bg-paper ${isAdmin && drawings.length > 1 ? "w-11 sm:w-auto sm:px-3.5" : "px-3.5"}`}>
+                    <Icon d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
+                    <span className={isAdmin && drawings.length > 1 ? "hidden sm:inline" : ""}>Preview</span>
                   </button>
                 </div>
 
                 <ul className="mt-1 flex grow flex-col">
-                  {d.layers.map((l) =>
+                  {d.layers.map((l, li) =>
                     editing === l.id ? (
                       <li key={l.id}>
                         <NameForm value={text} onChange={setText} busy={busy} label={`New name for ${l.name}`} onSave={() => renameLayer(d, l)} onCancel={() => setEditing(null)} />
@@ -218,10 +251,14 @@ export function ManageFolder({
                     ) : (
                       <li key={l.id} className="flex min-h-11 items-center gap-2 rounded-xl pl-3">
                         <span className={`size-2.5 shrink-0 rounded-full ${l.total === 0 ? "bg-[#CFC8B8]" : l.done === l.total ? "bg-green" : "bg-orange"}`} />
-                        <span className="min-w-0 grow truncate text-base font-semibold">{l.name}</span>
-                        <span className="shrink-0 text-xs font-bold text-muted tabular-nums">{plural(l.total, "mark")}</span>
+                        {/* With the arrows showing, phones put the count under the name so the name fits. */}
+                        <span className={`flex min-w-0 grow ${isAdmin && d.layers.length > 1 ? "flex-col sm:flex-row sm:items-center sm:gap-2" : "items-center gap-2"}`}>
+                          <span className="min-w-0 grow truncate text-base font-semibold">{l.name}</span>
+                          <span className="shrink-0 text-xs font-bold text-muted tabular-nums">{plural(l.total, "mark")}</span>
+                        </span>
                         {isAdmin ? (
                           <>
+                            {d.layers.length > 1 ? <UpDown name={l.name} first={li === 0} last={li === d.layers.length - 1} onMove={(step) => moveLayerBy(d, li, step)} /> : null}
                             <button type="button" aria-label={`Rename ${l.name}`} onClick={() => { setEditing(l.id); setText(l.name); setAdding(null); setError(null); }} className={iconBtn}>
                               <Icon d="M4 20h4L19 9l-4-4L4 16z" />
                             </button>
@@ -369,5 +406,20 @@ function SheetIcon() {
       <path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z" />
       <path d="M14 3v5h5" />
     </svg>
+  );
+}
+
+/** Move a drawing or layer one place up or down. */
+function UpDown({ name, first, last, onMove }: { name: string; first: boolean; last: boolean; onMove: (step: -1 | 1) => void }) {
+  const btn = "flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-paper hover:text-ink disabled:opacity-25 disabled:hover:bg-transparent";
+  return (
+    <span className="flex shrink-0">
+      <button type="button" aria-label={`Move ${name} up`} disabled={first} onClick={() => onMove(-1)} className={btn}>
+        <Icon d="M12 19V5M6 11l6-6 6 6" />
+      </button>
+      <button type="button" aria-label={`Move ${name} down`} disabled={last} onClick={() => onMove(1)} className={btn}>
+        <Icon d="M12 5v14M6 13l6 6 6-6" />
+      </button>
+    </span>
   );
 }

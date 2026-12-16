@@ -6,7 +6,8 @@
 export type TreeFolder = { id: string; parentId: string | null; name: string; sort: number };
 export type TreeMark = { id: string; name: string; done: boolean };
 export type TreeLayer = { id: string; name: string; sort: number; done: number; total: number; marks: TreeMark[] };
-export type TreeDrawing = { id: string; reference: string; folderId: string | null; layers: TreeLayer[] };
+/** sort: the order an admin set in Manage (BUG-003); drawings with the same number sort by reference. */
+export type TreeDrawing = { id: string; reference: string; folderId: string | null; sort: number; layers: TreeLayer[] };
 export type Tree = { folders: TreeFolder[]; drawings: TreeDrawing[] };
 
 const byName = (a: string, b: string) => a.localeCompare(b, "en-GB", { numeric: true, sensitivity: "base" });
@@ -15,7 +16,7 @@ export const subFolders = (tree: Tree, parentId: string | null) =>
   tree.folders.filter((f) => f.parentId === parentId).sort((a, b) => a.sort - b.sort || byName(a.name, b.name));
 
 export const drawingsIn = (tree: Tree, folderId: string | null) =>
-  tree.drawings.filter((d) => d.folderId === folderId).sort((a, b) => byName(a.reference, b.reference));
+  tree.drawings.filter((d) => d.folderId === folderId).sort((a, b) => a.sort - b.sort || byName(a.reference, b.reference));
 
 /** Folders from the top down to this one. */
 export function folderPath(tree: Tree, folderId: string | null): TreeFolder[] {
