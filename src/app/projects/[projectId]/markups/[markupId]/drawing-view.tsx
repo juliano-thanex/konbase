@@ -227,10 +227,26 @@ export function DrawingView(props: Props) {
     | { kind: "pan"; sx: number; sy: number; v: View; moved: boolean; target: Element | null }
     | { kind: "pinch"; d0: number; mx: number; my: number; v: View }
     | { kind: "draw"; start: Pt; sx: number; sy: number; moved: boolean }
-    | { kind: "handle"; item: number; index: number; anchor: Pt | null; moved: boolean }
+    | { kind: "handle"; item: number; index: number; anchor: Pt | null; moved: boolean; sx: number; sy: number }
     | { kind: "tap"; sx: number; sy: number; moved: boolean; v: View };
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<Gesture | null>(null);
+
+  // Enter closes an open shape or finishes a line, like tapping its finishing dot.
+  useEffect(() => {
+    if (mode !== "draw") return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Enter" || e.isComposing) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+      const last = session[session.length - 1];
+      if (!last || !finishes(last, last.type === "shape" ? 0 : last.pts.length - 1)) return;
+      e.preventDefault();
+      onSession?.(finish(session));
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [mode, session, onSession]);
 
   function startPinch() {
     const [a, b] = [...pointers.current.values()];
@@ -264,7 +280,7 @@ export function DrawingView(props: Props) {
       if (it) {
         let anchor: Pt | null = null;
         if (it.type === "box" || it.type === "square") anchor = corners(it.pts)[(index + 2) % 4];
-        gesture.current = { kind: "handle", item, index, anchor, moved: false };
+        gesture.current = { kind: "handle", item, index, anchor, moved: false, sx: p.x, sy: p.y };
         if (e.pointerType !== "mouse") setLoupe({ x: p.x, y: p.y, pt: toPagePt(e.clientX, e.clientY) });
         return;
       }
@@ -323,6 +339,8 @@ export function DrawingView(props: Props) {
       return;
     }
     if (g.kind === "handle") {
+      // A small wobble is still a tap on the dot (to close a shape or finish a line), not a drag.
+      if (!g.moved && Math.hypot(p.x - g.sx, p.y - g.sy) < TAP_SLOP) return;
       g.moved = true;
       setLive(session.map((it, k) => (k === g.item ? moveHandle(it, g.index, pt, g.anchor) : it)));
       if (e.pointerType !== "mouse") setLoupe({ x: p.x, y: p.y, pt });
@@ -395,7 +413,13 @@ export function DrawingView(props: Props) {
     if (g.kind === "handle") {
       const next = live;
       setLive(null);
-      if (g.moved && next) onSession?.(next);
+      if (g.moved) {
+        if (next) onSession?.(next);
+        return;
+      }
+      // A tap on the first dot closes the shape; a tap on the last dot finishes the line (BUG-001).
+      const it = session[g.item];
+      if (it && g.item === session.length - 1 && finishes(it, g.index)) onSession?.(finish(session));
     }
   }
 
@@ -647,6 +671,20 @@ const corners = (pts: Pt[]): Pt[] => {
 
 const EMPTY: Session = [];
 
+/** True when tapping dot `index` of this item should close it (first dot of a shape) or finish it (last dot of a line). */
+function finishes(it: Item, index: number) {
+  if (it.closed) return false;
+  if (it.type === "shape") return index === 0 && it.pts.length >= 3;
+  if (it.type === "polyline") return index === it.pts.length - 1 && it.pts.length >= 2;
+  return false;
+}
+
+/** The session with its last item closed. */
+function finish(session: Item[]): Item[] {
+  const last = session[session.length - 1];
+  return [...session.slice(0, -1), { ...last, closed: true }];
+}
+
 function handlePoints(d: Item): Pt[] {
   if (d.pts.length === 0) return [];
   switch (d.type) {
@@ -798,6 +836,18 @@ function MarkShape({ uid, type, pts, width, status, id, selected, faded, draft, 
   }
 
   const d = pathOf(type, pts, open);
+  // An open shape with three or more corners is filled as it grows, with a faint edge back to the first dot (BUG-001).
+  if (open && type === "shape" && pts.length >= 3) {
+    const [fx, fy] = pts[0];
+    const [lx, ly] = pts[pts.length - 1];
+    return (
+      <g opacity={opacity}>
+        <path d={pathOf(type, pts)} fill={st.fill} />
+        <path d={d} fill="none" stroke="#4B4FD6" strokeWidth={2.5} strokeDasharray="8 5" strokeLinejoin="round" />
+        <path d={`M${lx} ${ly}L${fx} ${fy}`} fill="none" stroke="#4B4FD6" strokeWidth={1.5} strokeDasharray="4 5" opacity={0.6} />
+      </g>
+    );
+  }
   if (open || pts.length < 3 && type === "shape") {
     return <path d={d} fill="none" stroke="#4B4FD6" strokeWidth={2.5} strokeDasharray="8 5" strokeLinejoin="round" opacity={opacity} />;
   }
