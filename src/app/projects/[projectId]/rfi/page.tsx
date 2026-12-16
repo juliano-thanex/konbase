@@ -35,7 +35,11 @@ async function Rfis({ params }: { params: Promise<{ projectId: string }> }) {
   const company = companyOf(nav, projectId);
   if (!project || !company) return <ProjectNotFound />;
   // Names for who wrote each update.
-  const { data: team } = await supabase.rpc("company_people", { p_company_id: company.id });
+  const [{ data: team }, { data: claims }] = await Promise.all([
+    supabase.rpc("company_people", { p_company_id: company.id }),
+    supabase.auth.getClaims(),
+  ]);
+  const me = (claims?.claims?.sub as string | undefined) ?? null;
   const people = Object.fromEntries(((team ?? []) as { user_id: string; email: string; full_name: string | null }[]).map((p) => [p.user_id, p.full_name ?? p.email]));
 
   const rfis: RfiRow[] = (rows ?? []).map((r) => ({
@@ -52,5 +56,5 @@ async function Rfis({ params }: { params: Promise<{ projectId: string }> }) {
     latestBody: r.latest_body,
     latestAt: r.latest_at,
   }));
-  return <RfiList nav={nav} companyId={company.id} projectId={projectId} tree={tree} rfis={rfis} people={people} canEdit={canEdit(role)} isAdmin={role === "owner"} />;
+  return <RfiList nav={nav} companyId={company.id} projectId={projectId} tree={tree} rfis={rfis} people={people} me={me} canEdit={canEdit(role)} isAdmin={role === "owner"} />;
 }

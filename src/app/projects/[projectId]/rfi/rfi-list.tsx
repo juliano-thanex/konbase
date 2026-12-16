@@ -6,7 +6,9 @@ import { AppShell } from "@/components/app-shell";
 import type { Nav } from "@/lib/nav";
 import type { Tree } from "@/lib/tree";
 import { createClient } from "@/lib/supabase/client";
-import { D, Icon, NewRfi, RfiPanel, StatusPill, btnPrimary } from "./rfi-panel";
+import { removeStoredFiles, rfiStoredPaths } from "@/lib/rfi-files";
+import { NewRfi, RfiPanel } from "./rfi-panel";
+import { D, Icon, StatusPill, btnPrimary } from "./rfi-ui";
 import {
   PRIORITY_LABEL,
   RFI_COLUMNS,
@@ -31,7 +33,7 @@ import {
   type SortKey,
 } from "@/lib/rfi";
 
-type Props = { nav: Nav; companyId: string; projectId: string; tree: Tree; rfis: RfiRow[]; people: Record<string, string>; canEdit: boolean; isAdmin: boolean };
+type Props = { nav: Nav; companyId: string; projectId: string; tree: Tree; rfis: RfiRow[]; people: Record<string, string>; me: string | null; canEdit: boolean; isAdmin: boolean };
 const TINT: Record<RfiStatus, string> = {
   overdue: "bg-[#FDF0EE]",
   open: "bg-[#FFF8EF]",
@@ -65,7 +67,7 @@ const subscribeDay = (cb: () => void) => {
 };
 
 /** RFI: every RFI on the project in one list. Views from the side menu (or the chips on phones), search and sort. */
-export function RfiList({ nav, companyId, projectId, tree, rfis: given, people, canEdit, isAdmin }: Props) {
+export function RfiList({ nav, companyId, projectId, tree, rfis: given, people, me, canEdit, isAdmin }: Props) {
   const today = useSyncExternalStore(subscribeDay, () => londonDay(), () => londonDay());
   const params = useSearchParams();
   const v = params.get("view");
@@ -131,8 +133,11 @@ export function RfiList({ nav, companyId, projectId, tree, rfis: given, people, 
   }
 
   async function remove(id: string): Promise<string | null> {
+    // Read the stored attachments first; the rows go with the RFI, then the files are removed.
+    const stored = await rfiStoredPaths(id);
     const { error, count } = await createClient().from("rfis").delete({ count: "exact" }).eq("id", id);
     if (error || !count) return error ? failure(error) : "Could not delete";
+    await removeStoredFiles(stored);
     setRfis((list) => list.filter((r) => r.id !== id));
     show(null);
     return null;
@@ -316,6 +321,9 @@ export function RfiList({ nav, companyId, projectId, tree, rfis: given, people, 
       ) : open ? (
         <RfiPanel
           key={open.id}
+          projectId={projectId}
+          me={me}
+          onPosted={({ body, at, count }) => setRfis((list) => list.map((x) => (x.id === open.id ? { ...x, latestBody: body, latestAt: at, updateCount: count } : x)))}
           r={open}
           rfis={rfis}
           today={today}

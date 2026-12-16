@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { createClient } from "@/lib/supabase/client";
 import { DateField } from "../markups/[markupId]/date-field";
+import { D, Icon, StatusPill, btnPrimary, btnRound, btnSecondary, field } from "./rfi-ui";
+import { EMPTY_DRAFT, Trail, type Draft } from "./rfi-trail";
 import {
   PRIORITY_LABEL,
-  STATUS_LABEL,
   addDays,
   daysOpen,
   nextRef,
@@ -14,55 +14,42 @@ import {
   type Priority,
   type RfiPatch,
   type RfiRow,
-  type RfiStatus,
 } from "@/lib/rfi";
 
-export const btnPrimary = "flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-indigo px-5 text-[15px] font-bold text-white hover:bg-indigo-dark disabled:opacity-45";
-export const btnSecondary = "flex h-12 shrink-0 items-center justify-center gap-2 rounded-full border-2 border-line bg-white px-5 text-[15px] font-bold text-ink hover:border-indigo disabled:opacity-45";
-const btnRound = "flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-line bg-white text-ink hover:border-indigo";
-const field = "w-full border-2 border-line bg-white px-4 text-base text-ink outline-none placeholder:text-[#77726a] focus:border-indigo";
-
-export const PILL: Record<RfiStatus, string> = {
-  overdue: "bg-[#B4372A] text-white",
-  open: "bg-orange-tint text-orange-dark",
-  closed: "bg-green-tint text-green-dark",
-};
-
-export function StatusPill({ s }: { s: RfiStatus }) {
-  return <span className={`inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-xs font-extrabold whitespace-nowrap ${PILL[s]}`}>{STATUS_LABEL[s]}</span>;
-}
-
-export function Icon({ d, size = 20, w = 2.2 }: { d: string; size?: number; w?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
-      <path d={d} />
-    </svg>
-  );
-}
-
-export const D = {
-  x: "M6 6l12 12M18 6 6 18",
-  back: "m15 6-6 6 6 6",
-  tick: "M5 12l5 5L20 7",
-  reopen: "M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4",
-  plus: "M12 5v14M5 12h14",
-  bin: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",
-};
-
 /** The side panel: beside the list on wide screens (over it between 1024 and 1280), the whole screen on phones. */
-function Panel({ label, children }: { label: string; children: ReactNode }) {
+function Panel({ label, children, onFiles }: { label: string; children: ReactNode; onFiles?: (files: File[]) => void }) {
+  const [over, setOver] = useState(false);
   return (
     <aside
       aria-label={label}
+      onDragOver={(e) => {
+        if (!onFiles || !e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
+      }}
+      onDrop={(e) => {
+        if (!onFiles) return;
+        e.preventDefault();
+        setOver(false);
+        onFiles([...e.dataTransfer.files]);
+      }}
       className="fixed inset-0 z-40 overflow-y-auto bg-paper px-4 pb-10 lg:sticky lg:inset-auto lg:top-[72px] lg:z-20 lg:h-[calc(100dvh-72px)] lg:w-[480px] lg:shrink-0 lg:border-l lg:border-line-soft lg:px-5 lg:max-xl:!fixed lg:max-xl:!top-[72px] lg:max-xl:!right-0 lg:max-xl:!bottom-0 lg:max-xl:shadow-[-16px_0_40px_rgba(26,25,23,0.16)]"
     >
       {children}
+      {over ? (
+        <div className="pointer-events-none fixed inset-3 z-50 flex items-center justify-center rounded-card-lg border-[3px] border-dashed border-indigo bg-indigo-tint/90 text-xl font-extrabold text-indigo-dark lg:absolute">
+          Drop
+        </div>
+      ) : null}
     </aside>
   );
 }
 
 /** Escape closes the panel, unless a calendar or menu is open (they close themselves first). */
-function useEscape(fn: () => void) {
+function useEscape(fn: () => void, inFields = true) {
   const cb = useRef(fn);
   useEffect(() => {
     cb.current = fn;
@@ -71,11 +58,13 @@ function useEscape(fn: () => void) {
     const key = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
       if (document.querySelector('[role="dialog"], [role="menu"]')) return;
+      // In the RFI panel, Escape while typing never throws away a half-written update.
+      if (!inFields && (e.target as HTMLElement | null)?.closest?.("input, textarea")) return;
       cb.current();
     };
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
-  }, []);
+  }, [inFields]);
 }
 
 /** Text that turns into a box when clicked. Enter or clicking away saves, Escape cancels. */
@@ -193,15 +182,11 @@ function Labelled({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-type Update = { id: string; number: number; body: string; editedAt: string | null; by: string | null; at: string };
-
-const when = (at: string) => {
-  const d = new Date(at);
-  return `${d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" })}, ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })}`;
-};
-
 /** One open RFI: its details (click any to edit), Close or Reopen, then the updates. */
 export function RfiPanel({
+  projectId,
+  me,
+  onPosted,
   r,
   rfis,
   today,
@@ -213,6 +198,9 @@ export function RfiPanel({
   onDelete,
   onClose,
 }: {
+  projectId: string;
+  me: string | null;
+  onPosted: (latest: { body: string; at: string; count: number }) => void;
   r: RfiRow;
   rfis: RfiRow[];
   today: string;
@@ -226,31 +214,12 @@ export function RfiPanel({
 }) {
   const s = rfiStatus(r, today);
   const days = daysOpen(r, today);
-  const [updates, setUpdates] = useState<Update[] | null>(null);
-  const [earlier, setEarlier] = useState(false);
+  const [draft, setDraftState] = useState<Draft>(EMPTY_DRAFT);
+  const setDraft = (fn: (d: Draft) => Draft) => setDraftState(fn);
+  const dropToRef = useRef<((files: File[]) => void) | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  useEscape(onClose);
-
-  useEffect(() => {
-    let gone = false;
-    createClient()
-      .from("rfi_updates")
-      .select("id, number, body, edited_at, created_by, created_at")
-      .eq("rfi_id", r.id)
-      .order("number", { ascending: false })
-      .then(({ data }) => {
-        if (gone) return;
-        setUpdates((data ?? []).map((u) => ({ id: u.id, number: u.number, body: u.body, editedAt: u.edited_at, by: u.created_by, at: u.created_at })));
-      });
-    return () => {
-      gone = true;
-      setUpdates(null);
-      setEarlier(false);
-      setConfirm(false);
-      setProblem(null);
-    };
-  }, [r.id]);
+  useEscape(onClose, false);
 
   const change = async (patch: RfiPatch) => {
     setProblem(null);
@@ -258,23 +227,8 @@ export function RfiPanel({
     if (failed) setProblem(failed);
     return failed;
   };
-  const update = (u: Update) => (
-    <li key={u.id} className="rounded-[20px] border border-line-soft bg-cream p-4 shadow-[0_1px_2px_rgba(26,25,23,0.04)]">
-      <div className="flex min-h-7 items-center gap-2 text-[13px]">
-        <span aria-label={`Update ${u.number}`} className="flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full bg-indigo-tint px-1.5 text-[13px] font-extrabold text-indigo-dark tabular-nums">
-          {u.number}
-        </span>
-        <span className="min-w-0">
-          <b className="text-[14px] font-extrabold">{(u.by && people[u.by]) || "Someone"}</b>{" "}
-          <span className="text-muted">{when(u.at)}{u.editedAt ? " · edited" : ""}</span>
-        </span>
-      </div>
-      {u.body ? <p className="mt-1 text-[15px] leading-[1.5] break-words whitespace-pre-wrap">{u.body}</p> : null}
-    </li>
-  );
-
   return (
-    <Panel label={r.ref}>
+    <Panel label={r.ref} onFiles={canEdit ? (list) => dropToRef.current?.(list) : undefined}>
       <div className="sticky top-0 z-20 -mx-1 flex items-center gap-3 bg-paper px-1 pt-[max(env(safe-area-inset-top),14px)] pb-3">
         <button type="button" aria-label="Back to the list" onClick={onClose} className={btnRound}>
           <span className="lg:hidden"><Icon d={D.back} /></span>
@@ -344,26 +298,7 @@ export function RfiPanel({
         </div>
       </section>
 
-      <section aria-label="Updates" className="mt-4">
-        <h2 className="mb-2 px-1 text-[17px] font-extrabold">Updates</h2>
-        {updates === null ? (
-          <div className="h-24 animate-pulse rounded-[20px] bg-cream" />
-        ) : updates.length ? (
-          <>
-            <ol className="flex flex-col gap-2.5">{update(updates[0])}</ol>
-            {updates.length > 1 ? (
-              <button type="button" onClick={() => setEarlier((x) => !x)} aria-expanded={earlier} className="my-1 flex h-11 items-center gap-2 rounded-full px-3 text-[15px] font-bold text-indigo hover:bg-cream">
-                <span className={`transition-transform ${earlier ? "rotate-90" : ""}`}><Icon d="m9 6 6 6-6 6" size={18} w={2.6} /></span>
-                Earlier
-                <span className="rounded-full bg-[#ECE7DC] px-2 py-0.5 text-xs font-extrabold text-muted tabular-nums">{updates.length - 1}</span>
-              </button>
-            ) : null}
-            {earlier ? <ol className="flex flex-col gap-2.5">{updates.slice(1).map(update)}</ol> : null}
-          </>
-        ) : (
-          <p className="py-6 text-center text-[15px] text-muted">No updates yet</p>
-        )}
-      </section>
+      <Trail projectId={projectId} rfiId={r.id} people={people} me={me} canEdit={canEdit} draft={draft} setDraft={setDraft} onPosted={onPosted} dropToRef={dropToRef} />
 
       {isAdmin ? (
         <div className="mt-8 border-t border-line-soft pt-4">
