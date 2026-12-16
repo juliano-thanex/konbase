@@ -24,12 +24,12 @@ Project > Markup (an uploaded drawing page with the user's own free-text referen
 - Markup: reference and "x of y done" at top, layer tabs with counts (+ to add a layer), the drawing with only the open layer's marks, status counts, "Add a mark to <layer>" button. Tap a mark to open it.
 - Draw a mark: top bar shows "<layer> · <suggested name>". Tools (15 Dec 2026, cut to one row): Box, Shape, Line, Pen, Text, plus Undo. Older Square, Circle, Polyline and Arrow marks still show and can be adjusted. Cancel / Done.
 - Labels on the drawing: the mark always shows; its label (reference, then date) shows only when the mark is big enough on screen to carry it, and labels never overlap (bigger marks win). Zoom in to see more. The selected mark always shows its label.
-- Mark details: In progress | Done switch, name (next number suggested), pour date (default today), photos (one Add photos button: on phones a small menu of Take photo, Gallery and Files; on computers the file window (16 Dec 2026, BUG-006). After each camera photo a full screen shows the photos taken so far with Take another and Done, so several can be taken in a row), Files (add PDF or photo, then name it), notes. Save.
+- Mark details: status pill (In progress or Done), name (next number suggested), pour date (default today), photos (one Add photos button: on phones a small menu of Take photo, Gallery and Files; on computers the file window (16 Dec 2026, BUG-006). After each camera photo a full screen shows the photos taken so far with Take another and Done, so several can be taken in a row), Files (add PDF or photo, then name it), notes. Save.
 - Open a mark: name, switch, reference · layer, poured on date, photos grid, files list (name, type, date, Open), Edit details, Add photo or file.
 - Web: same flows. Side menu (Markups, Members), markup screen with the details panel on the right, drop zones for photos and files.
 
 ## Status
-- In progress | Done switch on every mark. The user changes it any time, either way. Nothing required first. New marks start In progress.
+- A status pill on every mark: tap it to pick In progress or Done (16 Dec 2026; was a switch). The user changes it any time, either way. Nothing required first. New marks start In progress.
 - Orange dashed = in progress. Green solid with a tick = done.
 
 ## Later (not now)
@@ -146,19 +146,19 @@ Why: RFIs were tracked in Excel. The information was right but slow to keep and 
 - Clicking an RFI opens it in a side panel, so the place in the list is kept, and the list narrows to Ref, Subject, Days and Status. The open RFI is in the address (`?rfi=`), and Back closes it. On phones the panel fills the screen.
 
 ### Add an RFI
-- **+ RFI** (Can mark and admins). Ref, Subject and Issued are needed. The next ref is suggested: one past the highest number in the series of the most recently issued RFI (AC-025 gives AC-026), and it can be changed. A ref already used on the project is refused.
+- **+ RFI** (Can mark and admins) floats at the bottom right, like + Mark, on phones and desktop. It hides while an RFI is open or being added. Ref, Subject and Issued are needed. The next ref is suggested: one past the highest number in the series of the most recently issued RFI (AC-025 gives AC-026), and it can be changed. A ref already used on the project is refused.
 - Issued defaults to today and cannot be in the future. Required has **7 days** and **14 days** quick picks.
 - **With** (who owes the answer, with names used before offered), **Priority** (High, Medium, Low, or none) and **Description** (the question) are optional.
 
 ### RFI panel
-- Top: back (✕ on desktop), status, days open, then **Close** (sets the closed date to today) or **Reopen**.
+- Top: back (✕ on desktop), the status pill and days open. Tap the pill to pick **Open** or **Closed**: Closed sets the closed date to today, Open clears it. Overdue shows on the pill but comes from the dates.
 - Ref, subject, dates, With, priority and description: click any to edit; Enter or leaving the field saves, Escape cancels. The closed date can be changed after closing.
-- **Delete RFI** at the bottom (admins only) asks first: "Delete AC-012 and all its updates? This cannot be undone." Its stored files are removed too.
+- At the bottom, **Download** and **Delete** side by side, as on a mark. Download gives a ZIP named "216 - Crayford - AC-012.zip": the RFI as a PDF ("AC-012 - RFI.pdf": every detail, the full trail, small pictures) and every attached file in a Files folder, named after its update ("Update 2 - Gully.jpg"). Delete (admins only) asks "Delete AC-012?" with **Delete for good** and **Keep it**; its stored files are removed too.
 - Escape closes the panel, except while typing in a box, so a half-written update is never lost.
 
 ### Notes trail
 - The update box sits at the top of the trail and stays in view. Type, attach, **Save** (or Ctrl+Enter / Cmd+Enter).
-- Two attachment buttons: **Paste** (a photo or screenshot from the clipboard; Ctrl+V or Cmd+V in the panel also works) and **Upload** (photos and documents). Files can also be dropped anywhere on the panel; a "Drop" outline shows while dragging.
+- One round **+** for attachments, the same as a mark's Documents: **Take photo** (phones), **Upload a file**, **Paste from clipboard**. Ctrl+V or Cmd+V also pastes, and files can be dropped anywhere on the panel; a "Drop" outline shows while dragging.
 - Files allowed: PDFs, pictures (JPEG, PNG, WebP, HEIC), Word, Excel, DWG and emails (.msg, .eml). Anything else is turned away before Save with a message.
 - An update can be text only, files only, or both.
 - Updates are numbered; the latest has the highest number and sits on top. Only the latest shows; the rest fold under **Earlier** with a count. Each is its own card: number, who, date and time, text, then attachments.
@@ -179,3 +179,13 @@ Why: RFIs were tracked in Excel. The information was right but slow to keep and 
 ### Crayford register
 - The "216 - Crayford" project was filled from the Excel register on 16 Dec 2026: 75 RFIs and 77 updates. The Excel had no block or description columns; Block was dropped, and Priority was added instead of a category.
 
+## Same everywhere (agreed 16 Dec 2026)
+
+Every feature works the same way for the same job, so people learn it once.
+
+- **Status**: a coloured pill. Tap it and a small menu lists the statuses, the current one ticked. Marks: **In progress** (orange) or **Done** (green). RFIs: **Open** or **Closed**; **Overdue** shows on the pill but comes from the dates. Can view sees the pill only. This replaces the marks' In progress | Done switch and the RFI Close / Reopen buttons.
+- **Add the main thing**: **+** and one word (**+ Mark**, **+ RFI**), indigo, floating at the bottom right of the work area on phones and desktop.
+- **Add files**: one round **+** with a small menu: **Take photo** (phones only), **Upload a file**, **Paste from clipboard**. Ctrl+V or Cmd+V and dropping files work where files can be added. Used on a mark's Documents, the new-mark form and RFI updates. A mark's Photos keep their own camera button (Konbase's camera with the stamp).
+- **Download one item**: **Download** and **Delete** side by side at the bottom of its card. Download gives a ZIP with the item as a PDF and its files in folders (a mark: card, drawing, Photos, Documents; an RFI: the RFI PDF and Files). Delete (admins) asks "Delete X?" with **Delete for good** and **Keep it**.
+- **Report**: a **Report** button in the page header. Pick what to include, see a preview, then **Download** (PDF) or **Copy** (plain text for an email). RFIs have one; Markups reports are still for later.
+- **Small menus** (dots, +, status) all open the same small card and close when you pick, tap outside, scroll or press Escape.

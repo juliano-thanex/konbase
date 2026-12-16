@@ -1,18 +1,18 @@
 "use client";
 
+import { AddFiles } from "@/components/add-files";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { dateLabel, todayIso, type Geometry, type Mark, type ShapeType, type Status } from "@/lib/marks";
 import { ButtonDots } from "@/components/loading-logo";
 import { ErrorText } from "@/components/ui";
-import { StatusSwitch } from "./status-switch";
+import { MARK_CHOICES, StatusPick, markShown } from "@/components/status-pick";
 import { PhotoViewer } from "./photo-viewer";
 import { DateField } from "./date-field";
-import { DOC_NAMES, pendingDocs, pendingPhotos, queueUploads, photoStamp, type PendingDoc, type PendingPhoto } from "./uploads";
+import { DOC_ACCEPT, DOC_NAMES, pendingDocs, pendingPhotos, queueUploads, photoStamp, type PendingDoc, type PendingPhoto } from "./uploads";
 import { Camera, type Shot } from "./camera";
 import { AddPhotos } from "./add-photos";
 import { readClipboardImages, usePastedImages } from "@/lib/paste";
-import { DotsMenu, ICONS } from "@/components/dots-menu";
 
 export type NewMarkInput = { layerId: string; shapeType: ShapeType; geometry: () => Geometry; labelText: string | null };
 
@@ -71,7 +71,6 @@ export function MarkForm({ projectId, markupId, layerName, site, location, sugge
   const [viewer, setViewer] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
-  const docInput = useRef<HTMLInputElement>(null);
   // Pictures from the clipboard (BUG-005): Ctrl+V or Cmd+V, or the Paste button.
   const addPasted = (files: File[]) => { setError(null); setDocs((d) => [...d, ...pendingDocs(files)]); };
   async function pasteDocs() {
@@ -185,7 +184,7 @@ export function MarkForm({ projectId, markupId, layerName, site, location, sugge
 
       <div className="mt-5 flex items-center justify-between gap-3">
         <span className="text-base font-extrabold">Status</span>
-        <StatusSwitch value={status} onChange={setStatus} />
+        <StatusPick shown={markShown(status)} value={status} choices={MARK_CHOICES} onPick={setStatus} />
       </div>
       <span className="mt-4 mb-1.5 text-base font-extrabold">{dateLabel(layerName)}</span>
       <DateField value={date} onChange={setDate} label={dateLabel(layerName)} />
@@ -250,8 +249,11 @@ export function MarkForm({ projectId, markupId, layerName, site, location, sugge
       <span className="text-lg font-extrabold">Documents</span>
       <span className="mt-0.5 text-[14px] text-muted">QA forms, cube results, delivery tickets. A PDF or a photo of the paper copy.</span>
       <DocRows docs={docs} setDocs={setDocs} />
-      <DotsMenu
+      <AddFiles
         label="Add a document"
+        accept={DOC_ACCEPT}
+        onFiles={(list) => { const picked = pendingDocs(list); setDocs((d) => [...d, ...picked]); }}
+        onPaste={() => void pasteDocs()}
         trigger={{
           className: "mt-3 flex h-16 w-full items-center gap-3 rounded-full border-2 border-dashed border-[#C9C2B2] bg-cream px-[18px] text-left hover:border-indigo",
           content: (
@@ -261,12 +263,7 @@ export function MarkForm({ projectId, markupId, layerName, site, location, sugge
             </>
           ),
         }}
-        items={[
-          { label: "Upload a file", icon: ICONS.upload, onClick: () => docInput.current?.click() },
-          { label: "Paste from clipboard", icon: ICONS.paste, onClick: () => void pasteDocs() },
-        ]}
       />
-      <input ref={docInput} type="file" accept="application/pdf,.pdf,image/*" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { const picked = pendingDocs(e.target.files); setDocs((d) => [...d, ...picked]); e.target.value = ""; }} />
     </>
   );
 

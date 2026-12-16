@@ -1,19 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { AddFiles } from "@/components/add-files";
+import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { signedUrls } from "@/lib/storage";
 import { getQueueSnapshot, getServerQueueSnapshot, itemUrl, subscribeQueue } from "@/lib/upload-queue";
 import { datedLabel, dayMonth, longDate, shapesOf, type Mark, type Status } from "@/lib/marks";
 import { ButtonDots } from "@/components/loading-logo";
 import { ErrorText } from "@/components/ui";
-import { StatusSwitch } from "./status-switch";
+import { MARK_CHOICES, StatusPick, markShown } from "@/components/status-pick";
 import { DocRows, FileIcon } from "./mark-form";
-import { DotsMenu, ICONS } from "@/components/dots-menu";
 import { readClipboardImages, usePastedImages } from "@/lib/paste";
 import { DownloadIcon } from "./download-panel";
 import { PhotoViewer } from "./photo-viewer";
-import { pendingDocs, pendingPhotos, queueUploads, photoStamp, type PendingDoc } from "./uploads";
+import { DOC_ACCEPT, pendingDocs, pendingPhotos, queueUploads, photoStamp, type PendingDoc } from "./uploads";
 import { Camera, type Shot } from "./camera";
 import { AddPhotos } from "./add-photos";
 import { deleteFile, deleteMark, deletePhoto } from "@/lib/remove";
@@ -67,7 +67,6 @@ export function MarkSheet({
   const [markConfirm, setMarkConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
-  const docInput = useRef<HTMLInputElement>(null);
   // Pictures from the clipboard (BUG-005): Ctrl+V or Cmd+V, or the Paste button.
   const addPasted = (files: File[]) => { setError(null); setDocs((d) => [...d, ...pendingDocs(files)]); };
   async function pasteDocs() {
@@ -233,13 +232,7 @@ export function MarkSheet({
       {/* Status */}
       <Section title="Status">
         <div className="mt-2">
-          {canEdit ? (
-            <StatusSwitch value={mark.status} onChange={onStatus} />
-          ) : (
-            <span className={`inline-block rounded-full px-3 py-1.5 text-sm font-extrabold text-white ${mark.status === "done" ? "bg-green" : "bg-orange"}`}>
-              {mark.status === "done" ? "Done" : "In progress"}
-            </span>
-          )}
+          <StatusPick shown={markShown(mark.status)} value={mark.status} choices={MARK_CHOICES} onPick={onStatus} canEdit={canEdit} />
         </div>
         <div className="mt-3 flex items-baseline justify-between gap-3 border-t border-[#EEE9DF] pt-3">
           <span className="text-[14px] font-semibold text-muted">{datedLabel(layerName)}</span>
@@ -296,14 +289,7 @@ export function MarkSheet({
         count={files === null ? "Loading" : String(allFiles.length)}
         action={
           canEdit ? (
-            <DotsMenu
-              label="Add a document"
-              trigger={{ className: `${roundBtn} border-2 border-line bg-white text-ink hover:border-indigo`, content: <Glyph d="M12 5v14M5 12h14" /> }}
-              items={[
-                { label: "Upload a file", icon: ICONS.upload, onClick: () => docInput.current?.click() },
-                { label: "Paste from clipboard", icon: ICONS.paste, onClick: () => void pasteDocs() },
-              ]}
-            />
+            <AddFiles label="Add a document" accept={DOC_ACCEPT} onFiles={(list) => { const picked = pendingDocs(list); setDocs((d) => [...d, ...picked]); }} onPaste={() => void pasteDocs()} />
           ) : null
         }
       >
@@ -347,7 +333,6 @@ export function MarkSheet({
                 Save
               </button>
             ) : null}
-            <input ref={docInput} type="file" accept="application/pdf,.pdf,image/*" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { const picked = pendingDocs(e.target.files); setDocs((d) => [...d, ...picked]); e.target.value = ""; }} />
           </>
         ) : null}
       </Section>

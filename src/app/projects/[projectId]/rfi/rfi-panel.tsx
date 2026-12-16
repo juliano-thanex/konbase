@@ -2,10 +2,20 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { DateField } from "../markups/[markupId]/date-field";
-import { D, Icon, StatusPill, btnPrimary, btnRound, btnSecondary, field } from "./rfi-ui";
+import { D, Icon, PILL, btnPrimary, btnRound, field } from "./rfi-ui";
+import { StatusPick, type StatusChoice } from "@/components/status-pick";
+
+/** Open or Closed. Closed sets today's date (changeable below); Open clears it. Overdue comes from the dates. */
+const RFI_CHOICES: StatusChoice<"open" | "closed">[] = [
+  { value: "open", label: "Open", swatch: "bg-orange" },
+  { value: "closed", label: "Closed", swatch: "bg-green" },
+];
 import { EMPTY_DRAFT, Trail, type Draft } from "./rfi-trail";
+import { buildRfiZip, loadReportData } from "@/lib/rfi-report";
+import { saveZip } from "@/lib/export";
 import {
   PRIORITY_LABEL,
+  STATUS_LABEL,
   addDays,
   daysOpen,
   nextRef,
@@ -184,6 +194,8 @@ function Labelled({ label, children }: { label: string; children: ReactNode }) {
 
 /** One open RFI: its details (click any to edit), Close or Reopen, then the updates. */
 export function RfiPanel({
+  company,
+  project,
   projectId,
   me,
   onPosted,
@@ -198,6 +210,8 @@ export function RfiPanel({
   onDelete,
   onClose,
 }: {
+  company: string;
+  project: string;
   projectId: string;
   me: string | null;
   onPosted: (latest: { body: string; at: string; count: number }) => void;
@@ -219,7 +233,24 @@ export function RfiPanel({
   const dropToRef = useRef<((files: File[]) => void) | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   useEscape(onClose, false);
+
+  async function download() {
+    setDownloading(true);
+    setProblem(null);
+    try {
+      const data = await loadReportData([r.id], people);
+      const { blob, fileName } = await buildRfiZip({ company, project, rfis: [r], data, today });
+      await saveZip(blob, fileName);
+    } catch (e) {
+      console.error("Konbase RFI download failed", e);
+      setProblem("Could not make the download. Check your signal and try again.");
+    } finally {
+      setDownloading(false);
+    }
+  }
 
   const change = async (patch: RfiPatch) => {
     setProblem(null);
@@ -234,20 +265,14 @@ export function RfiPanel({
           <span className="lg:hidden"><Icon d={D.back} /></span>
           <span className="hidden lg:block"><Icon d={D.x} /></span>
         </button>
-        <StatusPill s={s} />
+        <StatusPick
+          shown={{ label: STATUS_LABEL[s], cls: PILL[s] }}
+          value={r.closed ? "closed" : "open"}
+          choices={RFI_CHOICES}
+          onPick={(v) => change({ closed: v === "closed" ? (today < r.issued ? r.issued : today) : null })}
+          canEdit={canEdit}
+        />
         <span className="text-[15px] font-bold whitespace-nowrap">{days} {days === 1 ? "day" : "days"}</span>
-        <span className="grow" />
-        {canEdit ? (
-          r.closed ? (
-            <button type="button" onClick={() => change({ closed: null })} className={btnSecondary}>
-              <Icon d={D.reopen} /> Reopen
-            </button>
-          ) : (
-            <button type="button" onClick={() => change({ closed: today < r.issued ? r.issued : today })} className={`${btnPrimary} !bg-green-dark hover:!bg-[#17603a]`}>
-              <Icon d={D.tick} w={2.8} /> Close
-            </button>
-          )
-        ) : null}
       </div>
 
       {problem ? <p role="alert" className="mb-3 rounded-2xl bg-[#FDF0EE] px-4 py-3 text-[15px] font-bold text-[#A02E22]">{problem}</p> : null}
@@ -300,33 +325,40 @@ export function RfiPanel({
 
       <Trail projectId={projectId} rfiId={r.id} people={people} me={me} canEdit={canEdit} draft={draft} setDraft={setDraft} onPosted={onPosted} dropToRef={dropToRef} />
 
-      {isAdmin ? (
-        <div className="mt-8 border-t border-line-soft pt-4">
-          {confirm ? (
-            <div className="rounded-[20px] border border-[#E8B4AD] bg-[#FDF0EE] p-4">
-              <p className="text-[15px] font-bold">Delete {r.ref} and all its updates? This cannot be undone.</p>
-              <div className="mt-3 flex gap-2">
-                <button type="button" onClick={() => setConfirm(false)} className={btnSecondary}>Cancel</button>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const failed = await onDelete();
-                    if (failed) {
-                      setConfirm(false);
-                      setProblem(failed);
-                    }
-                  }}
-                  className={`${btnPrimary} !bg-[#B4372A] hover:!bg-[#8F2A20]`}
-                >
-                  <Icon d={D.bin} /> Delete
-                </button>
-              </div>
-            </div>
-          ) : (
-            <button type="button" onClick={() => setConfirm(true)} className="flex h-11 items-center gap-2 rounded-full px-3 text-[15px] font-bold text-[#A02E22] hover:bg-cream">
-              <Icon d={D.bin} /> Delete RFI
+      {/* Download and Delete, side by side as on a mark. */}
+      <div className="mt-8 flex gap-2 border-t border-line-soft pt-4">
+        <button type="button" disabled={downloading} onClick={download} className="flex h-12 grow basis-0 items-center justify-center gap-2 rounded-full border-2 border-line bg-white text-[15px] font-bold hover:border-indigo disabled:opacity-60">
+          <Icon d="M12 4v11M7 10l5 5 5-5M5 20h14" /> {downloading ? "Preparing" : "Download"}
+        </button>
+        {isAdmin && !confirm ? (
+          <button type="button" onClick={() => setConfirm(true)} className="flex h-12 grow basis-0 items-center justify-center gap-2 rounded-full border-2 border-[#E9B4AD] bg-white text-[15px] font-bold text-[#B4372A] hover:border-[#B4372A]">
+            <Icon d={D.bin} /> Delete
+          </button>
+        ) : null}
+      </div>
+      {isAdmin && confirm ? (
+        <div className="mt-3 rounded-[22px] border-2 border-[#E9B4AD] bg-[#FCE4E1] p-4">
+          <p className="text-[17px] font-extrabold text-[#7A2219]">Delete {r.ref}?</p>
+          <p className="mt-1 text-[15px] leading-snug text-[#7A2219]">The RFI and every update and file on it go for good. It cannot be undone.</p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={async () => {
+                setDeleting(true);
+                const failed = await onDelete();
+                setDeleting(false);
+                if (failed) {
+                  setConfirm(false);
+                  setProblem(failed);
+                }
+              }}
+              className="h-[52px] rounded-full bg-[#B4372A] text-base font-extrabold text-white disabled:opacity-60"
+            >
+              {deleting ? "Deleting" : "Delete for good"}
             </button>
-          )}
+            <button type="button" disabled={deleting} onClick={() => setConfirm(false)} className="h-[52px] rounded-full border-2 border-line bg-white text-base font-bold">Keep it</button>
+          </div>
         </div>
       ) : null}
     </Panel>

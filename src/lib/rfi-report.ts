@@ -1,5 +1,6 @@
 "use client";
 
+import { Zip, ZipPassThrough } from "fflate";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from "pdf-lib";
 import { createClient } from "@/lib/supabase/client";
 import { signedUrls } from "@/lib/storage";
@@ -32,6 +33,8 @@ export type ReportInput = {
   today: string;
   /** Small pictures of attached photos, by storage path. */
   thumbs?: Map<string, Uint8Array | null>;
+  /** One RFI on its own (its download): titled with its ref, no project totals. */
+  single?: boolean;
 };
 
 const chunks = <T,>(list: T[], n: number) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
@@ -233,7 +236,7 @@ function box(page: PDFPage, x: number, top: number, w: number, h: number, r: num
 export async function buildReport(input: ReportInput): Promise<Uint8Array> {
   const { today } = input;
   const doc = await PDFDocument.create();
-  doc.setTitle(safe(`${input.project}: RFI report, ${SCOPE_LABEL[input.scope]}`));
+  doc.setTitle(safe(input.single ? `${input.project}: RFI ${input.rfis[0]?.ref ?? ""}` : `${input.project}: RFI report, ${SCOPE_LABEL[input.scope]}`));
   doc.setAuthor(safe(input.company));
   doc.setCreator("Konbase");
   doc.setLanguage("en-GB");
@@ -265,11 +268,18 @@ export async function buildReport(input: ReportInput): Promise<Uint8Array> {
   };
 
   newPage(true);
-  text("RFI report", M, y - 20, 27, bold);
-  text(`${SCOPE_LABEL[input.scope]}  ·  ${DEPTH_LABEL[input.depth]}`, M, y - 40, 13, regular, MUTED);
-  y -= 56;
+  if (input.single) {
+    text(`RFI ${input.rfis[0]?.ref ?? ""}`, M, y - 20, 27, bold);
+    text(DEPTH_LABEL.full, M, y - 40, 13, regular, MUTED);
+    y -= 60;
+  } else {
+    text("RFI report", M, y - 20, 27, bold);
+    text(`${SCOPE_LABEL[input.scope]}  ·  ${DEPTH_LABEL[input.depth]}`, M, y - 40, 13, regular, MUTED);
+    y -= 56;
+  }
 
-  // Totals for the whole project.
+  // Totals for the whole project, not on a single RFI.
+  if (!input.single) {
   const counts = rfiCounts(input.rfis, today);
   const tiles: [string, number, string, RfiStatus][] = [
     ["Open", counts.open, "Includes overdue", "open"],
@@ -286,6 +296,7 @@ export async function buildReport(input: ReportInput): Promise<Uint8Array> {
     if (sub) text(sub, lx, y - 38, 8.5, regular, TONE[s].dark);
   });
   y -= 76;
+  }
 
   const thumbs = new Map<string, PDFImage>();
   for (const [path, bytes] of input.thumbs ?? []) if (bytes) thumbs.set(path, await doc.embedJpg(bytes));
@@ -437,3 +448,69 @@ export async function buildReport(input: ReportInput): Promise<Uint8Array> {
 
 export const reportFileName = (project: string, scope: ReportScope, today: string) =>
   `${project} - RFI report - ${{ all: "All", open: "Open", overdue: "Overdue" }[scope]} - ${fmtDay(today, today, true)}.pdf`.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-");
+
+const clean = (t: string) => t.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-").replace(/\s+/g, " ").trim().slice(0, 80) || "Untitled";
+
+async function getBytes(url: string, tries = 3): Promise<Uint8Array> {
+  let last: unknown = null;
+  for (let i = 0; i < tries; i++) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`Download failed: ${res.status}`);
+      return new Uint8Array(await res.arrayBuffer());
+    } catch (e) {
+      last = e;
+      if (i < tries - 1) await new Promise((r) => setTimeout(r, 1000 * 2 ** i));
+    }
+  }
+  throw last;
+}
+
+/**
+ * Download one RFI, the same way as one mark: a ZIP with the RFI as a PDF (every detail, the full trail,
+ * small pictures) and every attached file, named after its update, in a Files folder.
+ *   {project} - {ref}.zip
+ *     {ref} - RFI.pdf
+ *     Files/Update 2 - Gully.jpg
+ */
+export async function buildRfiZip(input: Omit<ReportInput, "scope" | "depth" | "single" | "thumbs">): Promise<{ blob: Blob; fileName: string }> {
+  const r = input.rfis[0];
+  const one: ReportInput = { ...input, scope: "all", depth: "full", single: true };
+  const thumbs = await loadThumbs(one, new Map());
+  const pdf = await buildReport({ ...one, thumbs });
+
+  const files = (input.data[r.id] ?? []).flatMap((u) => u.files.map((f) => ({ ...f, no: u.number })));
+  const urls = files.length ? await signedUrls("files", files.map((f) => f.path)) : {};
+
+  const chunks: Uint8Array[] = [];
+  let failed: unknown = null;
+  let finish: () => void = () => {};
+  const done = new Promise<void>((res) => (finish = res));
+  const zip = new Zip((err, chunk, final) => {
+    if (err) failed = err;
+    else chunks.push(chunk);
+    if (final || err) finish();
+  });
+  const add = (path: string, data: Uint8Array) => {
+    const entry = new ZipPassThrough(path);
+    entry.mtime = new Date();
+    zip.add(entry);
+    entry.push(data, true);
+  };
+  add(`${clean(r.ref)} - RFI.pdf`, pdf);
+  const used = new Set<string>();
+  for (const f of files) {
+    const dot = f.name.lastIndexOf(".");
+    const base = clean(`Update ${f.no} - ${dot > 0 ? f.name.slice(0, dot) : f.name}`);
+    const ext = dot > 0 ? f.name.slice(dot) : "";
+    let name = `${base}${ext}`;
+    for (let n = 2; used.has(name.toLowerCase()); n++) name = `${base} (${n})${ext}`;
+    used.add(name.toLowerCase());
+    add(`Files/${name}`, await getBytes(urls[f.path]));
+  }
+  zip.end();
+  await done;
+  if (failed) throw failed;
+  return { blob: new Blob(chunks as BlobPart[], { type: "application/zip" }), fileName: `${clean(`${input.project} - ${r.ref}`)}.zip` };
+}
+

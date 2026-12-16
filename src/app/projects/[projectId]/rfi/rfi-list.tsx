@@ -8,8 +8,9 @@ import type { Tree } from "@/lib/tree";
 import { createClient } from "@/lib/supabase/client";
 import { removeStoredFiles, rfiStoredPaths } from "@/lib/rfi-files";
 import { NewRfi, RfiPanel } from "./rfi-panel";
-import { D, Icon, StatusPill, btnPrimary, btnSecondary } from "./rfi-ui";
+import { Icon, StatusPill, btnSecondary } from "./rfi-ui";
 import { RfiReport } from "./rfi-report";
+import { AddButton } from "@/components/add-button";
 import {
   PRIORITY_LABEL,
   RFI_COLUMNS,
@@ -163,7 +164,7 @@ export function RfiList({ nav, companyId, projectId, tree, rfis: given, people, 
   return (
     <AppShell nav={nav} companyId={companyId} projectId={projectId} active="rfi" tree={tree} canEdit={canEdit} isAdmin={isAdmin} rfiCounts={counts}>
       <div className="flex grow">
-      <div className="@container flex min-w-0 grow flex-col px-5 pb-28 lg:px-7 lg:pt-7 lg:pb-10">
+      <div className="@container flex min-w-0 grow flex-col px-5 pb-28 lg:px-7 lg:pt-7 lg:pb-28">
         <div className="mt-[22px] flex flex-wrap items-center gap-x-3 gap-y-3.5 lg:mt-0">
           <h1 className="mr-auto text-[32px] leading-tight font-extrabold tracking-[-0.8px] lg:text-[34px]">
             RFI <span className="font-semibold text-muted">{label}</span>
@@ -188,15 +189,7 @@ export function RfiList({ nav, companyId, projectId, tree, rfis: given, people, 
               <Icon d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6" /> Report
             </button>
           ) : null}
-          {canEdit ? (
-            <button
-              type="button"
-              onClick={startAdding}
-              className={`${btnPrimary} fixed right-5 bottom-[max(env(safe-area-inset-bottom),20px)] z-30 h-btn px-6 text-base shadow-[0_8px_24px_rgba(26,25,23,0.28)] lg:static lg:z-auto lg:h-12 lg:px-5 lg:text-[15px] lg:shadow-none`}
-            >
-              <Icon d={D.plus} w={2.6} /> RFI
-            </button>
-          ) : null}
+
         </div>
 
         {/* Phones: the views as chips with their counts */}
@@ -332,6 +325,8 @@ export function RfiList({ nav, companyId, projectId, tree, rfis: given, people, 
       ) : open ? (
         <RfiPanel
           key={open.id}
+          company={company?.name ?? ""}
+          project={projectName}
           projectId={projectId}
           me={me}
           onPosted={({ body, at, count }) => setRfis((list) => list.map((x) => (x.id === open.id ? { ...x, latestBody: body, latestAt: at, updateCount: count } : x)))}
@@ -348,6 +343,9 @@ export function RfiList({ nav, companyId, projectId, tree, rfis: given, people, 
         />
       ) : null}
       </div>
+      {canEdit && !narrow ? (
+        <AddButton word="RFI" label="Add an RFI" onClick={startAdding} className="fixed right-5 bottom-[max(env(safe-area-inset-bottom),20px)] z-30 lg:right-7 lg:bottom-7" />
+      ) : null}
       {reporting ? (
         <RfiReport company={company?.name ?? ""} project={projectName} rfis={rfis} people={people} today={today} start={view} onClose={() => setReporting(false)} />
       ) : null}

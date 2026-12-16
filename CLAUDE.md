@@ -31,7 +31,7 @@ A fresh build. Nothing is carried over from the old Lovable version: no code, no
 ## Rules that matter
 
 - **Marks are stored in PDF page coordinates (PDF user space), never screen pixels.** Zoom, pan, rotate and screen size must never move a mark relative to the drawing.
-- Status is a two-way switch: `in_progress` or `done`. The user can change it any time. Nothing (files, photos) is required first.
+- Status has two values, `in_progress` or `done`, picked from the status pill (see "Same everywhere"). The user can change it any time. Nothing (files, photos) is required first.
 - Status sets the colour. In progress: orange #F08A3E fill at about 50%, dashed outline. Done: green #2E9D5B fill at about 42%, solid outline, tick on the label. Users do not pick colours.
 - A new mark's name is suggested from the layer: next number after the highest existing one (Pour 6 exists, suggest Pour 7). The user can overwrite it.
 - Adding a mark from inside a layer takes the markup and layer automatically. Never ask "what are you marking?".
@@ -40,6 +40,17 @@ A fresh build. Nothing is carried over from the old Lovable version: no code, no
 - UK English in all copy. No em dashes, no emojis.
 - Photos and files go to Supabase Storage in private buckets, served with signed URLs.
 - Uploads must survive a poor site signal: compress photos on the device before upload (long edge about 2000px), show progress, retry on failure.
+
+### Same everywhere (agreed 16 Dec 2026)
+
+Every feature (Markups, RFI and any added later) uses the same controls for the same jobs. Reuse them; never build a one-off.
+
+- **Status**: `StatusPick` (`src/components/status-pick.tsx`). A coloured pill; tap it for a small menu of the statuses, the current one ticked. Can view sees the pill only.
+- **Add the main thing**: `AddButton` (`src/components/add-button.tsx`). + and one word (+ Mark, + RFI), indigo, floating at the bottom right on phones and desktop.
+- **Add files**: `AddFiles` (`src/components/add-files.tsx`). One round + with Take photo (phones), Upload a file, Paste from clipboard. Ctrl+V and dropping files also work.
+- **Download one item**: Download and Delete side by side at the bottom of its card. Download gives a ZIP: the item as a PDF plus its files in folders. Delete asks "Delete X?" with Delete for good / Keep it.
+- **Report**: a Report button in the page header, preview first, then Download (PDF) and Copy (plain text).
+- Small menus are `DotsMenu` (`src/components/dots-menu.tsx`).
 
 ### RFI rules
 

@@ -6,6 +6,7 @@ import { readClipboardImages, usePastedImages } from "@/lib/paste";
 import { signedUrls } from "@/lib/storage";
 import { getQueueSnapshot, getServerQueueSnapshot, itemUrl, subscribeQueue } from "@/lib/upload-queue";
 import { RFI_ACCEPT, isPhoto, queueRfiFiles, rfiFileType } from "@/lib/rfi-files";
+import { AddFiles } from "@/components/add-files";
 import { PhotoViewer } from "../markups/[markupId]/photo-viewer";
 import { D, Icon, btnPrimary, btnSecondary } from "./rfi-ui";
 
@@ -89,7 +90,6 @@ export function Trail({
   const [note, setNote] = useState<string | null>(null);
   const [viewer, setViewer] = useState<{ photos: { id: string; url: string | null }[]; index: number } | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
-  const pick = useRef<HTMLInputElement>(null);
   const queue = useSyncExternalStore(subscribeQueue, getQueueSnapshot, getServerQueueSnapshot);
 
   const add = (list: File[]) => {
@@ -252,25 +252,7 @@ export function Trail({
               ) : null}
             </div>
             <div className="mt-2 flex gap-1.5 lg:gap-2">
-              <button type="button" onClick={paste} className={`${btnSecondary} h-11 !gap-1.5 !px-3 lg:!px-3.5`}>
-                <Icon d="M8 4H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-1M9 3h6v3H9z" /> Paste
-              </button>
-              <button type="button" onClick={() => pick.current?.click()} className={`${btnSecondary} h-11 !gap-1.5 !px-3 lg:!px-3.5`}>
-                <Icon d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" /> Upload
-              </button>
-              <input
-                ref={pick}
-                type="file"
-                multiple
-                accept={RFI_ACCEPT}
-                className="sr-only"
-                tabIndex={-1}
-                aria-hidden="true"
-                onChange={(e) => {
-                  add([...(e.target.files ?? [])]);
-                  e.target.value = "";
-                }}
-              />
+              <AddFiles label="Add a file" accept={RFI_ACCEPT} onFiles={add} onPaste={() => void paste()} />
               <button type="button" onClick={save} disabled={!ready || busy} className={`${btnPrimary} ml-auto h-11 !gap-1.5 !px-3.5 lg:!px-4`}>
                 <Icon d={D.tick} w={2.8} /> Save
               </button>

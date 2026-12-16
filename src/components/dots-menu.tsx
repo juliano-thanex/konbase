@@ -2,16 +2,30 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
-export type DotsItem = { label: string; icon: string; onClick: () => void };
+/** icon: a stroke path. swatch: a colour class for a round dot instead (status menus). checked: shows a tick. */
+export type DotsItem = { label: string; icon?: string; swatch?: string; checked?: boolean; onClick: () => void };
 
 /**
  * A dots button that opens a small floating card with a list of actions.
  * Click anywhere else, scroll, or press Escape to close it. Picking an action closes it too.
  * `trigger` swaps the dots for another button (for example a + that offers Upload or Paste).
  */
-export function DotsMenu({ label, items, big, trigger }: { label: string; items: DotsItem[]; big?: boolean; trigger?: { className: string; content: ReactNode } }) {
+export function DotsMenu({
+  label,
+  items,
+  big,
+  trigger,
+  align = "right",
+}: {
+  label: string;
+  items: DotsItem[];
+  big?: boolean;
+  trigger?: { className: string; content: ReactNode };
+  /** Which edge of the button the card lines up with. Left for buttons near the left edge, like a status pill. */
+  align?: "left" | "right";
+}) {
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
+  const [pos, setPos] = useState<{ top: number; right?: number; left?: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const card = useRef<HTMLDivElement>(null);
 
@@ -21,8 +35,12 @@ export function DotsMenu({ label, items, big, trigger }: { label: string; items:
     const r = btn.current.getBoundingClientRect();
     const h = card.current?.offsetHeight ?? items.length * 48 + 12;
     const below = r.bottom + 6 + h < window.innerHeight - 8;
-    setPos({ top: below ? r.bottom + 6 : Math.max(8, r.top - 6 - h), right: Math.max(8, window.innerWidth - r.right) });
-  }, [open, items.length]);
+    const top = below ? r.bottom + 6 : Math.max(8, r.top - 6 - h);
+    if (align === "left") {
+      const w = card.current?.offsetWidth ?? 200;
+      setPos({ top, left: Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) });
+    } else setPos({ top, right: Math.max(8, window.innerWidth - r.right) });
+  }, [open, items.length, align]);
 
   useEffect(() => {
     if (!open) return;
@@ -69,20 +87,30 @@ export function DotsMenu({ label, items, big, trigger }: { label: string; items:
           role="menu"
           aria-label={label}
           className="fixed z-50 flex min-w-[190px] flex-col rounded-[18px] border border-line-soft bg-white p-1.5 shadow-[0_10px_34px_rgba(26,25,23,0.18)]"
-          style={pos ? { top: pos.top, right: pos.right } : { visibility: "hidden", top: 0, right: 0 }}
+          style={pos ? pos : { visibility: "hidden", top: 0, right: 0 }}
         >
           {items.map((it) => (
             <button
               key={it.label}
               type="button"
-              role="menuitem"
+              role={it.checked === undefined ? "menuitem" : "menuitemradio"}
+              aria-checked={it.checked}
               onClick={() => { setOpen(false); it.onClick(); }}
               className="flex h-12 items-center gap-3 rounded-xl px-3 text-left text-[15px] font-bold text-ink hover:bg-paper"
             >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-indigo">
-                <path d={it.icon} />
-              </svg>
-              {it.label}
+              {it.swatch ? (
+                <span aria-hidden="true" className={`size-3.5 shrink-0 rounded-full ${it.swatch}`} />
+              ) : it.icon ? (
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-indigo">
+                  <path d={it.icon} />
+                </svg>
+              ) : null}
+              <span className="grow">{it.label}</span>
+              {it.checked ? (
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-label="Current" className="shrink-0 text-indigo">
+                  <path d="M5 12l5 5L20 7" />
+                </svg>
+              ) : null}
             </button>
           ))}
         </div>

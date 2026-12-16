@@ -4,6 +4,9 @@ import { prepareImage, type PhotoStamp } from "@/lib/images";
 import { enqueue, type QueueItem } from "@/lib/upload-queue";
 import { extOf } from "@/lib/storage";
 
+/** What a mark's documents can be: a PDF or a photo of the paper copy. */
+export const DOC_ACCEPT = "application/pdf,.pdf,image/*";
+
 /** Suggested document names (CLAUDE.md). */
 export const DOC_NAMES = ["QA form", "Cube results", "Delivery ticket"];
 
