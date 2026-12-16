@@ -143,3 +143,49 @@ Pre-launch review (15 Dec 2026, migration `20261215130000_pre_launch_hardening`)
 ### Folders are admin only (16 Dec 2026)
 
 Migration `20261216150000_admins_add_folders`: adding a folder now needs `private.is_owner(project_id)`, the same as renaming, moving and deleting. Members can still read folders.
+
+## RFI (16 Dec 2026)
+
+Migrations `20261216190000_rfis`, `20261216200000_rfi_priority` and `20261216210000_files_office_types`.
+
+### rfis
+- id uuid pk
+- project_id uuid references projects on delete cascade. Never changes.
+- ref text not null, 1 to 30 characters. Unique per project, ignoring case and outer spaces (error 23505).
+- subject text not null, 1 to 200
+- description text, up to 5000
+- with_party text, 1 to 60 or null: who owes the answer
+- priority text, `high` | `medium` | `low` or null
+- issued_on date not null, required_on date, closed_on date (not before issued_on, error 23514)
+- created_by, created_at set by the database; updated_at set on every change
+
+No status or days column: both are worked out from the dates and the UK date (`src/lib/rfi.ts`).
+
+### rfi_updates
+- id uuid pk
+- rfi_id uuid references rfis on delete cascade. Never changes.
+- number int, set by a trigger (one past the highest on that RFI), unique per RFI. Never changes.
+- body text not null default '', up to 5000. Empty when the update is files only.
+- edited_at timestamptz, set by the trigger when the body changes
+- created_by, created_at set by the database
+
+### rfi_files
+- id uuid pk
+- update_id uuid references rfi_updates on delete cascade. Never changes.
+- name text not null, 1 to 200
+- storage_path text not null, `{project_id}/rfi/{rfi_id}/{update_id}/{file id}.{ext}`, in the `files` bucket. Must be inside the same project.
+- mime_type text, size_bytes bigint
+- created_by, created_at set by the database
+
+### View
+`rfi_list` (security invoker): every `rfis` column plus `update_count`, `latest_body` and `latest_at` (the newest update). Feeds the list and its Note column.
+
+### Access
+- Members read RFIs, updates and files.
+- Can mark (`private.can_edit`) adds and changes RFIs and adds updates.
+- Only the author edits an update (`created_by = auth.uid()`), and only while they can still edit the project.
+- Files go only on your own update.
+- Admins (`private.is_owner`) delete RFIs, updates and files. The app reads the stored paths first, deletes the RFI (cascades remove its updates and file rows), then removes the stored files.
+
+### Storage
+The private `files` bucket also takes Word (.doc, .docx), Excel (.xls, .xlsx), AutoCAD (.dwg) and emails (.msg, .eml), as well as PDFs and pictures. The app picks the type from the file ending, since browsers often give none for DWG and Outlook files.

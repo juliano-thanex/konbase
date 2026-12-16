@@ -1,7 +1,9 @@
 # Konbase spec — agreed 10/12/2026
 
-## The app's only job
+## The app's jobs
 Upload a drawing as a PDF, mark up progress on it, and keep each mark's photos and files (QA forms, cube results, delivery tickets and so on) in one place.
+
+Since 16 Dec 2026, also track each project's RFIs (requests for information) and report them. See "RFI" at the end.
 
 ## Structure
 Project > Markup (an uploaded drawing page with the user's own free-text reference, e.g. "Block A Level 2") > Layers > Marks.
@@ -121,3 +123,59 @@ Project > Markup (an uploaded drawing page with the user's own free-text referen
 - **Manage drawings:** listed one under another as rows, not side by side.
 - **Markups in the side menu:** tapping Markups opens and closes the folder tree (remembered on the device). It has no dots. Admins add a top folder with **+ Folder** under the last folder, on the side menu and on the phone's Markups page.
 - **Photo stamp:** lines in order: project and address, date and time, location, layer and mark on one row, then the note at the bottom (BUG-007). A rename does not change photos already taken (BUG-008, decided 16 Dec 2026). The note wraps within the left half of the photo (up to 5 lines) so it never runs into the logo. The Konbase logo is bigger (two lines tall) and sits bottom right.
+
+## RFI (agreed 16 Dec 2026)
+
+Why: RFIs were tracked in Excel. The information was right but slow to keep and to report. The tracker does two jobs quickly: tracking RFIs and reporting them. It matches the rest of Konbase, and each button is a symbol and one word.
+
+### Side menu
+- **RFI** is a main item below Markups, with a speech-bubble icon. It opens and closes like Markups (remembered on the device) and shows live counts: **All**, **Overdue**, **Open**, **Closed**.
+- On phones, RFI is the third tab next to Dashboard and Markups, and the views are chips with their counts.
+
+### Status
+- Worked out from the dates, never typed. **Closed**: has a closed date. **Overdue**: not closed and past the required date (UK date). **Open**: everything else not closed; with no required date it stays Open; due today is still Open.
+- The Open view and Open report include overdue RFIs, which keep their Overdue status.
+- **Days open**: from the issued date to today, or to the closed date once closed.
+- Colours: Overdue red, Open orange, Closed green. Row tints stay light.
+
+### List
+- Columns: Ref, Subject, Description, With, Priority, Issued, Required, Closed, Days, Status, Note. Narrower screens drop columns: With and Priority first, then Description. Description is left out when no RFI on the project has one.
+- Note shows the latest update and its date, cut to two lines.
+- **Search** matches the ref, subject, description, With, priority and latest note, words in any order. **Sort** by any column (tap again to reverse, a third time to go back to the default). Default order: overdue, open, closed, oldest first in each.
+- On phones each RFI is a card: ref, status, days, subject, dates, then the latest note.
+- Clicking an RFI opens it in a side panel, so the place in the list is kept, and the list narrows to Ref, Subject, Days and Status. The open RFI is in the address (`?rfi=`), and Back closes it. On phones the panel fills the screen.
+
+### Add an RFI
+- **+ RFI** (Can mark and admins). Ref, Subject and Issued are needed. The next ref is suggested: one past the highest number in the series of the most recently issued RFI (AC-025 gives AC-026), and it can be changed. A ref already used on the project is refused.
+- Issued defaults to today and cannot be in the future. Required has **7 days** and **14 days** quick picks.
+- **With** (who owes the answer, with names used before offered), **Priority** (High, Medium, Low, or none) and **Description** (the question) are optional.
+
+### RFI panel
+- Top: back (✕ on desktop), status, days open, then **Close** (sets the closed date to today) or **Reopen**.
+- Ref, subject, dates, With, priority and description: click any to edit; Enter or leaving the field saves, Escape cancels. The closed date can be changed after closing.
+- **Delete RFI** at the bottom (admins only) asks first: "Delete AC-012 and all its updates? This cannot be undone." Its stored files are removed too.
+- Escape closes the panel, except while typing in a box, so a half-written update is never lost.
+
+### Notes trail
+- The update box sits at the top of the trail and stays in view. Type, attach, **Save** (or Ctrl+Enter / Cmd+Enter).
+- Two attachment buttons: **Paste** (a photo or screenshot from the clipboard; Ctrl+V or Cmd+V in the panel also works) and **Upload** (photos and documents). Files can also be dropped anywhere on the panel; a "Drop" outline shows while dragging.
+- Files allowed: PDFs, pictures (JPEG, PNG, WebP, HEIC), Word, Excel, DWG and emails (.msg, .eml). Anything else is turned away before Save with a message.
+- An update can be text only, files only, or both.
+- Updates are numbered; the latest has the highest number and sits on top. Only the latest shows; the rest fold under **Earlier** with a count. Each is its own card: number, who, date and time, text, then attachments.
+- Photos show as thumbnails that open full size (shrunk on the device first, no stamp). Other files show a file symbol and their name, and download when tapped.
+- An update is never replaced. People can edit only their own; an edited update says "edited".
+- Attachments use the offline upload queue, so they upload when the signal comes back; waiting photos show faded with "Uploading".
+
+### Report
+- One **Report** button on the list. Choose **All**, **Open** or **Overdue** (it starts on the view already open; Closed starts on All) and **Latest update** or **Full trail**.
+- The preview shows the real PDF pages. **Download** saves the PDF (on phones, the share sheet); **Copy** gives the same report as plain text for an email.
+- The PDF (A4): company name and project, report date, totals for the project (Open including overdue, Overdue, Closed), then each RFI as a card: number, ref and subject, status, issued, required, closed, days open, With and priority when set, and the description so an outside reader knows the question. Its updates sit inside as numbered cards, latest first. Photos show as small pictures; other files are listed by name. A card that does not fit carries on to the next page. Footer: "Made with Konbase" and page numbers.
+- Every note can be sent; there are no internal notes.
+- No company logo yet (decided 16 Dec 2026); the company name stands in.
+
+### Access
+- Can view: looks and reports only. Can mark: adds, edits, closes and reopens RFIs, and adds updates. Admins: also delete RFIs.
+
+### Crayford register
+- The "216 - Crayford" project was filled from the Excel register on 16 Dec 2026: 75 RFIs and 77 updates. The Excel had no block or description columns; Block was dropped, and Priority was added instead of a category.
+

@@ -2,7 +2,9 @@
 
 Konbase is a construction progress markup app. A user uploads a drawing as a PDF, marks up progress on it (pours, columns, walls, stairs, drainage, services), and keeps each mark's photos and files (QA forms, cube results, delivery tickets) in one place.
 
-That is the whole job of the app. Do not add features beyond `docs/spec.md` without asking.
+Each project also has an **RFI tracker** (added 16 Dec 2026): a register of requests for information with a trail of updates and a report to send. See "RFI" in `docs/spec.md`.
+
+Those are the app's two jobs. Do not add features beyond `docs/spec.md` without asking.
 
 - Domain: konbase.com
 - Installed on phones as a PWA, and used on desktop in the browser.
@@ -39,6 +41,14 @@ A fresh build. Nothing is carried over from the old Lovable version: no code, no
 - Photos and files go to Supabase Storage in private buckets, served with signed URLs.
 - Uploads must survive a poor site signal: compress photos on the device before upload (long edge about 2000px), show progress, retry on failure.
 
+### RFI rules
+
+- An RFI's status is worked out from its dates, never stored: Closed if it has a closed date, Overdue if not closed and the required date is before today (UK date), otherwise Open. Due today is still Open. Days open run from issued to today, or to the closed date.
+- The Open view and report include overdue RFIs. Default order: overdue, open, closed, oldest first in each.
+- Updates are numbered and never replaced. People edit only their own; an edited update says "edited". Both are enforced in the database.
+- Can view only looks. Can mark adds, edits, closes and reopens RFIs and adds updates. Only admins delete an RFI.
+- RFI attachments go through the same offline upload queue as mark photos (`src/lib/upload-queue.ts`, `table: "rfi_files"`), into the `files` bucket under `{project}/rfi/{rfi}/{update}/`.
+
 ## Build order
 
 1. Project setup: Next.js, Tailwind with the brand tokens, Supabase client, PWA manifest and icons from `public/logo.svg`.
@@ -53,7 +63,9 @@ A fresh build. Nothing is carried over from the old Lovable version: no code, no
 10. Offline queue for photos taken with no signal.
 11. Deploy to Vercel and connect konbase.com.
 
-Later, not now: exports and progress reports.
+Later, not now: exports and progress reports for markups.
+
+The RFI tracker was built after this order, on branch `feat/rfi`, in six steps: migration; side menu and list; add, panel, edit, close and reopen; notes trail with attachments; report; phone and desktop check.
 
 ## Ways of working
 
