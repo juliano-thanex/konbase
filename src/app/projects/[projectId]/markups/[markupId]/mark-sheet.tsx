@@ -9,6 +9,8 @@ import { ButtonDots } from "@/components/loading-logo";
 import { ErrorText } from "@/components/ui";
 import { StatusSwitch } from "./status-switch";
 import { DocRows, FileIcon } from "./mark-form";
+import { DotsMenu, ICONS } from "@/components/dots-menu";
+import { readClipboardImages, usePastedImages } from "@/lib/paste";
 import { DownloadIcon } from "./download-panel";
 import { PhotoViewer } from "./photo-viewer";
 import { pendingDocs, pendingPhotos, queueUploads, photoStamp, type PendingDoc } from "./uploads";
@@ -65,6 +67,16 @@ export function MarkSheet({
   const [cameraOpen, setCameraOpen] = useState(false);
   const library = useRef<HTMLInputElement>(null);
   const docInput = useRef<HTMLInputElement>(null);
+  // Pictures from the clipboard (BUG-005): Ctrl+V or Cmd+V, or the Paste button.
+  const addPasted = (files: File[]) => { setError(null); setDocs((d) => [...d, ...pendingDocs(files)]); };
+  async function pasteDocs() {
+    const got = await readClipboardImages();
+    if (got === null) return setError("Konbase could not read the clipboard. Copy the picture again and tap Paste, or press Ctrl+V.");
+    if (!got.length) return setError("There is no picture to paste. Copy a screenshot or picture first.");
+    addPasted(got);
+  }
+  usePastedImages(addPasted, canEdit);
+
   const queue = useSyncExternalStore(subscribeQueue, getQueueSnapshot, getServerQueueSnapshot);
   const where = { projectId, markupId, markId: mark.id };
 
@@ -282,9 +294,14 @@ export function MarkSheet({
         count={files === null ? "Loading" : String(allFiles.length)}
         action={
           canEdit ? (
-            <button type="button" aria-label="Add a document" title="Add a document" onClick={() => docInput.current?.click()} className={`${roundBtn} border-2 border-line bg-white text-ink hover:border-indigo`}>
-              <Glyph d="M12 5v14M5 12h14" />
-            </button>
+            <DotsMenu
+              label="Add a document"
+              trigger={{ className: `${roundBtn} border-2 border-line bg-white text-ink hover:border-indigo`, content: <Glyph d="M12 5v14M5 12h14" /> }}
+              items={[
+                { label: "Upload a file", icon: ICONS.upload, onClick: () => docInput.current?.click() },
+                { label: "Paste from clipboard", icon: ICONS.paste, onClick: () => void pasteDocs() },
+              ]}
+            />
           ) : null
         }
       >

@@ -38,7 +38,7 @@ Project > Markup (an uploaded drawing page with the user's own free-text referen
 - A drawing's free-text reference is called its **Location** (Block A Level 2, Drainage sheet 1). Stored in `markups.reference`.
 - A mark's name is its **Reference** (Column 4, Pour 7, FC-12). Unique within one layer of one drawing; the location makes it unique across the project.
 - Adding a mark: draw, then three short steps: 1 Reference (with status, date, optional note), 2 Photos, 3 Documents. Only the reference is needed; photos and documents can be skipped.
-- Opening a mark shows the **Mark card** with sections: Reference, Status, Photos, Documents. Photos and documents can be added straight from the card.
+- Opening a mark shows the **Mark card** with sections: Reference, Status, Photos, Documents. Photos and documents can be added straight from the card. A document can be a picked file (PDF or photo) or a **pasted picture**, for example a screenshot of cube results or a copy from Bluebeam: press Ctrl+V or Cmd+V on the Mark card or in step 3, or pick Paste from clipboard under + (Add a document in step 3). The picture shows as a preview with the same name choices before it is saved, and goes through the same offline-safe upload. Pasting text into a name or note works as normal (16 Dec 2026, BUG-005).
 - The current layer is always shown on the drawing as a floating pill; one tap lists the layers to switch. While drawing it shows the layer the mark is going on.
 - Dates are picked from a big calendar with Today and Yesterday buttons.
 - Team (people and access) lives under the profile button, not beside the markups.
@@ -110,7 +110,7 @@ Project > Markup (an uploaded drawing page with the user's own free-text referen
 - **Opening a mark** (tap it on the drawing, or pick it in the side tree) opens the mark on its own page: a back arrow to the layer, the drawing zoomed to that mark with only that mark shown, then its details. Back, or picking a layer, returns to the drawing.
 - **Side tree highlight:** only the exact place you are is highlighted in deep indigo: the mark if one is open, otherwise the layer. Folders are not highlighted.
 - **Dots menus** (folders and Markups) open a small floating card with a list: Folder, Move, Manage. Tap outside or pick one and it closes.
-- **Mark card:** Photos has two round icon buttons in its header (camera with + to take photos, gallery with + to add from the phone or computer). Documents has a round + button. Download and Delete sit side by side with one word each.
+- **Mark card:** Photos has two round icon buttons in its header (camera with + to take photos, gallery with + to add from the phone or computer). Documents has one round + button that offers Upload a file or Paste from clipboard. Download and Delete sit side by side with one word each.
 - **Desktop layer view:** no right panel. The drawing uses the full width and **+ Mark** floats at its bottom right. The right panel only appears while drawing, naming or editing a mark.
 - **Dots are for admins only.** Only admins see the dots on Markups and on folders (Folder, Move, Manage). Editors and viewers see the tree and open layers and marks; editors still add marks, photos and documents.
 - **Moving or renaming a folder** keeps everything inside it as it is: sub-folders, drawings, layers and marks. The app also updates each drawing's reference to the new path (A1 - LEVEL 7 moved under BLOCK A becomes BLOCK A - A1 - LEVEL 7), so photo stamps and downloads show the new place.
