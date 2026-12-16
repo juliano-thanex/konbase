@@ -13,7 +13,7 @@ Project > Markup (an uploaded drawing page with the user's own free-text referen
 
 ## Screens (see design/)
 - Loading: logo with the three dots rotating.
-- Sign in: work email, magic link, or "I have a 6-digit code". Tip to add to home screen.
+- Sign in: work email, magic link, or "I have an 8-digit code" (Supabase sends 8 digits; the code step shows when the email was sent, and the email shows the code in a box that selects in one tap). Tip to add to home screen.
 - **Staying up to date (16 Dec 2026, BUG-009):** when the app comes back to the front after 15 seconds or more away, or the signal comes back, it loads the latest marks, photos and documents in place, without closing the app. It waits while someone is drawing or changing a mark, typing in a field, making a download or still uploading, and catches up as soon as they finish. It also checks whether a new version of Konbase is out and, if so, shows "New version, tap to update" at the top; tapping it reloads the app. It never reloads by itself.
 - Projects: project cards (markups count, done, in progress). New project button.
 - New project: name, optional location. Then straight to adding a drawing.

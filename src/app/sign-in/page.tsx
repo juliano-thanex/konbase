@@ -24,24 +24,32 @@ export default function SignInPage() {
           <span className="text-[28px] font-extrabold tracking-[-0.5px]">Konbase</span>
         </div>
         <div className="grow" />
-        <h1 className="max-w-[600px] text-[52px] leading-[1.05] font-extrabold tracking-[-1.5px]">
-          One reference on the drawing, the mark and every photo.
+        <h1 className="max-w-[600px] text-[50px] leading-[1.05] font-extrabold tracking-[-1.5px]">
+          Every pour, column and wall, with its proof in one place.
         </h1>
         <p className="mt-6 max-w-[540px] text-[19px] leading-normal text-[#DCDDF7]">
-          Quality checks now ask for drawings and photos that show the same reference for each element. Konbase does that for you.
+          Site photos get lost in camera rolls and WhatsApp chats, and QA forms in a pile of paper. Konbase keeps them on the drawing, under the same reference, so the proof is there when someone asks.
         </p>
-        <ol className="mt-9 flex max-w-[540px] flex-col gap-3">
+        <ul className="mt-9 flex max-w-[540px] flex-col gap-3">
           {[
-            "Mark the element on the drawing and give it a reference, like C12.",
-            "Take the photos. Each one is stamped with the date, the location and C12.",
-            "Keep the QA forms and delivery tickets on the same mark, ready to show the client.",
-          ].map((t, i) => (
-            <li key={t} className="flex items-start gap-3.5 rounded-[18px] bg-cream/10 px-4 py-3 text-[16px] leading-snug font-semibold">
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-orange text-sm font-extrabold text-ink">{i + 1}</span>
-              {t}
+            ["See progress at a glance", "Orange is in progress, green is done, right on the drawing."],
+            ["Photos that prove it", "Each one is stamped with the date, the location and the reference, like C12."],
+            ["Paperwork where you need it", "QA forms, cube results and delivery tickets stay with the mark they belong to."],
+            ["Ready for the client or QA", "Download the marked-up drawing, photos and documents as one folder."],
+          ].map(([title, text]) => (
+            <li key={title} className="flex items-start gap-3.5 rounded-[18px] bg-cream/10 px-4 py-3">
+              <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-orange text-ink" aria-hidden="true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M5 12l5 5L20 7" />
+                </svg>
+              </span>
+              <span className="flex flex-col">
+                <span className="text-[16px] leading-snug font-extrabold">{title}</span>
+                <span className="mt-0.5 text-[15px] leading-snug text-[#DCDDF7]">{text}</span>
+              </span>
             </li>
           ))}
-        </ol>
+        </ul>
         <div className="grow" />
       </aside>
 

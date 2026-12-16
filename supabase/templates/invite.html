@@ -10,8 +10,14 @@
         </h1>
         <p style="margin:0 0 24px;font-size:17px;line-height:1.5;color:#5E5A52">Konbase keeps the drawings, progress, photos and QA forms for your site in one place. Tap Join to get started. No password needed.</p>
         <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email&invite=1" style="display:block;background:#4B4FD6;color:#FFFFFF;font-size:18px;font-weight:700;text-decoration:none;text-align:center;padding:18px 28px;border-radius:999px">Join</a>
-        <p style="margin:28px 0 6px;font-size:15px;color:#5E5A52">Or type this code in Konbase:</p>
-        <p style="margin:0 0 28px;font-size:32px;font-weight:800;letter-spacing:6px;color:#1A1917">{{ .Token }}</p>
+        <p style="margin:28px 0 8px;font-size:15px;color:#5E5A52">Or use this code in Konbase:</p>
+        <!-- Ready to copy: the code alone in its box, no spaces, and one tap or double-click selects all of it. -->
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 8px">
+          <tr><td align="center" style="background:#F2F0EB;border:2px dashed #C9C2B2;border-radius:16px;padding:16px 12px">
+            <span style="font-family:'SF Mono',Menlo,Consolas,'Courier New',monospace;font-size:34px;font-weight:700;letter-spacing:4px;color:#1A1917;-webkit-user-select:all;user-select:all">{{ .Token }}</span>
+          </td></tr>
+        </table>
+        <p style="margin:0 0 28px;font-size:13px;color:#5E5A52;text-align:center">Tap and hold the code to copy it, or double-click it on a computer. Only the newest email works.</p>
       </td></tr>
       <tr><td style="padding:16px 28px 28px;border-top:1px solid #EEE9DF;font-family:Inter,Arial,sans-serif;font-size:13px;line-height:1.5;color:#5E5A52">
         Sent to {{ .Email }}. If you were not expecting this, you can ignore it.
