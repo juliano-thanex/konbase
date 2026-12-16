@@ -9,7 +9,7 @@ import { LINE_WIDTHS, bbox, isUsable, shapesOf, suggestName, toPage, toPdf, type
 import { drawingTrail, sortMarks, type Tree } from "@/lib/tree";
 import { DrawingTree } from "@/components/drawing-tree";
 import { ProjectSideNav } from "@/components/app-shell";
-import { DrawingView, type Item, type Session, type ShownMark } from "./drawing-view";
+import { DrawingView, type Item, type Session, type ShownLabel, type ShownMark } from "./drawing-view";
 import { MarkForm } from "./mark-form";
 import { MarkSheet } from "./mark-sheet";
 import { DownloadIcon, DownloadPanel } from "./download-panel";
@@ -83,6 +83,9 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
   // Every change in a marking session is a step, so Undo walks back one at a time.
   const [history, setHistory] = useState<Session[]>([]);
   const [savingShape, setSavingShape] = useState(false);
+  // Adjusting the selected mark's label on its page (BUG-002): null when not adjusting.
+  // Kept against the mark's id, so opening another mark stops adjusting without an effect.
+  const [labelFor, setLabelFor] = useState<{ id: string; draft: ShownLabel | null } | null>(null);
   const [vp, setVp] = useState<PageViewport | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // Download: null = closed, "choose" = pick what, or straight to one mark.
@@ -109,10 +112,18 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
               status: m.status,
               date: m.pour_date,
               items: shapesOf(m).map((sh) => ({ type: sh.type, pts: toPage(vp, sh.points), text: sh.text ?? null, closed: true, width: sh.width })),
+              label: m.geometry?.label ? { at: toPage(vp, [m.geometry.label.at])[0], size: m.geometry.label.size } : null,
             }))
         : [],
     [vp, layerMarks],
   );
+
+  const labelEditing = !!labelFor && labelFor.id === selectedId;
+  const labelDraft = labelEditing ? labelFor.draft : null;
+  const setLabelDraft = (draft: ShownLabel | null) => setLabelFor((f) => (f ? { ...f, draft } : f));
+  // Start from the saved label if there is one; otherwise DrawingView hands over the automatic place.
+  const setLabelEditing = (on: boolean) =>
+    setLabelFor(on && selectedId ? { id: selectedId, draft: shown.find((m) => m.id === selectedId)?.label ?? null } : null);
 
   // Opening a drawing (even from a shared link) makes this the project Konbase opens next time.
   useEffect(() => rememberProject(projectId), [projectId]);
@@ -172,7 +183,8 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
     const firstText = keep.find((i) => i.type === "text")?.text?.trim() || null;
     const { data, error } = await createClient()
       .from("marks")
-      .update({ geometry: { shapes }, shape_type: keep[0].type, label_text: firstText })
+      // A label someone placed stays where they put it.
+      .update({ geometry: { shapes, ...(mark.geometry?.label ? { label: mark.geometry.label } : {}) }, shape_type: keep[0].type, label_text: firstText })
       .eq("id", mark.id)
       .select()
       .single();
@@ -181,6 +193,27 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
     setMarks((ms) => ms.map((m) => (m.id === mark.id ? (data as Mark) : m)));
     setHistory([]);
     setMode("view");
+  }
+
+  /** Save the label's place and size (or clear them with null), in PDF user space. */
+  async function saveLabel(next: ShownLabel | null) {
+    const mark = selected;
+    if (!mark || !vp) return;
+    setSavingShape(true);
+    const { label: _old, ...rest } = mark.geometry ?? {};
+    void _old;
+    const label = next ? { at: toPdf(vp, [next.at])[0].map((n) => Math.round(n * 100) / 100) as [number, number], size: Math.round(next.size * 100) / 100 } : null;
+    const { data, error } = await createClient()
+      .from("marks")
+      .update({ geometry: label ? { ...rest, label } : rest })
+      .eq("id", mark.id)
+      .select()
+      .single();
+    setSavingShape(false);
+    if (error || !data) return setNotice("Could not save the label. Check your signal and try again.");
+    setMarks((ms) => ms.map((m) => (m.id === mark.id ? (data as Mark) : m)));
+    setLabelEditing(false);
+    setLabelDraft(null);
   }
 
   // A mark picked in the side tree: open its card (full height on phones) and bring it into view.
@@ -509,13 +542,43 @@ export function Workspace({ projectId, projectName, projectSite, markup, preview
         pageW={markup.page_width}
         pageH={markup.page_height}
         previewUrl={previewUrl}
-        marks={shown.filter((m) => m.id === selected.id)}
+        marks={shown.filter((m) => m.id === selected.id).map((m) => (labelEditing ? { ...m, label: labelDraft } : m))}
         selectedId={selected.id}
         focusId={selected.id}
         mode="view"
         onViewport={setVp}
         desktopControls
+        labelEdit={labelEditing ? { id: selected.id, onChange: setLabelDraft } : null}
       />
+      {canEdit ? (
+        <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+          {labelEditing ? (
+            <>
+              <span className="mr-1 hidden rounded-full bg-ink/75 px-3 py-1.5 text-[13px] font-bold text-white sm:inline">Drag the label</span>
+              <button type="button" aria-label="Smaller label" disabled={!labelDraft || savingShape} onClick={() => labelDraft && setLabelDraft({ ...labelDraft, size: labelDraft.size / 1.25 })} className={cropBtn}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M5 12h14" /></svg>
+              </button>
+              <button type="button" aria-label="Bigger label" disabled={!labelDraft || savingShape} onClick={() => labelDraft && setLabelDraft({ ...labelDraft, size: labelDraft.size * 1.25 })} className={cropBtn}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+              </button>
+              {selected.geometry?.label ? (
+                <button type="button" disabled={savingShape} onClick={() => void saveLabel(null)} className={`${cropBtn} w-auto px-3.5 text-[14px] font-bold`}>Reset</button>
+              ) : null}
+              <button type="button" aria-label="Cancel" disabled={savingShape} onClick={() => { setLabelEditing(false); setLabelDraft(null); }} className={cropBtn}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+              </button>
+              <button type="button" disabled={!labelDraft || savingShape} onClick={() => void saveLabel(labelDraft)} className="flex h-11 items-center rounded-full bg-indigo px-4 text-[14px] font-bold text-white shadow-[0_2px_8px_rgba(26,25,23,0.18)] disabled:opacity-60">
+                Save
+              </button>
+            </>
+          ) : (
+            <button type="button" onClick={() => setLabelEditing(true)} className={`${cropBtn} w-auto gap-1.5 px-3.5 text-[14px] font-bold`}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z" /><circle cx="7.5" cy="8.5" r="1.5" /></svg>
+              Label
+            </button>
+          )}
+        </div>
+      ) : null}
     </div>
   ) : null;
   const markPage = selected ? (
@@ -844,3 +907,4 @@ function BackIcon() {
   );
 }
 
+const cropBtn = "flex size-11 items-center justify-center rounded-full border-2 border-line bg-white text-ink shadow-[0_2px_8px_rgba(26,25,23,0.12)] hover:border-indigo disabled:opacity-50";

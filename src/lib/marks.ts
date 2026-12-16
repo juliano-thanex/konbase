@@ -25,7 +25,12 @@ export const LINE_WIDTHS = [
 ] as const;
 export const defaultLineWidth = (longEdge: number) => longEdge * LINE_WIDTHS[1].k;
 /** New marks save `shapes`; the first marks saved `points` for a single shape. */
-export type Geometry = { shapes?: Shape[]; points?: Pt[] };
+/**
+ * Where the reference label sits when someone has moved or resized it (BUG-002): its centre in PDF user space
+ * and its text size in PDF units. Without it the label is placed automatically.
+ */
+export type MarkLabel = { at: Pt; size: number };
+export type Geometry = { shapes?: Shape[]; points?: Pt[]; label?: MarkLabel };
 
 export type Mark = {
   id: string;

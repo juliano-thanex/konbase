@@ -353,9 +353,19 @@ async function markedDrawing(src: PDFDocument, pageNumber: number, marks: MarkRo
       }
     }
     if (all.length) {
-      const b = bbox(all);
       const name = `${m.name}${m.status === "done" ? " (done)" : ""}`;
-      label(page, font, name, [b.x1 + b.w / 2, b.y1 + b.h / 2], lw * 8, turn, colour, true);
+      const saved = m.geometry?.label;
+      if (saved) {
+        // Placed by hand on the drawing (BUG-002): same place and size as on screen.
+        label(page, font, name, saved.at, saved.size, turn, colour, true);
+      } else {
+        // Same size as on screen (1/160 of the long edge). If it would cover the mark, it sits just above it.
+        const size = Math.max(width, height) / 160;
+        const b = bbox(all);
+        const w = font.widthOfTextAtSize(winAnsi(name), size) + size * 0.7;
+        const fits = w <= b.w * 0.9 && size * 1.6 <= b.h * 0.9;
+        label(page, font, name, fits ? [b.x1 + b.w / 2, b.y1 + b.h / 2] : [b.x1 + b.w / 2, b.y2 + size * 1.1], size, turn, colour, true);
+      }
     }
   }
   return out.save();
