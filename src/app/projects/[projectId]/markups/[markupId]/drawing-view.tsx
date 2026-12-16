@@ -11,7 +11,9 @@ import { LoadingLogo } from "@/components/loading-logo";
 export type Item = { type: ShapeType; pts: Pt[]; closed?: boolean; text?: string | null; width?: number };
 
 /** A mark ready to draw. */
-export type ShownMark = { id: string; name: string; status: Status; date: string | null; items: Item[] };
+/** A label someone moved or resized: centre and text size in page units. */
+export type ShownLabel = { at: Pt; size: number };
+export type ShownMark = { id: string; name: string; status: Status; date: string | null; items: Item[]; label?: ShownLabel | null };
 
 /** The shapes drawn so far in this marking session. */
 export type Session = Item[];
@@ -52,10 +54,12 @@ type Props = {
   onEmptyTap?: () => void;
   /** Space taken by floating controls, so the hint and zoom buttons sit clear of them. */
   insets?: { top?: number; bottom?: number };
+  /** Move this mark's label by dragging it (BUG-002). Reports where it is now, in page units. */
+  labelEdit?: { id: string; onChange: (l: ShownLabel) => void } | null;
 };
 
 export function DrawingView(props: Props) {
-  const { pdfPath, pageNumber, pageW, pageH, previewUrl, marks, selectedId, focusId, tool = "box", session = EMPTY, onSession, hideId, onSelect, onViewport, hint, action, desktopControls, locked, focus, onEmptyTap, insets } = props;
+  const { pdfPath, pageNumber, pageW, pageH, previewUrl, marks, selectedId, focusId, tool = "box", session = EMPTY, onSession, hideId, onSelect, onViewport, hint, action, desktopControls, locked, focus, onEmptyTap, insets, labelEdit } = props;
   // A locked session is shown like a drawing in progress, but fingers only pan and zoom.
   const mode = locked ? "view" : props.mode;
   const lineWidth = props.lineWidth ?? defaultLineWidth(Math.max(pageW, pageH));
@@ -228,6 +232,7 @@ export function DrawingView(props: Props) {
     | { kind: "pinch"; d0: number; mx: number; my: number; v: View }
     | { kind: "draw"; start: Pt; sx: number; sy: number; moved: boolean }
     | { kind: "handle"; item: number; index: number; anchor: Pt | null; moved: boolean; sx: number; sy: number }
+    | { kind: "label"; sx: number; sy: number; start: Pt; size: number; moved: boolean }
     | { kind: "tap"; sx: number; sy: number; moved: boolean; v: View };
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<Gesture | null>(null);
@@ -267,6 +272,14 @@ export function DrawingView(props: Props) {
     if (pointers.current.size > 2) return;
 
     const target = e.target as Element;
+    // Dragging a label that is being adjusted.
+    if (labelEdit && target.closest?.("[data-label-drag]")) {
+      const lab = marks.find((m) => m.id === labelEdit.id)?.label;
+      if (lab) {
+        gesture.current = { kind: "label", sx: p.x, sy: p.y, start: lab.at, size: lab.size, moved: false };
+        return;
+      }
+    }
     // Middle mouse button (wheel click) always pans, in any mode.
     if (mode === "view" || (mouse && e.button === 1)) {
       gesture.current = { kind: "pan", sx: p.x, sy: p.y, v: viewRef.current, moved: mode !== "view", target };
@@ -311,6 +324,13 @@ export function DrawingView(props: Props) {
       const s = Math.min(MAX_SCALE, Math.max(fit * 0.5, g.v.s * (d / g.d0)));
       const k = s / g.v.s;
       setView({ s, tx: mx - (g.mx - g.v.tx) * k, ty: my - (g.my - g.v.ty) * k });
+      return;
+    }
+    if (g.kind === "label") {
+      if (!g.moved && Math.hypot(p.x - g.sx, p.y - g.sy) < 3) return;
+      g.moved = true;
+      const s = viewRef.current?.s ?? 1;
+      labelEdit?.onChange({ at: [g.start[0] + (p.x - g.sx) / s, g.start[1] + (p.y - g.sy) / s], size: g.size });
       return;
     }
     if (g.kind === "pan" || g.kind === "tap") {
@@ -464,6 +484,17 @@ export function DrawingView(props: Props) {
   const showSession = drawing || !!locked;
   const visible = marks.filter((m) => !(showSession && m.id === hideId));
   const longEdge = Math.max(pageW, pageH);
+  const plan = v ? planLabels(visible, v, selectedId, longEdge) : new Map<string, LabelSpot>();
+
+  // Adjusting a label that was placed automatically: hand its current place and size over, in page units.
+  const editId = labelEdit?.id;
+  const editHasLabel = !!marks.find((m) => m.id === editId)?.label;
+  const editSpot = editId ? plan.get(editId) : undefined;
+  useEffect(() => {
+    if (!editId || editHasLabel || !editSpot || !v) return;
+    labelEdit?.onChange({ at: [(editSpot.x - v.tx) / v.s, (editSpot.y - v.ty) / v.s], size: editSpot.fs / v.s });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when editing starts on a label with no saved place
+  }, [editId, editHasLabel, !!editSpot]);
 
   // Draw the magnifier from the rendered page.
   useEffect(() => {
@@ -545,10 +576,10 @@ export function DrawingView(props: Props) {
 
       {v
         ? (() => {
-            const plan = planLabels(visible, scr, selectedId, (longEdge / LABEL_PART) * v.s);
             return visible.map((m) => {
               const spot = plan.get(m.id);
               const sel = m.id === selectedId;
+              const dragging = labelEdit?.id === m.id;
               const clickable = showSession ? "pointer-events-none opacity-60" : "cursor-pointer";
               const firstShape = m.items.find((it) => it.type !== "text");
               const notes = m.items.filter((it) => it.type === "text" && it.text);
@@ -568,9 +599,10 @@ export function DrawingView(props: Props) {
                   {firstShape && spot ? (
                     <span
                       data-mark-id={m.id}
+                      data-label-drag={dragging ? "" : undefined}
                       role="button"
-                      aria-label={`${m.name}, ${m.status === "done" ? "done" : "in progress"}`}
-                      className={`absolute flex -translate-x-1/2 -translate-y-1/2 items-center rounded-full bg-white/90 leading-none font-extrabold whitespace-nowrap text-ink shadow-[0_1px_3px_rgba(26,25,23,0.25)] ${clickable}`}
+                      aria-label={dragging ? `Drag to move the ${m.name} label` : `${m.name}, ${m.status === "done" ? "done" : "in progress"}`}
+                      className={`absolute flex -translate-x-1/2 -translate-y-1/2 items-center rounded-full bg-white/90 leading-none font-extrabold whitespace-nowrap text-ink shadow-[0_1px_3px_rgba(26,25,23,0.25)] ${dragging ? "cursor-move touch-none outline-2 outline-offset-4 outline-indigo outline-dashed" : clickable}`}
                       style={{ left: spot.x, top: spot.y, fontSize: spot.fs, padding: `${spot.fs * 0.22}px ${spot.fs * 0.5}px`, gap: spot.fs * 0.25, border: `${Math.max(0.5, spot.fs * 0.1)}px solid ${edge}` }}
                     >
                       {m.name}
@@ -753,29 +785,47 @@ const shapeSize = (type: ShapeType, pts: Pt[]) => {
 };
 
 /**
- * Labels sit in the middle of their mark and are part of the drawing, like its own text: a fixed
- * 1/160 of the page's long edge, so they shrink when zoomed out and grow when zoomed in, never
- * outgrowing the marks. Labels never cover each other; bigger marks win. The selected mark always shows.
+ * Labels are part of the drawing, like its own text: 1/160 of the page's long edge, so they shrink when
+ * zoomed out. Zoomed in they stop growing at LABEL_MAX px, so a small mark such as a column stays visible.
+ * A label that would cover its mark sits just above it instead (BUG-002). A label someone moved or
+ * resized keeps its place and size. Labels never cover each other; bigger marks win, the selected one always shows.
  */
 const LABEL_PART = 160;
+const LABEL_MAX = 15; // screen px
+type LabelSpot = { x: number; y: number; fs: number };
 function planLabels(
-  marks: { id: string; name: string; status: Status; items: { type: ShapeType; pts: Pt[] }[] }[],
-  scr: (pts: Pt[]) => Pt[],
+  marks: { id: string; name: string; status: Status; items: { type: ShapeType; pts: Pt[] }[]; label?: ShownLabel | null }[],
+  v: { s: number; tx: number; ty: number },
   selectedId: string | null | undefined,
-  fs: number,
-): Map<string, { x: number; y: number; fs: number }> {
-  const out = new Map<string, { x: number; y: number; fs: number }>();
-  const cands: { id: string; size: number; x: number; y: number; fs: number; w: number; h: number; sel: boolean }[] = [];
+  longEdge: number,
+): Map<string, LabelSpot> {
+  const out = new Map<string, LabelSpot>();
+  const cands: { id: string; size: number; x: number; y: number; fs: number; w: number; h: number; sel: boolean; fixed: boolean }[] = [];
+  const auto = Math.min((longEdge / LABEL_PART) * v.s, LABEL_MAX);
+  const widthOf = (m: { name: string; status: Status }, fs: number) => (m.name.length * 0.62 + 1.1 + (m.status === "done" ? 1.1 : 0)) * fs;
   for (const m of marks) {
     const shapes = m.items.filter((it) => it.type !== "text" && it.pts.length);
     if (!shapes.length) continue;
     const sel = m.id === selectedId;
     const biggest = shapes.reduce((a, b) => (shapeSize(b.type, b.pts) > shapeSize(a.type, a.pts) ? b : a));
-    const [[x, y]] = scr([labelSpot(biggest.type, biggest.pts)]);
-    const w = (m.name.length * 0.62 + 1.1 + (m.status === "done" ? 1.1 : 0)) * fs;
-    cands.push({ id: m.id, size: shapeSize(biggest.type, biggest.pts), x, y, fs, w, h: fs * 1.5, sel });
+    const size = shapeSize(biggest.type, biggest.pts);
+    if (m.label) {
+      const fs = m.label.size * v.s;
+      cands.push({ id: m.id, size, x: m.label.at[0] * v.s + v.tx, y: m.label.at[1] * v.s + v.ty, fs, w: widthOf(m, fs), h: fs * 1.5, sel, fixed: true });
+      continue;
+    }
+    const fs = auto;
+    const w = widthOf(m, fs), h = fs * 1.5;
+    const [cx, cy] = labelSpot(biggest.type, biggest.pts);
+    const x = cx * v.s + v.tx;
+    let y = cy * v.s + v.ty;
+    // Too big for the mark on screen: put it just above the mark so the shape and the linework under it show.
+    const all = shapes.flatMap((it) => (it.type === "circle" && it.pts.length === 2 ? circleBox(it.pts) : it.pts));
+    const b = bbox(all);
+    if (w > b.w * v.s * 0.9 || h > b.h * v.s * 0.9) y = b.y1 * v.s + v.ty - h / 2 - Math.max(2, fs * 0.25);
+    cands.push({ id: m.id, size, x, y, fs, w, h, sel, fixed: false });
   }
-  cands.sort((a, b) => Number(b.sel) - Number(a.sel) || b.size - a.size);
+  cands.sort((a, b) => Number(b.sel) - Number(a.sel) || Number(b.fixed) - Number(a.fixed) || b.size - a.size);
   const taken: { x: number; y: number; w: number; h: number }[] = [];
   for (const c of cands) {
     const hit = taken.some((t) => Math.abs(c.x - t.x) * 2 < c.w + t.w + 4 && Math.abs(c.y - t.y) * 2 < c.h + t.h + 2);
@@ -784,6 +834,12 @@ function planLabels(
     out.set(c.id, { x: c.x, y: c.y, fs: c.fs });
   }
   return out;
+}
+
+function circleBox(pts: Pt[]): Pt[] {
+  const [cx, cy] = pts[0];
+  const r = Math.hypot(pts[1][0] - cx, pts[1][1] - cy);
+  return [[cx - r, cy - r], [cx + r, cy + r]];
 }
 
 /** Status colours (CLAUDE.md): orange in progress (dashed edge), green done (solid edge). */
