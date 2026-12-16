@@ -8,6 +8,8 @@ import { dayMonth } from "@/lib/marks";
 import type { Tree } from "@/lib/tree";
 import { DrawingTree } from "@/components/drawing-tree";
 import { MarkSpot, type Spot } from "@/components/mark-spot";
+import { rfiHref, type RfiStatus } from "@/lib/rfi";
+import { StatusPill } from "./rfi/rfi-ui";
 
 export type MarkupCard = { id: string; reference: string; layers: string[]; done: number; inProgress: number; previewUrl: string | null };
 export type FeedItem = {
@@ -18,9 +20,13 @@ export type FeedItem = {
   spot: Spot | null;
 };
 
+/** An RFI in the dashboard's Activity: its newest update, or when it was added. */
+export type RfiFeedItem = { id: string; ref: string; subject: string; status: RfiStatus; at: string; updates: number; latest: string | null };
+type RfiHome = { open: number; overdue: number; total: number; feed: RfiFeedItem[] };
+
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-type HomeProps = { nav: Nav; companyId: string; projectId: string; cards: MarkupCard[]; feed: FeedItem[]; tree: Tree; canEdit: boolean; isAdmin: boolean };
+type HomeProps = { rfi?: RfiHome; nav: Nav; companyId: string; projectId: string; cards: MarkupCard[]; feed: FeedItem[]; tree: Tree; canEdit: boolean; isAdmin: boolean };
 
 /** Shared bits for the Dashboard and the Markups list. */
 function useParts(projectId: string) {
@@ -87,14 +93,24 @@ function FirstDrawing({ projectId, canEdit }: { projectId: string; canEdit: bool
   );
 }
 
-/** Dashboard: totals and the latest marks across every drawing, newest first. */
-export function DashboardView({ nav, companyId, projectId, cards, feed, tree, canEdit, isAdmin }: HomeProps) {
+/** Dashboard: marks done and in progress, RFIs open and overdue, then Activity: marks and RFIs together, newest first. */
+export function DashboardView({ rfi, nav, companyId, projectId, cards, feed, tree, canEdit, isAdmin }: HomeProps) {
   const [more, setMore] = useState(false);
   const { markHref, statusPill, thumb, feedMeta } = useParts(projectId);
   const totals = cards.reduce((t, c) => ({ done: t.done + c.done, ip: t.ip + c.inProgress }), { done: 0, ip: 0 });
-  const lastPour = feed.map((f) => f.pourDate).filter((d): d is string => !!d).sort().pop() ?? null;
+  const rfis = rfi ?? { open: 0, overdue: 0, total: 0, feed: [] };
   const where = (f: FeedItem) => (
     <span className="truncate text-[13px] text-muted"><b className="font-bold text-ink">{f.reference}</b> · {f.layerName}</span>
+  );
+  const activity = [
+    ...feed.map((f) => ({ kind: "mark" as const, at: f.at, f })),
+    ...rfis.feed.map((r) => ({ kind: "rfi" as const, at: r.at, r })),
+  ].sort((a, b) => b.at.localeCompare(a.at));
+  const row = "flex items-center gap-3 rounded-[20px] border border-line-soft bg-cream p-3 text-ink no-underline shadow-[0_1px_2px_rgba(26,25,23,0.04)] hover:border-indigo hover:text-ink lg:gap-4 lg:p-3.5";
+  const chevron = (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="hidden shrink-0 text-muted lg:block">
+      <path d="m9 6 6 6-6 6" />
+    </svg>
   );
 
   return (
@@ -102,42 +118,64 @@ export function DashboardView({ nav, companyId, projectId, cards, feed, tree, ca
       <div className="flex w-full flex-col px-5 pb-16 lg:mx-auto lg:max-w-[1180px] lg:px-10 lg:pt-9 lg:pb-12">
         <h1 className="mt-[22px] text-[32px] font-extrabold tracking-[-0.8px] lg:mt-0 lg:text-[34px]">Dashboard</h1>
 
-        {!cards.length ? <FirstDrawing projectId={projectId} canEdit={isAdmin} /> : (
-          <div className="mt-4 grid grid-cols-3 gap-2.5 lg:mt-6 lg:gap-3.5">
-            <Stat value={String(totals.done)} label="Done" cls="text-green-dark" />
-            <Stat value={String(totals.ip)} label="In progress" cls="text-[#B5560F]" />
-            <Stat value={lastPour ? dayMonth(lastPour) : "None"} label="Last date" />
-          </div>
-        )}
+        {!cards.length ? <FirstDrawing projectId={projectId} canEdit={isAdmin} /> : null}
+        <div className="mt-4 grid grid-cols-2 gap-2.5 lg:mt-6 lg:grid-cols-4 lg:gap-3.5">
+          <Stat value={totals.done} label="Marks done" cls="text-green-dark" href={`/projects/${projectId}/markups`} />
+          <Stat value={totals.ip} label="Marks in progress" cls="text-[#B5560F]" href={`/projects/${projectId}/markups`} />
+          <Stat value={rfis.open} label="Open RFIs" cls="text-[#B5560F]" href={rfiHref(projectId, "open")} />
+          <Stat value={rfis.overdue} label="Overdue RFIs" cls={rfis.overdue ? "text-[#B4372A]" : ""} href={rfiHref(projectId, "overdue")} />
+        </div>
 
-        {feed.length ? (
+        {activity.length ? (
           <section className="mt-6 lg:mt-9">
             <div className="flex items-baseline justify-between">
-              <h2 className="text-[19px] font-extrabold lg:text-[22px]">Latest</h2>
+              <h2 className="text-[19px] font-extrabold lg:text-[22px]">Activity</h2>
               <span className="text-sm text-muted">Newest first</span>
             </div>
             <div className="mt-2.5 flex flex-col gap-2.5 lg:mt-3 lg:gap-3">
-              {feed.slice(0, more ? feed.length : 10).map((f) => (
-                <Link key={f.id} href={markHref(f)} className="flex items-center gap-3 rounded-[20px] border border-line-soft bg-cream p-3 text-ink no-underline shadow-[0_1px_2px_rgba(26,25,23,0.04)] hover:border-indigo hover:text-ink lg:gap-4 lg:p-3.5">
-                  {f.spot ? (
-                    <MarkSpot spot={f.spot} done={f.done} className="size-16 shrink-0 overflow-hidden rounded-[14px] border border-line-soft lg:h-20 lg:w-32" />
-                  ) : (
-                    thumb(f, "size-16 shrink-0 rounded-[14px] lg:h-20 lg:w-32")
-                  )}
-                  <span className="flex min-w-0 grow flex-col gap-[3px]">
-                    <span className="flex items-center gap-2">
-                      <span className="truncate text-[17px] font-extrabold">{f.name}</span>
-                      {statusPill(f.done)}
+              {activity.slice(0, more ? activity.length : 10).map((a) =>
+                a.kind === "mark" ? (
+                  <Link key={`m${a.f.id}`} href={markHref(a.f)} className={row}>
+                    {a.f.spot ? (
+                      <MarkSpot spot={a.f.spot} done={a.f.done} className="size-16 shrink-0 overflow-hidden rounded-[14px] border border-line-soft lg:h-20 lg:w-32" />
+                    ) : (
+                      thumb(a.f, "size-16 shrink-0 rounded-[14px] lg:h-20 lg:w-32")
+                    )}
+                    <span className="flex min-w-0 grow flex-col gap-[3px]">
+                      <span className="flex items-center gap-2">
+                        <span className="truncate text-[17px] font-extrabold">{a.f.name}</span>
+                        {statusPill(a.f.done)}
+                      </span>
+                      {where(a.f)}
+                      {feedMeta(a.f)}
                     </span>
-                    {where(f)}
-                    {feedMeta(f)}
-                  </span>
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="hidden shrink-0 text-muted lg:block">
-                    <path d="m9 6 6 6-6 6" />
-                  </svg>
-                </Link>
-              ))}
-              {feed.length > 10 ? (
+                    {chevron}
+                  </Link>
+                ) : (
+                  <Link key={`r${a.r.id}`} href={`${rfiHref(projectId)}?rfi=${a.r.id}`} className={row}>
+                    <span className="flex size-16 shrink-0 flex-col items-center justify-center rounded-[14px] border border-line-soft bg-white text-indigo lg:h-20 lg:w-32">
+                      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M4 5h16v11H9l-5 4z" />
+                        <path d="M10 9a2 2 0 1 1 2.6 1.9c-.4.1-.6.5-.6.9v.2M12 14h.01" />
+                      </svg>
+                      <span className="text-[11px] font-extrabold tracking-wide">RFI</span>
+                    </span>
+                    <span className="flex min-w-0 grow flex-col gap-[3px]">
+                      <span className="flex items-center gap-2">
+                        <span className="truncate text-[17px] font-extrabold">{a.r.ref}</span>
+                        <StatusPill s={a.r.status} />
+                      </span>
+                      <span className="truncate text-[13px] font-bold text-ink">{a.r.subject}</span>
+                      <span className="truncate text-[13px] text-muted">
+                        {dayMonth(a.r.at)} · {a.r.updates ? plural(a.r.updates, "update") : "No updates yet"}
+                        {a.r.latest ? <> · <span className="text-ink">{a.r.latest}</span></> : null}
+                      </span>
+                    </span>
+                    {chevron}
+                  </Link>
+                ),
+              )}
+              {activity.length > 10 ? (
                 <button type="button" onClick={() => setMore((m) => !m)} className="h-12 rounded-full border-2 border-line bg-cream text-[15px] font-bold text-indigo hover:border-indigo">
                   {more ? "Show fewer" : "Show more"}
                 </button>
@@ -145,7 +183,7 @@ export function DashboardView({ nav, companyId, projectId, cards, feed, tree, ca
             </div>
           </section>
         ) : cards.length ? (
-          <p className="mt-6 text-[15px] text-muted">No marks yet. Open a drawing in Markups and add your first one.</p>
+          <p className="mt-6 text-[15px] text-muted">Nothing yet. Add a mark in Markups or an RFI in RFI.</p>
         ) : null}
       </div>
     </AppShell>
@@ -194,11 +232,12 @@ export function MarkupsView({ nav, companyId, projectId, cards, tree: initialTre
 }
 
 
-function Stat({ value, label, cls = "" }: { value: string; label: string; cls?: string }) {
+/** A total on the Dashboard. Tap it to see what it counts. */
+function Stat({ value, label, cls = "", href }: { value: number; label: string; cls?: string; href: string }) {
   return (
-    <div className="flex min-w-0 flex-col gap-0.5 rounded-[20px] border border-line-soft bg-cream px-3.5 py-3 lg:gap-1 lg:rounded-[22px] lg:px-5 lg:py-[18px]">
-      <span className={`truncate text-[22px] font-extrabold lg:text-[30px] ${cls}`}>{value}</span>
+    <Link href={href} className="flex min-w-0 flex-col gap-0.5 rounded-[20px] border border-line-soft bg-cream px-3.5 py-3 text-ink no-underline hover:border-indigo hover:text-ink lg:gap-1 lg:rounded-[22px] lg:px-5 lg:py-[18px]">
+      <span className={`truncate text-[26px] font-extrabold lg:text-[30px] ${cls}`}>{value}</span>
       <span className="truncate text-[13px] text-muted lg:text-sm">{label}</span>
-    </div>
+    </Link>
   );
 }
