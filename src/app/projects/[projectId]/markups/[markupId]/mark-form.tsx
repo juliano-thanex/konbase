@@ -10,6 +10,8 @@ import { PhotoViewer } from "./photo-viewer";
 import { DateField } from "./date-field";
 import { DOC_NAMES, pendingDocs, pendingPhotos, queueUploads, photoStamp, type PendingDoc, type PendingPhoto } from "./uploads";
 import { Camera, type Shot } from "./camera";
+import { readClipboardImages, usePastedImages } from "@/lib/paste";
+import { DotsMenu, ICONS } from "@/components/dots-menu";
 
 export type NewMarkInput = { layerId: string; shapeType: ShapeType; geometry: () => Geometry; labelText: string | null };
 
@@ -70,6 +72,16 @@ export function MarkForm({ projectId, markupId, layerName, site, location, sugge
   const [cameraOpen, setCameraOpen] = useState(false);
   const library = useRef<HTMLInputElement>(null);
   const docInput = useRef<HTMLInputElement>(null);
+  // Pictures from the clipboard (BUG-005): Ctrl+V or Cmd+V, or the Paste button.
+  const addPasted = (files: File[]) => { setError(null); setDocs((d) => [...d, ...pendingDocs(files)]); };
+  async function pasteDocs() {
+    const got = await readClipboardImages();
+    if (got === null) return setError("Konbase could not read the clipboard. Copy the picture again and tap Paste, or press Ctrl+V.");
+    if (!got.length) return setError("There is no picture to paste. Copy a screenshot or picture first.");
+    addPasted(got);
+  }
+  usePastedImages(addPasted, isNew && step === 2);
+
   const [newId] = useState(() => crypto.randomUUID());
 
   // Keep the suggestion in step with the layer until the person types their own.
@@ -239,14 +251,22 @@ export function MarkForm({ projectId, markupId, layerName, site, location, sugge
       <span className="text-lg font-extrabold">Documents</span>
       <span className="mt-0.5 text-[14px] text-muted">QA forms, cube results, delivery tickets. A PDF or a photo of the paper copy.</span>
       <DocRows docs={docs} setDocs={setDocs} />
-      <button
-        type="button"
-        onClick={() => docInput.current?.click()}
-        className="mt-3 flex h-16 w-full items-center gap-3 rounded-full border-2 border-dashed border-[#C9C2B2] bg-cream px-[18px] text-left hover:border-indigo"
-      >
-        <FileAddIcon />
-        <span className="text-base font-bold">Add a document</span>
-      </button>
+      <DotsMenu
+        label="Add a document"
+        trigger={{
+          className: "mt-3 flex h-16 w-full items-center gap-3 rounded-full border-2 border-dashed border-[#C9C2B2] bg-cream px-[18px] text-left hover:border-indigo",
+          content: (
+            <>
+              <FileAddIcon />
+              <span className="text-base font-bold">Add a document</span>
+            </>
+          ),
+        }}
+        items={[
+          { label: "Upload a file", icon: ICONS.upload, onClick: () => docInput.current?.click() },
+          { label: "Paste from clipboard", icon: ICONS.paste, onClick: () => void pasteDocs() },
+        ]}
+      />
       <input ref={docInput} type="file" accept="application/pdf,.pdf,image/*" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { const picked = pendingDocs(e.target.files); setDocs((d) => [...d, ...picked]); e.target.value = ""; }} />
     </>
   );
@@ -308,6 +328,10 @@ export function DocRows({ docs, setDocs }: { docs: PendingDoc[]; setDocs: (fn: (
     <>
       {docs.map((f) => (
         <div key={f.key} className="mt-3 rounded-[20px] border border-line-soft bg-cream p-3">
+          {f.url ? (
+            // eslint-disable-next-line @next/next/no-img-element -- a local preview of a picked or pasted picture
+            <img src={f.url} alt={`Preview of ${f.file.name}`} className="mb-2 max-h-48 w-full rounded-[14px] border border-line-soft bg-white object-contain" />
+          ) : null}
           <div className="flex items-center gap-2">
             <FileIcon />
             <span className="min-w-0 grow truncate text-sm text-muted">{f.file.name}</span>

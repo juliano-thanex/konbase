@@ -8,7 +8,8 @@ import { extOf } from "@/lib/storage";
 export const DOC_NAMES = ["QA form", "Cube results", "Delivery ticket"];
 
 export type PendingPhoto = { key: string; url: string; file: File; note?: string | null };
-export type PendingDoc = { key: string; file: File; name: string };
+/** url: a preview for pictures (picked or pasted). */
+export type PendingDoc = { key: string; file: File; name: string; url?: string };
 
 /** Picked photos with a preview straight away. They are shrunk and stamped when saved, with the final reference. */
 export const pendingPhotos = (list: FileList | null): PendingPhoto[] =>
@@ -23,7 +24,9 @@ export const photoStamp = (site: string, location: string, layer: string, refere
   reference,
 });
 
-export const pendingDocs = (list: FileList | null): PendingDoc[] => [...(list ?? [])].map((file) => ({ key: crypto.randomUUID(), file, name: "" }));
+/** Picked or pasted documents; pictures get a preview. */
+export const pendingDocs = (list: FileList | File[] | null): PendingDoc[] =>
+  [...(list ?? [])].map((file) => ({ key: crypto.randomUUID(), file, name: "", url: file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined }));
 
 /** Put photos and documents for a saved mark in the offline-safe upload queue. */
 export async function queueUploads(

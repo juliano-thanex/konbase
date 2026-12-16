@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 export type DotsItem = { label: string; icon: string; onClick: () => void };
 
 /**
  * A dots button that opens a small floating card with a list of actions.
  * Click anywhere else, scroll, or press Escape to close it. Picking an action closes it too.
+ * `trigger` swaps the dots for another button (for example a + that offers Upload or Paste).
  */
-export function DotsMenu({ label, items, big }: { label: string; items: DotsItem[]; big?: boolean }) {
+export function DotsMenu({ label, items, big, trigger }: { label: string; items: DotsItem[]; big?: boolean; trigger?: { className: string; content: ReactNode } }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -52,13 +53,15 @@ export function DotsMenu({ label, items, big }: { label: string; items: DotsItem
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => { setPos(null); setOpen((o) => !o); }}
-        className={`flex shrink-0 items-center justify-center rounded-full ${big ? "size-12 border-2 border-line bg-white text-ink" : "size-11 text-muted hover:bg-paper hover:text-ink"} ${open ? "bg-paper text-ink" : ""}`}
+        className={trigger ? trigger.className : `flex shrink-0 items-center justify-center rounded-full ${big ? "size-12 border-2 border-line bg-white text-ink" : "size-11 text-muted hover:bg-paper hover:text-ink"} ${open ? "bg-paper text-ink" : ""}`}
       >
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <circle cx="5" cy="12" r="2" />
-          <circle cx="12" cy="12" r="2" />
-          <circle cx="19" cy="12" r="2" />
-        </svg>
+        {trigger ? trigger.content : (
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <circle cx="5" cy="12" r="2" />
+            <circle cx="12" cy="12" r="2" />
+            <circle cx="19" cy="12" r="2" />
+          </svg>
+        )}
       </button>
       {open ? (
         <div
@@ -94,4 +97,6 @@ export const ICONS = {
   manage: "M4 6h16M4 12h16M4 18h10",
   up: "M12 19V5M6 11l6-6 6 6",
   down: "M12 5v14M6 13l6 6 6-6",
+  upload: "M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3",
+  paste: "M8 4H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-1M9 3h6v3H9zM9 12h6M9 16h4",
 };
