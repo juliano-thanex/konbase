@@ -165,7 +165,9 @@ export async function buildExport(input: ExportInput, onProgress: (p: ExportProg
     }
   }
 
-  const total = jobs.length + marks.length + (scope.kind === "mark" ? 0 : new Set(marks.map((m) => m.layer_id)).size) + 1;
+  // One marked-up drawing per layer, or one for a single mark (BUG-004).
+  const drawingCount = scope.kind === "mark" ? (marks.length ? 1 : 0) : new Set(marks.map((m) => m.layer_id)).size;
+  const total = jobs.length + marks.length + drawingCount + 1;
   let done = 0;
   const tick = (text: string) => onProgress({ text, done: ++done, total });
 
@@ -190,27 +192,35 @@ export async function buildExport(input: ExportInput, onProgress: (p: ExportProg
   };
 
   // 5. One markup per layer, in that layer's folder, showing only that layer's marks.
+  //    For one mark: the full sheet with only that mark on it, so it is clear where it falls (BUG-004).
   const drawingBytes = new Uint8Array(await fetchDrawing(markup.pdf_path));
-  // One mark needs only its own folder: the card already shows it on the drawing.
-  const layerIds = scope.kind === "mark" ? [] : [...new Set(marks.map((m) => m.layer_id))];
+  const drawings: { label: string; path: string; marks: MarkRow[] }[] =
+    scope.kind === "mark"
+      ? marks.map((m) => ({ label: cleanName(m.name), path: `${root}/${loc} - ${cleanName(m.name)} on drawing.pdf`, marks: [m] }))
+      : [...new Set(marks.map((m) => m.layer_id))].map((lid) => {
+          const lname = cleanName(layerOf.get(lid)?.name ?? "Layer");
+          return {
+            label: lname,
+            path: scope.kind === "layer" ? `${root}/${loc} - ${lname}.pdf` : `${root}/${lname}/${loc} - ${lname}.pdf`,
+            marks: marks.filter((m) => m.layer_id === lid),
+          };
+        });
   let src: PDFDocument | null = null;
   try {
     src = await PDFDocument.load(drawingBytes, { ignoreEncryption: true });
   } catch {
     src = null;
   }
-  for (const lid of layerIds) {
-    const lname = cleanName(layerOf.get(lid)?.name ?? "Layer");
-    onProgress({ text: `Drawing the ${lname} markup`, done, total });
-    const path = scope.kind === "layer" ? `${root}/${loc} - ${lname}.pdf` : `${root}/${lname}/${loc} - ${lname}.pdf`;
+  for (const d of drawings) {
+    onProgress({ text: `Drawing the ${d.label} markup`, done, total });
     try {
       if (!src) throw new Error("Unreadable drawing");
-      add(path, await markedDrawing(src, markup.page_number, marks.filter((m) => m.layer_id === lid)));
+      add(d.path, await markedDrawing(src, markup.page_number, d.marks));
     } catch {
       // A drawing pdf-lib cannot read still goes in, as it was uploaded.
-      add(path, drawingBytes);
+      add(d.path, drawingBytes);
     }
-    tick(`${lname} markup ready`);
+    tick(`${d.label} markup ready`);
   }
 
   // 6. Photos and documents.
