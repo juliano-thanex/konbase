@@ -733,7 +733,12 @@ async function markCard(o: {
 
 /** Hands the ZIP over: the share sheet on phones (Save to Files, email, WhatsApp), a download on computers. */
 export async function saveZip(blob: Blob, fileName: string) {
-  const file = new File([blob], fileName, { type: "application/zip" });
+  return saveFile(blob, fileName, "application/zip");
+}
+
+/** Phones get the share sheet (save to Files, send by email); computers download it. */
+export async function saveFile(blob: Blob, fileName: string, type: string) {
+  const file = new File([blob], fileName, { type });
   const phone = window.matchMedia("(pointer: coarse)").matches;
   if (phone && navigator.canShare?.({ files: [file] })) {
     try {

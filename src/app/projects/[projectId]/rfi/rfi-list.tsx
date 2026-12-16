@@ -8,7 +8,8 @@ import type { Tree } from "@/lib/tree";
 import { createClient } from "@/lib/supabase/client";
 import { removeStoredFiles, rfiStoredPaths } from "@/lib/rfi-files";
 import { NewRfi, RfiPanel } from "./rfi-panel";
-import { D, Icon, StatusPill, btnPrimary } from "./rfi-ui";
+import { D, Icon, StatusPill, btnPrimary, btnSecondary } from "./rfi-ui";
+import { RfiReport } from "./rfi-report";
 import {
   PRIORITY_LABEL,
   RFI_COLUMNS,
@@ -153,6 +154,9 @@ export function RfiList({ nav, companyId, projectId, tree, rfis: given, people, 
   const label = VIEWS.find((x) => x.id === view)!.label;
   const pick = (key: SortKey) => setSort((s) => (s?.key !== key ? { key, dir: 1 } : s.dir === 1 ? { key, dir: -1 } : null));
   const go = (x: RfiView) => window.history.pushState(null, "", url(x, openId));
+  const [reporting, setReporting] = useState(false);
+  const company = nav.companies.find((c) => c.id === companyId);
+  const projectName = company?.projects.find((p) => p.id === projectId)?.name ?? "Project";
 
   return (
     <AppShell nav={nav} companyId={companyId} projectId={projectId} active="rfi" tree={tree} canEdit={canEdit} isAdmin={isAdmin} rfiCounts={counts}>
@@ -176,6 +180,11 @@ export function RfiList({ nav, companyId, projectId, tree, rfis: given, people, 
                 className="h-12 w-full rounded-full border-2 border-line bg-white pr-4 pl-11 text-base text-ink outline-none placeholder:text-[#77726a] focus:border-indigo"
               />
             </label>
+          ) : null}
+          {rfis.length ? (
+            <button type="button" onClick={() => setReporting(true)} className={`${btnSecondary} h-12`}>
+              <Icon d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6" /> Report
+            </button>
           ) : null}
           {canEdit ? (
             <button
@@ -337,6 +346,9 @@ export function RfiList({ nav, companyId, projectId, tree, rfis: given, people, 
         />
       ) : null}
       </div>
+      {reporting ? (
+        <RfiReport company={company?.name ?? ""} project={projectName} rfis={rfis} people={people} today={today} start={view} onClose={() => setReporting(false)} />
+      ) : null}
     </AppShell>
   );
 }
